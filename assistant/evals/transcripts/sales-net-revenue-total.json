@@ -1,0 +1,17 @@
+{
+  "case_id": "sales-net-revenue-total",
+  "final_text": "净销售收入合计为 6339797.65。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.net_revenue"
+        ],
+        "dimensions": []
+      }
+    }
+  ],
+  "asked_user": false
+}

@@ -1,0 +1,1541 @@
+// @ts-nocheck
+// SHUZI-I18N:
+import { BiText as ShuziBiText, biTranslate as shuziBiTranslate, useBiLocale as shuziBiUseLocale } from "@/lightdash/adapter/i18n";
+import { useReportUnsaved } from "@/lightdash/adapter/unsaved"; // SHUZI-PATCH
+import { subject } from '@casl/ability';
+import {
+    copyDateZoomTileTargets,
+    excludeTilesFromTabScopedFilters,
+    getDefaultChartTileSize,
+    getItemId,
+    getShadowedReservedNames,
+    mergeDashboardCustomMetrics,
+    normalizeDateZoomConfig,
+    removeDateZoomTileTargets,
+    ChartType,
+    ContentType,
+    DashboardTileTypes,
+    DateGranularity,
+    FeatureFlags,
+    type AdditionalMetric,
+    type DashboardFilterRule,
+    type UpdateDashboard,
+    type DashboardTile,
+    type CreateSavedChartVersion,
+    type Dashboard as IDashboard,
+    type SavedChart,
+} from '@lightdash/common';
+import { Button, Group, Text } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+import {
+    ErrorBoundary as SentryErrorBoundary,
+    captureException,
+} from '@sentry/react';
+import { IconAlertCircle, IconCircleCheckFilled } from '@tabler/icons-react';
+import { useQueryClient } from '@tanstack/react-query-v4';
+import { useCallback, useEffect, useMemo, useState, type FC } from 'react';
+import { type Layout } from 'react-grid-layout';
+import {
+    useBlocker,
+    useNavigate,
+    useParams,
+    useSearchParams,
+} from 'react-router';
+import { v4 as uuid4 } from 'uuid';
+import styles from '../components/common/Dashboard/Dashboard.module.css';
+import DashboardHeader from '../components/common/Dashboard/DashboardHeader';
+import ErrorState from '../components/common/ErrorState';
+import MantineModal from '../components/common/MantineModal';
+import DashboardDeleteModal from '../components/common/modal/DashboardDeleteModal';
+import DashboardDuplicateModal from '../components/common/modal/DashboardDuplicateModal';
+import { DashboardExportModal } from '../components/common/modal/DashboardExportModal';
+import Page from '../components/common/Page/Page';
+import DashboardChartEditorModal from '../components/DashboardTiles/DashboardChartEditorModal';
+import { CREATE_SAVED_CHART_VERSION_SEARCH_PARAM } from '../components/DashboardTiles/useDashboardChartEditorUrlSync';
+import PageSpinner from '../components/PageSpinner';
+import { useDashboardCommentsCheck } from '../features/comments';
+import DismissedDraftAlert from '../features/contentAsCode/components/DismissedDraftAlert';
+import DraftOverlayFailureAlert from '../features/contentAsCode/components/DraftOverlayFailureAlert';
+import DraftStaleAlert from '../features/contentAsCode/components/DraftStaleAlert';
+import {
+    useDraftStaleness,
+    useRebaseDraftMutation,
+    useReopenDraftMutation,
+} from '../features/contentAsCode/hooks/useContentDrafts';
+import { FilterBarPopoversProvider } from '../features/dashboardFilters/FilterRequirements/FilterBarPopoversProvider';
+import DashboardTabs from '../features/dashboardTabs';
+import { isLeavingTrainingCopy } from '../features/scopeTours/trainingCopy';
+import {
+    appendNewTilesToBottom,
+    useUpdateDashboard,
+} from '../hooks/dashboard/useDashboard';
+import useDashboardStorage from '../hooks/dashboard/useDashboardStorage';
+import { useOrganization } from '../hooks/organization/useOrganization';
+import useToaster from '../hooks/toaster/useToaster';
+import { useContentAction } from '../hooks/useContent';
+import { useContentAuthoringEnabled } from '../hooks/useContentAuthoringEnabled';
+import { tryParseCreateSavedChartVersionParam } from '../hooks/useExplorerRoute';
+import { useProjectUrlIdentifier } from '../hooks/useProjectRoute';
+import { useProjectUuid } from '../hooks/useProjectUuid';
+import { useRecordContentView } from '../hooks/useRecordContentView';
+import { useSavedQuery } from '../hooks/useSavedQuery';
+import { useServerFeatureFlag } from '../hooks/useServerOrClientFeatureFlag';
+import useApp from '../providers/App/useApp';
+import DashboardAiAgentContextBridge from '../providers/Dashboard/DashboardAiAgentContextBridge';
+import DashboardProvider from '../providers/Dashboard/DashboardProvider';
+import { DashboardChartEditContext } from '../providers/Dashboard/useDashboardChartEdit';
+import useDashboardContext from '../providers/Dashboard/useDashboardContext';
+import useDashboardTileStatusContext from '../providers/Dashboard/useDashboardTileStatusContext';
+import useNativeFullscreenToggle from '../providers/Fullscreen/useNativeFullscreenToggle';
+import useTracking from '../providers/Tracking/useTracking';
+import { EventName } from '../types/Events';
+import { buildDashboardConfig } from '../utils/dashboardConfig';
+import { isSameDashboardRoute } from '../utils/dashboardRoutes';
+import '../styles/react-grid.css';
+
+
+const EDIT_CHART_SEARCH_PARAM = 'editChart';
+
+const Dashboard: FC = () => {
+const shuziBiLocale = shuziBiUseLocale();
+
+const authoringEnabled = useContentAuthoringEnabled();
+    const navigate = useNavigate();
+    const projectUuid = useProjectUuid();
+    const projectUrlIdentifier = useProjectUrlIdentifier();
+    const { dashboardUuid: routeDashboardIdentifier, mode } = useParams<{
+        dashboardUuid: string;
+        mode?: string;
+    }>();
+
+    const {
+        clearIsEditingDashboardChart,
+        clearDashboardStorage,
+        storeDashboard,
+    } = useDashboardStorage();
+
+    const isDashboardLoading = useDashboardContext((c) => c.isDashboardLoading);
+    const dashboard = useDashboardContext((c) => c.dashboard);
+    const dashboardUuid = dashboard?.uuid;
+    const dashboardIdentifier = dashboard?.slug ?? routeDashboardIdentifier;
+    const { mutate: reopenDraft, isLoading: isReopeningDraft } =
+        useReopenDraftMutation(projectUuid);
+    const { mutate: rebaseDraft, isLoading: isRebasingDraft } =
+        useRebaseDraftMutation(projectUuid);
+    const { data: draftStalenessDetails } = useDraftStaleness(
+        projectUuid,
+        dashboard?.draftStaleness?.draftUuid,
+    );
+
+    const dashboardError = useDashboardContext((c) => c.dashboardError);
+    useRecordContentView(
+        projectUuid,
+        'dashboard',
+        !isDashboardLoading && !dashboardError ? dashboardUuid : undefined,
+    );
+    const dashboardFilters = useDashboardContext((c) => c.dashboardFilters);
+    const dashboardTemporaryFilters = useDashboardContext(
+        (c) => c.dashboardTemporaryFilters,
+    );
+    const haveFiltersChanged = useDashboardContext((c) => c.haveFiltersChanged);
+    const setHaveFiltersChanged = useDashboardContext(
+        (c) => c.setHaveFiltersChanged,
+    );
+    const dashboardTiles = useDashboardContext((c) => c.dashboardTiles);
+    const setDashboardTiles = useDashboardContext((c) => c.setDashboardTiles);
+    const haveTilesChanged = useDashboardContext((c) => c.haveTilesChanged);
+    const setHaveTilesChanged = useDashboardContext(
+        (c) => c.setHaveTilesChanged,
+    );
+    const dashboardCustomMetrics = useDashboardContext(
+        (c) => c.dashboardCustomMetrics,
+    );
+    const setDashboardCustomMetrics = useDashboardContext(
+        (c) => c.setDashboardCustomMetrics,
+    );
+    const haveCustomMetricsChanged = useDashboardContext(
+        (c) => c.haveCustomMetricsChanged,
+    );
+    const setHaveCustomMetricsChanged = useDashboardContext(
+        (c) => c.setHaveCustomMetricsChanged,
+    );
+
+    const haveTabsChanged = useDashboardContext((c) => c.haveTabsChanged);
+    const setHaveTabsChanged = useDashboardContext((c) => c.setHaveTabsChanged);
+    const dashboardTabs = useDashboardContext((c) => c.dashboardTabs);
+    const setDashboardTabs = useDashboardContext((c) => c.setDashboardTabs);
+    const activeTab = useDashboardContext((c) => c.activeTab);
+    const setActiveTab = useDashboardContext((c) => c.setActiveTab);
+    const setDashboardFilters = useDashboardContext(
+        (c) => c.setDashboardFilters,
+    );
+    const dateZoomConfig = useDashboardContext((c) => c.dateZoomConfig);
+    const setDateZoomConfig = useDashboardContext((c) => c.setDateZoomConfig);
+    const resetDashboardFilters = useDashboardContext(
+        (c) => c.resetDashboardFilters,
+    );
+    const setDashboardTemporaryFilters = useDashboardContext(
+        (c) => c.setDashboardTemporaryFilters,
+    );
+    const isDateZoomDisabled = useDashboardContext((c) => c.isDateZoomDisabled);
+    const isAddFilterDisabled = useDashboardContext(
+        (c) => c.isAddFilterDisabled,
+    );
+    const requiredFiltersNote = useDashboardContext(
+        (c) => c.requiredFiltersNote,
+    );
+    const setRequiredFiltersNote = useDashboardContext(
+        (c) => c.setRequiredFiltersNote,
+    );
+    const areAllChartsLoaded = useDashboardTileStatusContext(
+        (c) => c.areAllChartsLoaded,
+    );
+    const missingRequiredParameters = useDashboardContext(
+        (c) => c.missingRequiredParameters,
+    );
+    const refreshDashboardVersion = useDashboardContext(
+        (c) => c.refreshDashboardVersion,
+    );
+
+    const isEditMode = useMemo(() => mode === 'edit', [mode]);
+
+    const setSavedParameters = useDashboardContext((c) => c.setSavedParameters);
+    const parametersHaveChanged = useDashboardContext(
+        (c) => c.parametersHaveChanged,
+    );
+    const parameterValues = useDashboardContext((c) => c.parameterValues);
+    const clearAllParameters = useDashboardContext((c) => c.clearAllParameters);
+    const hasDateZoomDisabledChanged = useMemo(() => {
+        return (
+            (dashboard?.config?.isDateZoomDisabled || false) !==
+            isDateZoomDisabled
+        );
+    }, [dashboard, isDateZoomDisabled]);
+    const hasAddFilterDisabledChanged = useMemo(() => {
+        return (
+            (dashboard?.config?.isAddFilterDisabled || false) !==
+            isAddFilterDisabled
+        );
+    }, [dashboard, isAddFilterDisabled]);
+    const hasRequiredFiltersNoteChanged = useMemo(() => {
+        return (
+            (dashboard?.config?.requiredFiltersNote || undefined) !==
+            (requiredFiltersNote || undefined)
+        );
+    }, [dashboard, requiredFiltersNote]);
+    const oldestCacheTime = useDashboardTileStatusContext(
+        (c) => c.oldestCacheTime,
+    );
+    const preAggregateStatuses = useDashboardTileStatusContext(
+        (c) => c.preAggregateStatuses,
+    );
+    const dashboardParameters = useDashboardContext(
+        (c) => c.dashboardParameters,
+    );
+    const pinnedParameters = useDashboardContext((c) => c.pinnedParameters);
+    const toggleParameterPin = useDashboardContext((c) => c.toggleParameterPin);
+    const havePinnedParametersChanged = useDashboardContext(
+        (c) => c.havePinnedParametersChanged,
+    );
+    const setHavePinnedParametersChanged = useDashboardContext(
+        (c) => c.setHavePinnedParametersChanged,
+    );
+    const setPinnedParameters = useDashboardContext(
+        (c) => c.setPinnedParameters,
+    );
+    const parameterOrder = useDashboardContext((c) => c.parameterOrder);
+    const setParameterOrder = useDashboardContext((c) => c.setParameterOrder);
+    const hasParameterOrderChanged = useDashboardContext(
+        (c) => c.hasParameterOrderChanged,
+    );
+    const setHasParameterOrderChanged = useDashboardContext(
+        (c) => c.setHasParameterOrderChanged,
+    );
+    const dateZoomGranularities = useDashboardContext(
+        (c) => c.dateZoomGranularities,
+    );
+    const haveDateZoomGranularitiesChanged = useDashboardContext(
+        (c) => c.haveDateZoomGranularitiesChanged,
+    );
+    const setDateZoomGranularities = useDashboardContext(
+        (c) => c.setDateZoomGranularities,
+    );
+    const setHaveDateZoomGranularitiesChanged = useDashboardContext(
+        (c) => c.setHaveDateZoomGranularitiesChanged,
+    );
+    const defaultDateZoomGranularity = useDashboardContext(
+        (c) => c.defaultDateZoomGranularity,
+    );
+    const hasDefaultDateZoomGranularityChanged = useDashboardContext(
+        (c) => c.hasDefaultDateZoomGranularityChanged,
+    );
+    const setDefaultDateZoomGranularity = useDashboardContext(
+        (c) => c.setDefaultDateZoomGranularity,
+    );
+    const setHasDefaultDateZoomGranularityChanged = useDashboardContext(
+        (c) => c.setHasDefaultDateZoomGranularityChanged,
+    );
+    const hasDateZoomConfigChanged = useDashboardContext(
+        (c) => c.hasDateZoomConfigChanged,
+    );
+    const setHasDateZoomConfigChanged = useDashboardContext(
+        (c) => c.setHasDateZoomConfigChanged,
+    );
+
+    const parameterDefinitions = useDashboardContext(
+        (c) => c.parameterDefinitions,
+    );
+
+    const parameterReferences = useDashboardContext(
+        (c) => c.dashboardParameterReferences,
+    );
+
+    const referencedParameters = useMemo(() => {
+        return Object.fromEntries(
+            Object.entries(parameterDefinitions).filter(([key]) =>
+                parameterReferences.has(key),
+            ),
+        );
+    }, [parameterDefinitions, parameterReferences]);
+
+    const shadowedReservedNames = useMemo(
+        () => getShadowedReservedNames(Object.keys(referencedParameters)),
+        [referencedParameters],
+    );
+
+    const {
+        enabled: isFullScreenFeatureEnabled,
+        isFullscreen,
+        handleToggleFullscreen,
+    } = useNativeFullscreenToggle();
+    const { user } = useApp();
+    const { showToastError } = useToaster();
+
+    const { data: organization } = useOrganization();
+    const hasTemporaryFilters = useMemo(
+        () =>
+            dashboardTemporaryFilters.dimensions.length > 0 ||
+            dashboardTemporaryFilters.metrics.length > 0,
+        [dashboardTemporaryFilters],
+    );
+
+
+    const handleDashboardUpdateSuccess = useCallback(
+        (updatedDashboard: IDashboard) => {
+            setDashboardTiles(updatedDashboard.tiles);
+            setDashboardTabs(updatedDashboard.tabs);
+        },
+        [setDashboardTiles, setDashboardTabs],
+    );
+
+    const {
+        mutate,
+        isSuccess,
+        reset,
+        isLoading: isSaving,
+    } = useUpdateDashboard(
+        dashboardUuid,
+        projectUuid,
+        false,
+        handleDashboardUpdateSuccess,
+    );
+
+    const { mutateAsync: contentAction, isLoading: isContentActionLoading } =
+        useContentAction(projectUuid);
+
+    const [isDeleteModalOpen, deleteModalHandlers] = useDisclosure();
+    const [isDuplicateModalOpen, duplicateModalHandlers] = useDisclosure();
+    const [isExportDashboardModalOpen, exportDashboardModalHandlers] =
+        useDisclosure();
+    const [isSaveVerificationModalOpen, saveVerificationModalHandlers] =
+        useDisclosure();
+
+
+    const [addingTab, setAddingTab] = useState<boolean>(false);
+
+    const tabsEnabled = dashboardTabs && dashboardTabs.length > 0;
+
+    const defaultTab = dashboardTabs?.[0];
+
+    useEffect(() => {
+        if (isDashboardLoading) return;
+        if (dashboardTiles) return;
+
+        setDashboardTiles(dashboard?.tiles ?? []);
+        setDashboardTabs(dashboard?.tabs ?? []);
+        setSavedParameters(dashboard?.parameters ?? {});
+    }, [
+        isDashboardLoading,
+        dashboard,
+        dashboardTiles,
+        setDashboardTiles,
+        setDashboardTabs,
+        setSavedParameters,
+    ]);
+
+    useEffect(() => {
+        if (isDashboardLoading) return;
+        if (dashboardTiles === undefined) return;
+        if (!dashboardUuid) return;
+
+        clearIsEditingDashboardChart();
+
+        const tilesStorageKey = `unsavedDashboardTiles:${dashboardUuid}`;
+        const unsavedDashboardTilesRaw =
+            sessionStorage.getItem(tilesStorageKey);
+        if (unsavedDashboardTilesRaw) {
+            sessionStorage.removeItem(tilesStorageKey);
+
+            try {
+                const unsavedDashboardTiles = JSON.parse(
+                    unsavedDashboardTilesRaw,
+                );
+
+                setDashboardTiles(unsavedDashboardTiles);
+
+                setHaveTilesChanged(!!unsavedDashboardTiles);
+            } catch {
+                showToastError({
+                    title: shuziBiTranslate("lightdash:ui_error_parsing_chart_ecf0568c"),
+                    subtitle: 'Unable to save chart in dashboard',
+                });
+                captureException(
+                    `Error parsing chart in dashboard. Attempted to parse: ${unsavedDashboardTilesRaw} `,
+                );
+            }
+        }
+
+        const tabsStorageKey = `dashboardTabs:${dashboardUuid}`;
+        const unsavedDashboardTabsRaw = sessionStorage.getItem(tabsStorageKey);
+
+        sessionStorage.removeItem(tabsStorageKey);
+
+        if (unsavedDashboardTabsRaw) {
+            try {
+                const unsavedDashboardTabs = JSON.parse(
+                    unsavedDashboardTabsRaw,
+                );
+                setDashboardTabs(unsavedDashboardTabs);
+                setHaveTabsChanged(!!unsavedDashboardTabs);
+            } catch {
+                showToastError({
+                    title: shuziBiTranslate("lightdash:ui_error_parsing_tabs_02fbed6f"),
+                    subtitle: 'Unable to save tabs in dashboard',
+                });
+                captureException(
+                    `Error parsing tabs in dashboard. Attempted to parse: ${unsavedDashboardTabsRaw} `,
+                );
+            }
+        }
+    }, [
+        isDashboardLoading,
+        dashboardTiles,
+        dashboardUuid,
+        activeTab,
+        setHaveTilesChanged,
+        setDashboardTiles,
+        setDashboardTabs,
+        setHaveTabsChanged,
+        clearIsEditingDashboardChart,
+        showToastError,
+    ]);
+
+    const [gridWidth, setGridWidth] = useState(0);
+
+    useEffect(() => {
+        if (isSuccess) {
+            setHaveTilesChanged(false);
+            setHaveCustomMetricsChanged(false);
+            setHaveFiltersChanged(false);
+            setHavePinnedParametersChanged(false);
+            setHaveDateZoomGranularitiesChanged(false);
+            setHasDefaultDateZoomGranularityChanged(false);
+            setHasDateZoomConfigChanged(false);
+
+            setRequiredFiltersNote(undefined);
+            setDashboardTemporaryFilters({
+                dimensions: [],
+                metrics: [],
+                tableCalculations: [],
+            });
+            reset();
+            if (dashboardTabs.length > 1) {
+                void navigate(
+                    `/projects/${projectUrlIdentifier}/dashboards/${dashboardIdentifier}/view/tabs/${activeTab?.uuid}`,
+                    { replace: true },
+                );
+            } else {
+                void navigate(
+                    `/projects/${projectUrlIdentifier}/dashboards/${dashboardIdentifier}/view`,
+                    { replace: true },
+                );
+            }
+        }
+    }, [
+        dashboardIdentifier,
+        navigate,
+        isSuccess,
+        projectUrlIdentifier,
+        reset,
+        setDashboardTemporaryFilters,
+        setHaveFiltersChanged,
+        setHaveTilesChanged,
+        setHaveCustomMetricsChanged,
+        setHavePinnedParametersChanged,
+        setHaveDateZoomGranularitiesChanged,
+        setHasDefaultDateZoomGranularityChanged,
+        setHasDateZoomConfigChanged,
+        setRequiredFiltersNote,
+        dashboardTabs,
+        activeTab,
+    ]);
+
+    const handleParameterChange = useDashboardContext((c) => c.setParameter);
+
+    const handleUpdateTiles = useCallback(
+        async (layout: Layout[]) => {
+            setDashboardTiles((currentDashboardTiles) =>
+                currentDashboardTiles?.map((tile) => {
+                    const layoutTile = layout.find(({ i }) => i === tile.uuid);
+                    if (
+                        layoutTile &&
+                        (tile.x !== layoutTile.x ||
+                            tile.y !== layoutTile.y ||
+                            tile.h !== layoutTile.h ||
+                            tile.w !== layoutTile.w)
+                    ) {
+                        return {
+                            ...tile,
+                            x: layoutTile.x,
+                            y: layoutTile.y,
+                            h: layoutTile.h,
+                            w: layoutTile.w,
+                        };
+                    }
+                    return tile;
+                }),
+            );
+
+            setHaveTilesChanged(true);
+        },
+        [setDashboardTiles, setHaveTilesChanged],
+    );
+
+    const handleAddTiles = useCallback(
+        async (
+            tiles: IDashboard['tiles'][number][],
+
+            tileUuidMapping?: Record<string, string>,
+        ) => {
+            let newTiles = tiles;
+            if (tabsEnabled) {
+                newTiles = tiles.map((tile: DashboardTile) => ({
+                    ...tile,
+                    tabUuid: activeTab ? activeTab.uuid : defaultTab?.uuid,
+                }));
+                setHaveTabsChanged(true);
+            }
+            setDashboardTiles((currentDashboardTiles) =>
+                appendNewTilesToBottom(currentDashboardTiles, newTiles),
+            );
+
+            setHaveTilesChanged(true);
+
+
+
+
+
+
+
+            if (tileUuidMapping && Object.keys(tileUuidMapping).length > 0) {
+                setDashboardFilters((prev) => {
+                    const remapRules = <T extends DashboardFilterRule>(
+                        rules: T[],
+                    ): T[] =>
+                        rules.map((filter) => {
+                            if (!filter.tileTargets) return filter;
+                            const nextTileTargets = { ...filter.tileTargets };
+                            let changed = false;
+                            for (const [newUuid, oldUuid] of Object.entries(
+                                tileUuidMapping,
+                            )) {
+                                if (oldUuid in nextTileTargets) {
+                                    nextTileTargets[newUuid] =
+                                        nextTileTargets[oldUuid];
+                                    changed = true;
+                                }
+                            }
+                            return changed
+                                ? { ...filter, tileTargets: nextTileTargets }
+                                : filter;
+                        });
+                    return {
+                        ...prev,
+                        dimensions: remapRules(prev.dimensions),
+                        metrics: remapRules(prev.metrics),
+                        tableCalculations: remapRules(prev.tableCalculations),
+                    };
+                });
+                setHaveFiltersChanged(true);
+
+
+
+                const mapping = Object.entries(tileUuidMapping).map(
+                    ([toTileUuid, fromTileUuid]) => ({
+                        fromTileUuid,
+                        toTileUuid,
+                    }),
+                );
+                const nextDateZoomConfig = copyDateZoomTileTargets(
+                    dateZoomConfig,
+                    mapping,
+                );
+                if (nextDateZoomConfig !== dateZoomConfig) {
+                    setDateZoomConfig(nextDateZoomConfig);
+                }
+            } else if (dashboardTiles) {
+
+
+
+                const scopedFilters = excludeTilesFromTabScopedFilters(
+                    dashboardFilters,
+                    newTiles,
+                    dashboardTiles,
+                );
+                if (scopedFilters !== dashboardFilters) {
+                    setDashboardFilters(() => scopedFilters);
+                    setHaveFiltersChanged(true);
+                }
+            }
+        },
+        [
+            activeTab,
+            defaultTab,
+            tabsEnabled,
+            setDashboardTiles,
+            setHaveTilesChanged,
+            setHaveTabsChanged,
+            dashboardFilters,
+            dashboardTiles,
+            setDashboardFilters,
+            setHaveFiltersChanged,
+            dateZoomConfig,
+            setDateZoomConfig,
+        ],
+    );
+
+    const handleDeleteTile = useCallback(
+        async (tile: IDashboard['tiles'][number]) => {
+            setDashboardTiles((currentDashboardTiles) =>
+                currentDashboardTiles?.filter(
+                    (filteredTile) => filteredTile.uuid !== tile.uuid,
+                ),
+            );
+
+            setHaveTilesChanged(true);
+
+
+
+
+            const nextDateZoomConfig = removeDateZoomTileTargets(
+                dateZoomConfig,
+                [tile.uuid],
+            );
+            if (nextDateZoomConfig !== dateZoomConfig) {
+                setDateZoomConfig(nextDateZoomConfig);
+            }
+        },
+        [
+            setDashboardTiles,
+            setHaveTilesChanged,
+            dateZoomConfig,
+            setDateZoomConfig,
+        ],
+    );
+
+    const handleBatchDeleteTiles = (
+        tilesToDelete: IDashboard['tiles'][number][],
+    ) => {
+        setDashboardTiles((currentDashboardTiles) =>
+            currentDashboardTiles?.filter(
+                (tile) => !tilesToDelete.includes(tile),
+            ),
+        );
+        setHaveTilesChanged(true);
+
+        const nextDateZoomConfig = removeDateZoomTileTargets(
+            dateZoomConfig,
+            tilesToDelete.map((tile) => tile.uuid),
+        );
+        if (nextDateZoomConfig !== dateZoomConfig) {
+            setDateZoomConfig(nextDateZoomConfig);
+        }
+    };
+
+    const handleEditTiles = useCallback(
+        (updatedTile: IDashboard['tiles'][number]) => {
+            setDashboardTiles((currentDashboardTiles) =>
+                currentDashboardTiles?.map((tile) =>
+                    tile.uuid === updatedTile.uuid ? updatedTile : tile,
+                ),
+            );
+            setHaveTilesChanged(true);
+        },
+        [setDashboardTiles, setHaveTilesChanged],
+    );
+
+    const handleCancel = useCallback(() => {
+        if (!dashboard) return;
+
+        sessionStorage.clear();
+
+        setDashboardTiles(dashboard.tiles);
+        setHaveTilesChanged(false);
+        setDashboardCustomMetrics(dashboard.config?.customMetrics ?? []);
+        setHaveCustomMetricsChanged(false);
+        setDashboardFilters(dashboard.filters);
+        setHaveFiltersChanged(false);
+        setHaveTabsChanged(false);
+        setDashboardTabs(dashboard.tabs);
+        setSavedParameters(dashboard.parameters ?? {});
+        setPinnedParameters(dashboard.config?.pinnedParameters ?? []);
+        setHavePinnedParametersChanged(false);
+        setHasParameterOrderChanged(false);
+        setDateZoomGranularities(
+            dashboard.config?.dateZoomGranularities ??
+                Object.values(DateGranularity),
+        );
+        setHaveDateZoomGranularitiesChanged(false);
+        setDefaultDateZoomGranularity(
+            dashboard.config?.defaultDateZoomGranularity,
+        );
+        setHasDefaultDateZoomGranularityChanged(false);
+        setDateZoomConfig(normalizeDateZoomConfig(dashboard.config));
+        setHasDateZoomConfigChanged(false);
+        setRequiredFiltersNote(undefined);
+
+        if (dashboardTabs.length > 0) {
+            void navigate(
+                `/projects/${projectUrlIdentifier}/dashboards/${dashboardIdentifier}/view/tabs/${activeTab?.uuid}`,
+                { replace: true },
+            );
+        } else {
+            void navigate(
+                `/projects/${projectUrlIdentifier}/dashboards/${dashboardIdentifier}/view`,
+                { replace: true },
+            );
+        }
+    }, [
+        dashboard,
+        dashboardIdentifier,
+        navigate,
+        projectUrlIdentifier,
+        setDashboardTiles,
+        setHaveFiltersChanged,
+        setDashboardFilters,
+        setHaveTilesChanged,
+        setDashboardCustomMetrics,
+        setHaveCustomMetricsChanged,
+        setHaveTabsChanged,
+        setDashboardTabs,
+        dashboardTabs,
+        activeTab,
+        setSavedParameters,
+        setPinnedParameters,
+        setHavePinnedParametersChanged,
+        setDateZoomGranularities,
+        setHaveDateZoomGranularitiesChanged,
+        setDefaultDateZoomGranularity,
+        setHasDefaultDateZoomGranularityChanged,
+        setDateZoomConfig,
+        setHasDateZoomConfigChanged,
+        setHasParameterOrderChanged,
+        setRequiredFiltersNote,
+    ]);
+
+    const handleMoveDashboardToSpace = useCallback(
+        async (spaceUuid: string) => {
+            if (!dashboard) return;
+
+            await contentAction({
+                action: {
+                    type: 'move',
+                    targetSpaceUuid: spaceUuid,
+                },
+                item: {
+                    uuid: dashboard.uuid,
+                    contentType: ContentType.DASHBOARD,
+                },
+            });
+        },
+        [dashboard, contentAction],
+    );
+
+    useEffect(() => {
+        const checkReload = (event: BeforeUnloadEvent) => {
+            if (
+                isEditMode &&
+                (haveTilesChanged ||
+                    haveFiltersChanged ||
+                    haveCustomMetricsChanged)
+            ) {
+                const message =
+                    'You have unsaved changes to your dashboard! Are you sure you want to leave without saving?';
+                event.returnValue = message;
+                return message;
+            }
+        };
+        window.addEventListener('beforeunload', checkReload);
+        return () => window.removeEventListener('beforeunload', checkReload);
+    }, [
+        haveTilesChanged,
+        haveFiltersChanged,
+        haveCustomMetricsChanged,
+        isEditMode,
+    ]);
+
+    useReportUnsaved(
+        isEditMode &&
+            (haveTilesChanged ||
+                haveFiltersChanged ||
+                haveTabsChanged ||
+                haveCustomMetricsChanged),
+    ); // SHUZI-PATCH
+
+
+    const blocker = useBlocker(({ nextLocation }) => {
+        if (
+            isEditMode &&
+            !isLeavingTrainingCopy(nextLocation) &&
+            (haveTilesChanged ||
+                haveFiltersChanged ||
+                haveTabsChanged ||
+                haveCustomMetricsChanged) &&
+
+
+
+
+            !isSameDashboardRoute({
+                location: nextLocation,
+                projectUuid,
+                projectSlug: projectUrlIdentifier,
+                dashboardUuid,
+                dashboardSlug: dashboardIdentifier,
+            }) &&
+
+            !sessionStorage.getItem(`unsavedDashboardTiles:${dashboardUuid}`)
+        ) {
+            return true;
+        }
+        return false;
+    });
+
+    const handleEnterEditMode = useCallback(async () => {
+        resetDashboardFilters();
+
+        await refreshDashboardVersion();
+
+
+        void Promise.resolve().then(() => {
+            return navigate(
+                {
+                    pathname:
+                        dashboardTabs.length > 0
+                            ? `/projects/${projectUrlIdentifier}/dashboards/${dashboardIdentifier}/edit/tabs/${activeTab?.uuid}`
+                            : `/projects/${projectUrlIdentifier}/dashboards/${dashboardIdentifier}/edit`,
+                    search: '',
+                },
+                { replace: true },
+            );
+        });
+    }, [
+        projectUrlIdentifier,
+        dashboardIdentifier,
+        resetDashboardFilters,
+        refreshDashboardVersion,
+        navigate,
+        activeTab?.uuid,
+        dashboardTabs.length,
+    ]);
+
+    const hasTilesThatSupportFilters = useDashboardContext(
+        (c) => c.hasTilesThatSupportFilters,
+    );
+
+
+
+    const chartEditorFlag = useServerFeatureFlag(
+        FeatureFlags.InDashboardChartEditor,
+    );
+    const isChartEditorEnabled =
+        authoringEnabled && chartEditorFlag.data?.enabled === true;
+    const dashboardCustomMetricsFlag = useServerFeatureFlag(
+        FeatureFlags.DashboardCustomMetrics,
+    );
+    const isDashboardCustomMetricsEnabled =
+        isChartEditorEnabled &&
+        dashboardCustomMetricsFlag.data?.enabled === true;
+    const [isNewChartOpen, setIsNewChartOpen] = useState(false);
+
+
+
+
+    const [searchParams, setSearchParams] = useSearchParams();
+    const editChartParam = searchParams.get(EDIT_CHART_SEARCH_PARAM);
+    const [chartFromTile, setChartFromTile] = useState<
+        SavedChart | undefined
+    >();
+    const setEditChartParam = useCallback(
+        (chartUuid: string) => {
+            setSearchParams(
+                (params) => {
+                    params.set(EDIT_CHART_SEARCH_PARAM, chartUuid);
+                    params.delete(CREATE_SAVED_CHART_VERSION_SEARCH_PARAM);
+                    return params;
+                },
+                { replace: true },
+            );
+        },
+        [setSearchParams],
+    );
+    const clearChartEditorParams = useCallback(() => {
+        setSearchParams(
+            (params) => {
+                params.delete(EDIT_CHART_SEARCH_PARAM);
+                params.delete(CREATE_SAVED_CHART_VERSION_SEARCH_PARAM);
+                return params;
+            },
+            { replace: true },
+        );
+    }, [setSearchParams]);
+
+
+    const [editChartParamAtMount] = useState(() =>
+        searchParams.get(EDIT_CHART_SEARCH_PARAM),
+    );
+    const [chartVersionAtMount] = useState<CreateSavedChartVersion | undefined>(
+        () => {
+            const param = searchParams.get(
+                CREATE_SAVED_CHART_VERSION_SEARCH_PARAM,
+            );
+            return param
+                ? tryParseCreateSavedChartVersionParam(param)
+                : undefined;
+        },
+    );
+    const chartVersionParam = searchParams.get(
+        CREATE_SAVED_CHART_VERSION_SEARCH_PARAM,
+    );
+    const chartFromUrl = useSavedQuery({
+        uuidOrSlug:
+            isChartEditorEnabled &&
+            editChartParam &&
+            chartFromTile?.uuid !== editChartParam
+                ? editChartParam
+                : undefined,
+        projectUuid,
+
+        includeUnpublishedDraft: true,
+
+        useQueryOptions: { onError: () => clearChartEditorParams() },
+    });
+    const chartToEdit = useMemo(() => {
+        if (!isChartEditorEnabled || !editChartParam) return undefined;
+        if (chartFromTile?.uuid === editChartParam) return chartFromTile;
+        return chartFromUrl.data?.uuid === editChartParam
+            ? chartFromUrl.data
+            : undefined;
+    }, [
+        isChartEditorEnabled,
+        editChartParam,
+        chartFromTile,
+        chartFromUrl.data,
+    ]);
+    const openChartEditor = useCallback(
+        (chart: SavedChart) => {
+            setChartFromTile(chart);
+            setEditChartParam(chart.uuid);
+        },
+        [setEditChartParam],
+    );
+    const closeChartEditor = useCallback(() => {
+        setChartFromTile(undefined);
+        clearChartEditorParams();
+    }, [clearChartEditorParams]);
+
+
+    const handedOverChartVersion = useMemo(() => {
+        if (!chartVersionAtMount || chartVersionParam === null)
+            return undefined;
+        if (!chartToEdit || chartToEdit.uuid !== editChartParamAtMount)
+            return undefined;
+        return chartVersionAtMount.tableName === chartToEdit.tableName &&
+            chartVersionAtMount.metricQuery.exploreName ===
+                chartToEdit.tableName
+            ? chartVersionAtMount
+            : undefined;
+    }, [
+        chartVersionAtMount,
+        chartVersionParam,
+        chartToEdit,
+        editChartParamAtMount,
+    ]);
+    const queryClient = useQueryClient();
+    const { track } = useTracking();
+    const handleRegistryMetricEdited = useCallback(
+        (metric: AdditionalMetric) => {
+
+
+            setDashboardCustomMetrics((current) =>
+                current.map((entry) =>
+                    getItemId(entry) === getItemId(metric) ? metric : entry,
+                ),
+            );
+
+            void queryClient.invalidateQueries(['saved_query']);
+            void queryClient.invalidateQueries(['dashboard_chart_ready_query']);
+
+
+            void queryClient.invalidateQueries(['saved_dashboard_query']);
+        },
+        [setDashboardCustomMetrics, queryClient],
+    );
+
+    const handleRegistryMetricDeleted = useCallback(
+        (metric: AdditionalMetric) => {
+
+            setDashboardCustomMetrics((current) =>
+                current.filter(
+                    (entry) => getItemId(entry) !== getItemId(metric),
+                ),
+            );
+            void queryClient.invalidateQueries(['saved_dashboard_query']);
+        },
+        [setDashboardCustomMetrics, queryClient],
+    );
+
+    const handleOpenNewChart = useCallback(() => {
+        setIsNewChartOpen(true);
+    }, []);
+
+    const handleChartEditorSaved = useCallback(
+        (chart: SavedChart) => {
+
+
+            const previousRegistryIds = new Set(
+                dashboardCustomMetrics.map(getItemId),
+            );
+            const mergedCustomMetrics = isDashboardCustomMetricsEnabled
+                ? mergeDashboardCustomMetrics(
+                      dashboardCustomMetrics,
+                      chart.metricQuery.additionalMetrics ?? [],
+                  )
+                : dashboardCustomMetrics;
+            if (mergedCustomMetrics !== dashboardCustomMetrics) {
+                setDashboardCustomMetrics(mergedCustomMetrics);
+                setHaveCustomMetricsChanged(true);
+            }
+
+            if (dashboardUuid) {
+                const workbookEventProperties = {
+                    organizationUuid: user.data?.organizationUuid,
+                    projectUuid,
+                    dashboardUuid,
+                    exploreName: chart.tableName,
+                    registrySize: mergedCustomMetrics.length,
+
+                    distinctExploreCount: new Set(
+                        mergedCustomMetrics.map((metric) => metric.table),
+                    ).size,
+                };
+                if (isDashboardCustomMetricsEnabled) {
+                    mergedCustomMetrics.forEach((metric) => {
+                        if (!previousRegistryIds.has(getItemId(metric))) {
+                            track({
+                                name: EventName.DASHBOARD_CUSTOM_METRIC_CREATED,
+                                properties: workbookEventProperties,
+                            });
+                        }
+                    });
+
+                    (chart.metricQuery.metrics ?? []).forEach((metricId) => {
+                        if (previousRegistryIds.has(metricId)) {
+                            track({
+                                name: EventName.DASHBOARD_CUSTOM_METRIC_REUSED,
+                                properties: workbookEventProperties,
+                            });
+                        }
+                    });
+                }
+                track({
+                    name:
+                        chart.uuid !== chartToEdit?.uuid
+                            ? EventName.DASHBOARD_CHART_CREATED_IN_PLACE
+                            : EventName.DASHBOARD_CHART_EDITED_IN_PLACE,
+                    properties: workbookEventProperties,
+                });
+            }
+
+
+
+            if (chart.uuid !== chartToEdit?.uuid) {
+                void handleAddTiles([
+                    {
+                        uuid: uuid4(),
+                        type: DashboardTileTypes.SAVED_CHART,
+                        properties: {
+
+                            belongsToDashboard: true,
+                            savedChartUuid: chart.uuid,
+                            chartName: chart.name,
+                            hideTitle:
+                                chart.chartConfig.type === ChartType.BIG_NUMBER
+                                    ? true
+                                    : undefined,
+                        },
+                        tabUuid: activeTab?.uuid,
+                        ...getDefaultChartTileSize(chart.chartConfig.type),
+                    },
+                ]);
+            }
+            closeChartEditor();
+            setIsNewChartOpen(false);
+        },
+        [
+            chartToEdit,
+            closeChartEditor,
+            handleAddTiles,
+            activeTab?.uuid,
+            dashboardCustomMetrics,
+            setDashboardCustomMetrics,
+            setHaveCustomMetricsChanged,
+            dashboardUuid,
+            projectUuid,
+            user.data?.organizationUuid,
+            track,
+            isDashboardCustomMetricsEnabled,
+        ],
+    );
+
+
+
+
+    const handleBeforeOpenChartPage = useCallback(() => {
+        storeDashboard(
+            dashboardTiles,
+            dashboardFilters,
+            haveTilesChanged,
+            haveFiltersChanged,
+            dashboardUuid,
+            dashboard?.name,
+            activeTab?.uuid,
+            dashboardTabs,
+            dashboard?.slug,
+        );
+    }, [
+        storeDashboard,
+        dashboardTiles,
+        dashboardFilters,
+        haveTilesChanged,
+        haveFiltersChanged,
+        dashboardUuid,
+        dashboard?.name,
+        dashboard?.slug,
+        activeTab?.uuid,
+        dashboardTabs,
+    ]);
+
+    if (isDashboardLoading) {
+        return <PageSpinner />;
+    }
+
+    if (dashboardError) {
+        return <ErrorState error={dashboardError.error} />;
+    }
+
+    if (!dashboard) {
+        return (
+            <ErrorState
+                error={{
+                    name: 'NotExistsError',
+                    statusCode: 404,
+                    message: shuziBiTranslate("lightdash:ui_dashboard_not_found_9b75d118"),
+                    data: {},
+                }}
+            />
+        );
+    }
+
+    const canManageContentVerification =
+        user.data?.ability?.can(
+            'manage',
+            subject('ContentVerification', {
+                organizationUuid: user.data?.organizationUuid,
+                projectUuid,
+            }),
+        ) === true;
+
+    const isOwnVerification =
+        dashboard?.verification?.verifiedBy.userUuid === user.data?.userUuid;
+
+    const canPreserveVerification =
+        canManageContentVerification || isOwnVerification;
+
+    const shouldShowVerificationSaveOptions = !!dashboard?.verification;
+
+    const handleSaveDashboard = (preserveVerification?: boolean) => {
+        const dimensionFilters = [
+            ...dashboardFilters.dimensions,
+            ...dashboardTemporaryFilters.dimensions,
+        ];
+
+        const requiredFiltersWithoutValues = dimensionFilters.map((filter) => {
+            if (filter.required || filter.requiredGroupId) {
+                return {
+                    ...filter,
+                    disabled: true,
+                    values: [],
+                };
+            }
+            return filter;
+        });
+
+        const dashboardUpdate: UpdateDashboard = {
+            tiles: dashboardTiles,
+            filters: {
+                dimensions: requiredFiltersWithoutValues,
+                metrics: [
+                    ...dashboardFilters.metrics,
+                    ...dashboardTemporaryFilters.metrics,
+                ],
+                tableCalculations: [
+                    ...dashboardFilters.tableCalculations,
+                    ...dashboardTemporaryFilters.tableCalculations,
+                ],
+            },
+            name: dashboard.name,
+            tabs: dashboardTabs,
+            config: buildDashboardConfig({
+                existingConfig: dashboard.config,
+                isDateZoomDisabled,
+                isAddFilterDisabled,
+                pinnedParameters,
+                parameterOrder,
+                hasParameterOrderChanged,
+                dateZoomGranularities,
+                haveDateZoomGranularitiesChanged,
+                defaultDateZoomGranularity,
+                hasDefaultDateZoomGranularityChanged,
+                dateZoomConfig,
+                hasDateZoomConfigChanged,
+                requiredFiltersNote,
+                stagedCustomMetrics: haveCustomMetricsChanged
+                    ? dashboardCustomMetrics
+                    : undefined,
+            }),
+            parameters: dashboardParameters,
+            ...(preserveVerification !== undefined
+                ? { preserveVerification }
+                : {}),
+        };
+
+        mutate(dashboardUpdate);
+    };
+
+    const dashboardHeaderProps = {
+        dashboard,
+        organizationUuid: organization?.organizationUuid,
+        isEditMode,
+        isSaving,
+        oldestCacheTime,
+        preAggregateStatuses,
+        allTilesLoaded: areAllChartsLoaded,
+        isFullscreen,
+        activeTabUuid: activeTab?.uuid,
+        dashboardTabs,
+        dashboardTiles,
+        isFullScreenFeatureEnabled,
+        onToggleFullscreen: handleToggleFullscreen,
+        hasDashboardChanged:
+            haveTilesChanged ||
+            haveCustomMetricsChanged ||
+            haveFiltersChanged ||
+            hasTemporaryFilters ||
+            haveTabsChanged ||
+            hasDateZoomDisabledChanged ||
+            hasAddFilterDisabledChanged ||
+            hasRequiredFiltersNoteChanged ||
+            parametersHaveChanged ||
+            havePinnedParametersChanged ||
+            hasParameterOrderChanged ||
+            haveDateZoomGranularitiesChanged ||
+            hasDefaultDateZoomGranularityChanged ||
+            hasDateZoomConfigChanged,
+        onAddTiles: handleAddTiles,
+        onNewChart:
+            isChartEditorEnabled && isEditMode ? handleOpenNewChart : undefined,
+        onSaveDashboard: () => {
+            if (shouldShowVerificationSaveOptions) {
+                saveVerificationModalHandlers.open();
+                return;
+            }
+            handleSaveDashboard();
+        },
+        onCancel: handleCancel,
+        onMoveToSpace: handleMoveDashboardToSpace,
+        isMovingDashboardToSpace: isContentActionLoading,
+        onDuplicate: duplicateModalHandlers.open,
+        onDelete: deleteModalHandlers.open,
+        onExport: exportDashboardModalHandlers.open,
+        setAddingTab,
+        onSwitchTab: setActiveTab,
+        onEditClicked: handleEnterEditMode,
+        ...(isEditMode && { className: styles.stickyHeader }),
+    };
+
+    return (
+        <>
+            {blocker.state === 'blocked' && (
+                <MantineModal
+                    opened
+                    onClose={() => {
+                        blocker.reset();
+                    }}
+                    role="alertdialog"
+                    title={shuziBiTranslate("lightdash:ui_unsaved_changes_fdae31e3")}
+                    icon={IconAlertCircle}
+                    cancelLabel="Stay"
+                    actions={
+                        <Button
+                            color="red"
+                            onClick={() => {
+                                clearDashboardStorage();
+                                blocker.proceed();
+                            }}
+                        > <ShuziBiText i18nKey="lightdash:ui_leave_5a71afd4" /> </Button>
+                    }
+                >
+                    <Text fw={500}> <ShuziBiText i18nKey="lightdash:ui_you_have_unsaved_changes_to_your_dashboard_are_you_sure_you_want_to_leave_without_saving_ef2d7919" /> </Text>
+                </MantineModal>
+            )}
+
+            <MantineModal
+                opened={isSaveVerificationModalOpen}
+                onClose={saveVerificationModalHandlers.close}
+                title={shuziBiTranslate("lightdash:ui_save_verified_dashboard_dd6e2b60")}
+            >
+                {canPreserveVerification ? (
+                    <>
+                        <Text mb="md"> <ShuziBiText i18nKey="lightdash:ui_keep_this_dashboard_verified_after_saving_931bc992" /> </Text>
+                        <Group justify="flex-end">
+                            <Button
+                                variant="default"
+                                loading={isSaving}
+                                onClick={() => {
+                                    saveVerificationModalHandlers.close();
+                                    handleSaveDashboard(false);
+                                }}
+                            > <ShuziBiText i18nKey="lightdash:ui_save_f55495e0" /> </Button>
+                            <Button
+                                color="green.7"
+                                leftSection={
+                                    <IconCircleCheckFilled size={16} />
+                                }
+                                loading={isSaving}
+                                onClick={() => {
+                                    saveVerificationModalHandlers.close();
+                                    handleSaveDashboard(true);
+                                }}
+                            > <ShuziBiText i18nKey="lightdash:ui_save_verify_4b2831d0" /> </Button>
+                        </Group>
+                    </>
+                ) : (
+                    <>
+                        <Text mb="md"> <ShuziBiText i18nKey="lightdash:ui_this_dashboard_is_verified_saving_your_changes_will_remove_its_verified_status_until_someone_verifies_it_again_a74f08ee" /> </Text>
+                        <Group justify="flex-end">
+                            <Button
+                                variant="default"
+                                onClick={saveVerificationModalHandlers.close}
+                            > <ShuziBiText i18nKey="lightdash:native_filters_actions_cancel" /> </Button>
+                            <Button
+                                loading={isSaving}
+                                onClick={() => {
+                                    saveVerificationModalHandlers.close();
+                                    handleSaveDashboard(false);
+                                }}
+                            > <ShuziBiText i18nKey="lightdash:ui_save_anyway_97ed5ff5" /> </Button>
+                        </Group>
+                    </>
+                )}
+            </MantineModal>
+
+            <Page
+                title={dashboard.name}
+                noContentPadding
+                withFullHeight
+                fullPageScroll
+            >
+                <div>
+                    <DashboardHeader {...dashboardHeaderProps} />
+
+                    {isChartEditorEnabled && dashboard.uuid ? (
+                        <DashboardChartEditorModal
+                            opened={isNewChartOpen || chartToEdit !== undefined}
+                            dashboard={{
+                                uuid: dashboard.uuid,
+                                name: dashboard.name,
+                            }}
+                            editChart={chartToEdit}
+                            handedOverChartVersion={handedOverChartVersion}
+                            customMetricsEnabled={
+                                isDashboardCustomMetricsEnabled
+                            }
+                            onBeforeOpenChartPage={handleBeforeOpenChartPage}
+                            onChartSaved={handleChartEditorSaved}
+                            onRegistryMetricEdited={handleRegistryMetricEdited}
+                            onRegistryMetricDeleted={
+                                handleRegistryMetricDeleted
+                            }
+                            onClose={() => {
+                                setIsNewChartOpen(false);
+                                closeChartEditor();
+                            }}
+                        />
+                    ) : null}
+
+                    {dashboard.draftOverlayError ? (
+                        <DraftOverlayFailureAlert
+                            error={dashboard.draftOverlayError}
+                        />
+                    ) : null}
+
+                    {dashboard.dismissedDraftUuid ? (
+                        <DismissedDraftAlert
+                            isReopening={isReopeningDraft}
+                            onReopen={() =>
+                                reopenDraft(dashboard.dismissedDraftUuid!)
+                            }
+                        />
+                    ) : null}
+
+                    {dashboard.draftStaleness ? (
+                        <DraftStaleAlert
+                            contentLabel="dashboard"
+                            staleness={dashboard.draftStaleness}
+                            details={draftStalenessDetails}
+                            isUpdating={isRebasingDraft}
+                            onUpdate={(resolutions) =>
+                                rebaseDraft({
+                                    draftUuid:
+                                        dashboard.draftStaleness!.draftUuid,
+                                    resolutions,
+                                })
+                            }
+                        />
+                    ) : null}
+
+
+                    <DashboardChartEditContext.Provider
+                        value={
+                            isChartEditorEnabled ? openChartEditor : undefined
+                        }
+                    >
+                        <FilterBarPopoversProvider>
+                            <DashboardTabs
+                                isEditMode={isEditMode}
+                                hasTilesThatSupportFilters={
+                                    hasTilesThatSupportFilters
+                                }
+
+                                shadowedReservedNames={shadowedReservedNames}
+                                parameterValues={parameterValues}
+                                onParameterChange={handleParameterChange}
+                                onParameterClearAll={clearAllParameters}
+                                isParameterLoading={!areAllChartsLoaded}
+                                missingRequiredParameters={
+                                    missingRequiredParameters
+                                }
+                                pinnedParameters={pinnedParameters}
+                                onParameterPin={toggleParameterPin}
+                                parameterOrder={parameterOrder}
+                                onParameterReorder={setParameterOrder}
+
+                                activeTab={activeTab}
+                                addingTab={addingTab}
+                                dashboardTiles={dashboardTiles}
+                                handleAddTiles={handleAddTiles}
+                                handleUpdateTiles={handleUpdateTiles}
+                                handleDeleteTile={handleDeleteTile}
+                                handleBatchDeleteTiles={handleBatchDeleteTiles}
+                                handleEditTile={handleEditTiles}
+                                setGridWidth={setGridWidth}
+                                setAddingTab={setAddingTab}
+                                onNewChart={
+                                    isChartEditorEnabled && isEditMode
+                                        ? handleOpenNewChart
+                                        : undefined
+                                }
+                            />
+                        </FilterBarPopoversProvider>
+                    </DashboardChartEditContext.Provider>
+                </div>
+                {isDeleteModalOpen && (
+                    <DashboardDeleteModal
+                        opened
+                        uuid={dashboard.uuid}
+                        onClose={deleteModalHandlers.close}
+                        onConfirm={() => {
+                            void navigate(
+                                `/projects/${projectUrlIdentifier}/dashboards`,
+                                {
+                                    replace: true,
+                                },
+                            );
+                        }}
+                    />
+                )}
+                {isExportDashboardModalOpen && (
+                    <DashboardExportModal
+                        opened={isExportDashboardModalOpen}
+                        onClose={exportDashboardModalHandlers.close}
+                        dashboard={dashboard}
+                        gridWidth={gridWidth}
+                    />
+                )}
+                {isDuplicateModalOpen && (
+                    <DashboardDuplicateModal
+                        opened={isDuplicateModalOpen}
+                        uuid={dashboard.uuid}
+                        onClose={duplicateModalHandlers.close}
+                        onConfirm={duplicateModalHandlers.close}
+                    />
+                )}
+            </Page>
+        </>
+    );
+};
+
+const DashboardPage: FC = () => {
+    const projectUuid = useProjectUuid();
+    const { dashboardUuid } = useParams<{
+        dashboardUuid: string;
+    }>();
+    const { user } = useApp();
+    const dashboardCommentsCheck = useDashboardCommentsCheck(user?.data);
+
+    return (
+        <DashboardProvider
+            key={dashboardUuid}
+            projectUuid={projectUuid}
+            dashboardCommentsCheck={dashboardCommentsCheck}
+            includeUnpublishedDraft
+        >
+            <SentryErrorBoundary fallback={() => <></>}>
+                <DashboardAiAgentContextBridge />
+            </SentryErrorBoundary>
+            <Dashboard />
+        </DashboardProvider>
+    );
+};
+
+export default DashboardPage;

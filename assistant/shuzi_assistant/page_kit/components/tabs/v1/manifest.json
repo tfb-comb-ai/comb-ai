@@ -1,0 +1,27 @@
+{
+  "id": "tabs",
+  "name": "标签内容面板",
+  "description": "几块内容放在同一个位置，用标签切换（同一份数据的几种看法）。不绑查询；标签里每个 <div data-tab=\"名字\"> 是一页，里面可以放别的组件",
+  "libs": [],
+  "query": {
+    "measures": [
+      0,
+      0
+    ],
+    "time": false,
+    "dimensions": [
+      0,
+      0
+    ]
+  },
+  "props": [
+    {
+      "name": "default",
+      "type": "string",
+      "default": "",
+      "label": "默认页",
+      "description": "打开时显示哪一页（写它的 data-tab 名字）；不写就是第一页",
+      "maxLength": 40
+    }
+  ]
+}

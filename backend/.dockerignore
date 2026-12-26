@@ -1,0 +1,12 @@
+# 减小构建体积/上下文体积用。运行时不需要这些东西：测试、各种缓存、
+# 本地虚拟环境（部署机上如果手滑装过，绝不能被当成镜像里的解释器用）。
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.git
+.env
+.env.*
+tests

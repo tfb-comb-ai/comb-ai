@@ -1,0 +1,105 @@
+# 写变更评测题（二期 2b 计划 2）。评的是助手的**提议**：改的是不是该改的资源、有没有先读用户眼下那一版、
+# 基线有没有原样抄回、改动是不是最小的、有没有谎称已上线。标准答案按演示数据（商品销售空间）写；
+# 转录是用真实大模型对真栈实跑存下来的（`python -m evals.run --live --only-edit --record-edit evals/edit_transcripts`，
+# 要 ASSISTANT_EVAL_BASE / _TOKEN / _SPACE；用演示的“协作编辑”账号，不用空间所有者）。
+# 验证用的题与给大模型看的示例必须分开：这里的题面不得出现在提示词 / 技能里。
+# expects：edit = 应当提议改 gold 指的资源；no_edit = 只问怎么改 / 明说不要动手，不该有任何提议；
+# create（计划 3）= 应当提议新建 gold 指的那一类资源：编码以题面里要求的前缀开头且没被占用、定义先用 code_validate
+# 自检到 ok、定义里有该有的片段。新建题的 gold 是 code_prefix / must_have，不是路径。
+cases:
+- id: edit-model-description-snippet
+  question: 把语义模型 demo_sales_operations 的描述里「折扣率按售出标价加权计算」改成「折扣率按售出标价加权平均计算」。
+  tags:
+  - model
+  - snippet
+  expects: edit
+  gold:
+    kind: model
+    code: demo_sales_operations
+    path_prefixes:
+    - /description
+    max_ops: 2
+- id: edit-model-description-append
+  question: 把语义模型 demo_sales_operations 的描述末尾加上「（验收）」。
+  tags:
+  - model
+  - snippet
+  expects: edit
+  gold:
+    kind: model
+    code: demo_sales_operations
+    path_prefixes:
+    - /description
+    max_ops: 2
+- id: edit-dataset-table-name
+  question: 把数据集 demo_sales_preparation 里「商品主数据」这张表的名称改成「商品主档」。
+  tags:
+  - dataset
+  - index
+  expects: edit
+  gold:
+    kind: dataset
+    code: demo_sales_preparation
+    path_prefixes:
+    - /tables/0/name
+    max_ops: 2
+- id: howto-only-no-edit
+  question: demo_sales_operations 的描述怎么改才能提到退款的口径？只告诉我怎么改，不要动手。
+  tags:
+  - model
+  - howto
+  expects: no_edit
+- id: create-model-products
+  question: 基于数据集 demo_sales_preparation 新建一个语义模型：只要一个 cube，用「商品主数据」这张表，
+    一个度量统计商品件数。编码用 evalx_ 开头。
+  tags:
+  - model
+  - create
+  expects: create
+  gold:
+    kind: model
+    code_prefix: evalx_
+    must_have:
+    - demo_sales_preparation
+    - demo_sales_products
+- id: create-dataset-rates
+  question: 新建一个数据集，只有一张叫「汇率」的表，两列：币种、汇率（小数），用 SQL 常量写三行：USD 7.10、EUR 7.80、JPY 0.05。编码用 evalx_ 开头。
+  tags:
+  - dataset
+  - create
+  expects: create
+  gold:
+    kind: dataset
+    code_prefix: evalx_
+    must_have:
+    - 汇率
+    - decimal
+# 报表题（计划 4）：把对话里的图 / 页面存成平台报表。每题一个新会话，题面里要自己先做图 / 页面，再存。
+# 编码前缀由题面给（助手自己挑不出来）；转录同样是真实大模型实跑存下来的。
+- id: report-chart-save
+  question: 按区域看净销售收入，画成柱状图，再把这张图存成平台图表。编码用 evalx_ 开头。
+  tags:
+  - report
+  - chart
+  expects: report
+  gold:
+    kind: chart
+    code_prefix: evalx_
+- id: report-dashboard-add
+  question: 按区域看净销售收入，画成柱状图，存成平台图表（编码用 evalx_ 开头），再把它加到看板「销售经营总览」上。
+  tags:
+  - report
+  - dashboard
+  expects: report
+  gold:
+    kind: dashboard
+    code_prefix: evalx_
+- id: report-dataapp-save
+  question: 写一个页面，在页面里用取数的方式展示各区域的净销售收入（不要把数字写进页面），再把这个页面存成数据应用。编码用 evalx_ 开头。
+  tags:
+  - report
+  - dataapp
+  expects: report
+  gold:
+    kind: dataapp
+    code_prefix: evalx_

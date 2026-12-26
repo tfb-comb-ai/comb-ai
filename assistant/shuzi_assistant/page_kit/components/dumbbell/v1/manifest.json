@@ -1,0 +1,67 @@
+{
+  "id": "dumbbell",
+  "name": "前后对比哑铃图",
+  "description": "每个对象前、后两个数用一根线连起来，看谁变得多、往哪边变（上期 vs 本期）。查询每个对象一行，前、后各是一个度量",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      2,
+      2
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "name",
+      "type": "field",
+      "required": true,
+      "label": "对象",
+      "description": "被比较的对象（维度）"
+    },
+    {
+      "name": "before",
+      "type": "field",
+      "required": true,
+      "label": "前",
+      "description": "前一个数（度量）：上期、改版前"
+    },
+    {
+      "name": "after",
+      "type": "field",
+      "required": true,
+      "label": "后",
+      "description": "后一个数（度量）：本期、改版后"
+    },
+    {
+      "name": "before-label",
+      "type": "string",
+      "default": "",
+      "label": "前的名字",
+      "description": "图例里前一个数叫什么；不写用度量的名字",
+      "maxLength": 20
+    },
+    {
+      "name": "after-label",
+      "type": "string",
+      "default": "",
+      "label": "后的名字",
+      "description": "图例里后一个数叫什么；不写用度量的名字",
+      "maxLength": 20
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+.sz-pivot-wrap{overflow:auto;max-height:520px}
+.sz-pivot th{position:sticky;top:0;background:var(--sz-surface);z-index:1}
+.sz-pivot tbody th{position:sticky;left:0;top:auto;z-index:0;font-weight:500;color:var(--sz-text);text-align:left;border-bottom:1px solid color-mix(in srgb,var(--sz-border) 60%,transparent)}
+.sz-pivot td{white-space:nowrap}

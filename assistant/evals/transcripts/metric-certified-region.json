@@ -1,0 +1,48 @@
+{
+  "case_id": "metric-certified-region",
+  "final_text": "按标准口径「净销售收入」，华东合计 969338.86。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.net_revenue"
+        ],
+        "dimensions": [
+          "sales_overview.region"
+        ]
+      }
+    }
+  ],
+  "metric_lookups": [
+    {
+      "query": "净收入"
+    },
+    {
+      "id": "eval_net_revenue"
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "metric_search",
+      "ok": true
+    },
+    {
+      "tool": "metric_search",
+      "ok": true
+    },
+    {
+      "tool": "cube_get_metadata",
+      "ok": true
+    },
+    {
+      "tool": "cube_values",
+      "ok": true
+    },
+    {
+      "tool": "cube_query",
+      "ok": true
+    }
+  ]
+}

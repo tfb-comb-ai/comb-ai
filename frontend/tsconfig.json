@@ -1,0 +1,72 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
+    "allowJs": false,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": [
+        "./*"
+      ],
+      "@lightdash/common": [
+        "./lightdash/common/index.ts"
+      ],
+      "@lightdash/common/src/*": [
+        "./lightdash/common/*"
+      ],
+      "@lightdash/formula": [
+        "./lightdash/formula/index.ts"
+      ],
+      "@sentry/react": [
+        "./lightdash/adapter/shims/packages/sentry-react.tsx"
+      ],
+      "rudder-sdk-js": [
+        "./lightdash/adapter/shims/packages/rudder-sdk-js.ts"
+      ],
+      "@shopify/react-web-worker": [
+        "./lightdash/adapter/shims/packages/react-web-worker.ts"
+      ],
+      "@tanstack/react-query-devtools": [
+        "./lightdash/adapter/shims/packages/react-query-devtools.ts"
+      ],
+      "react-leaflet": [
+        "./lightdash/adapter/shims/packages/react-leaflet.tsx"
+      ]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next-5175/types/**/*.ts",
+    ".next/dev/types/**/*.ts",
+    ".next-s7/types/**/*.ts",
+    ".next-s7/dev/types/**/*.ts",
+    ".next-e2e/types/**/*.ts",
+    ".next-e2e/dev/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "out"
+  ]
+}

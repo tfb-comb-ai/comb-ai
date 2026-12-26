@@ -1,0 +1,838 @@
+// @ts-nocheck
+// SHUZI-I18N:
+import { BiText as ShuziBiText, biTranslate as shuziBiTranslate, biTranslateSource as shuziBiTranslateSource, useBiStableCallback as shuziBiUseStableCallback, useBiLocale as shuziBiUseLocale } from "@/lightdash/adapter/i18n";
+import {
+    canApplyFormattingToCustomMetric,
+    CustomFormatType,
+    DimensionType,
+    friendlyName,
+    getCustomMetricType,
+    getFilterableDimensionsFromItemsMap,
+    getItemId,
+    isAdditionalMetric,
+    isCustomDimension,
+    isDimension,
+    isMetric,
+    isNonAggregateMetricType,
+    isNumericItem,
+    MetricType,
+    NumberSeparator,
+    type AdditionalMetric,
+    type CustomFormat,
+    type DashboardCustomMetricUpdateResult,
+    type Dimension,
+    type FilterableDimension,
+} from '@lightdash/common';
+import {
+    Accordion,
+    Button,
+    Group,
+    Select,
+    type SelectProps,
+    Stack,
+    Text,
+    TextInput,
+} from '@mantine/core';
+import { useForm, type FormValidateInput } from '@mantine/form';
+import { IconSparkles } from '@tabler/icons-react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { type ValueOf } from 'type-fest';
+import {
+    explorerActions,
+    selectAdditionalMetrics,
+    selectMetricQuery,
+    selectTableName,
+    useExplorerDispatch,
+    useExplorerSelector,
+} from '../../../features/explorer/store';
+import { useMergeSafe } from '../../../features/mergeQuery/context/useMerge';
+import { useUpdateDashboardCustomMetric } from '../../../hooks/dashboard/useUpdateDashboardCustomMetric';
+import useToaster from '../../../hooks/toaster/useToaster';
+import { useExplore } from '../../../hooks/useExplore';
+import {
+    useModalHostedDashboard,
+    useModalHostedDashboardMetricIds,
+    useModalHostedRegistryMetricEdited,
+} from '../../../providers/Explorer/useIsModalHosted';
+import Callout from '../../common/Callout';
+import FieldIcon from '../../common/Filters/FieldIcon';
+import FiltersProvider from '../../common/Filters/FiltersProvider';
+import MantineModal from '../../common/MantineModal';
+import { NumberInput } from '../../common/NumberInput';
+import { FormatForm } from '../FormatForm';
+import { FilterForm, type MetricFilterRuleWithFieldId } from './FilterForm';
+import { useDataForFiltersProvider } from './hooks/useDataForFiltersProvider';
+import RegistryImpactPreviewModal from './RegistryImpactPreviewModal';
+import {
+    addFieldIdToMetricFilterRule,
+    buildNewAdditionalMetric,
+    getCustomMetricLabelError,
+    getFilterRulesFromMetricBaseFilters,
+    getInheritedCustomMetricFormat,
+    prepareCustomMetricData,
+} from './utils';
+
+const EMPTY_ADDITIONAL_METRICS: AdditionalMetric[] = [];
+
+export const CustomMetricModal = memo(() => {
+const shuziBiLocale = shuziBiUseLocale();
+
+    const {
+        isOpen,
+        isEditing,
+        item,
+        type: customMetricType,
+        label: initialLabel,
+        mergeSourceId,
+    } = useExplorerSelector((state) => state.explorer.modals.additionalMetric);
+
+    const dispatch = useExplorerDispatch();
+    const explorerAdditionalMetrics = useExplorerSelector(
+        selectAdditionalMetrics,
+    );
+    const metricQuery = useExplorerSelector(selectMetricQuery);
+    const explorerTableName = useExplorerSelector(selectTableName);
+    const merge = useMergeSafe();
+    const mergeSource = mergeSourceId
+        ? merge?.additionalSources.find(({ id }) => id === mergeSourceId)
+        : undefined;
+    const additionalMetrics = mergeSourceId
+        ? (mergeSource?.additionalMetrics ?? EMPTY_ADDITIONAL_METRICS)
+        : explorerAdditionalMetrics;
+    const tableName = mergeSourceId
+        ? (mergeSource?.exploreName ?? undefined)
+        : explorerTableName;
+
+    const { data: exploreData } = useExplore(tableName);
+
+    const { showToastSuccess, showToastError } = useToaster();
+
+
+
+    const hostDashboard = useModalHostedDashboard();
+    const dashboardMetricIds = useModalHostedDashboardMetricIds();
+    const onRegistryMetricEdited = useModalHostedRegistryMetricEdited();
+    const updateRegistryMetric = useUpdateDashboardCustomMetric(
+        hostDashboard?.uuid,
+    );
+    const [registryEditPreview, setRegistryEditPreview] = useState<{
+        metric: AdditionalMetric;
+        affectedCharts: DashboardCustomMetricUpdateResult['affectedCharts'];
+    } | null>(null);
+    const isRegistryMetric =
+        !!isEditing &&
+        isAdditionalMetric(item) &&
+        (dashboardMetricIds?.has(getItemId(item)) ?? false);
+
+    let dimensionToCheck: Dimension | undefined;
+
+    const mergeQueryContext = useMemo(
+        () =>
+            mergeSourceId
+                ? {
+                      tableName,
+                      additionalMetrics: mergeSource?.additionalMetrics,
+                      customDimensions: mergeSource?.customDimensions,
+                      tableCalculations: [],
+                  }
+                : undefined,
+        [mergeSource, mergeSourceId, tableName],
+    );
+    const { projectUuid, fieldsMap, startOfWeek } =
+        useDataForFiltersProvider(mergeQueryContext);
+
+    const dimensionsMap = useMemo(
+        () => getFilterableDimensionsFromItemsMap(fieldsMap),
+        [fieldsMap],
+    );
+
+    if (isDimension(item)) {
+        dimensionToCheck = item;
+    }
+    if (isEditing && isAdditionalMetric(item) && item.baseDimensionName) {
+        dimensionToCheck =
+            exploreData?.tables[item.table]?.dimensions[item.baseDimensionName];
+    }
+
+
+    const isMetricDerived =
+        (!isEditing && isMetric(item)) ||
+        (isEditing && isAdditionalMetric(item) && !!item.baseMetricName);
+
+    const sourceMetric = useMemo(() => {
+        if (!isEditing && isMetric(item)) return item;
+        if (isEditing && isAdditionalMetric(item) && item.baseMetricName) {
+            return exploreData?.tables[item.table]?.metrics[
+                item.baseMetricName
+            ];
+        }
+        return undefined;
+    }, [isEditing, item, exploreData]);
+
+    const sourceMetricLabel =
+        sourceMetric?.label ??
+        (isAdditionalMetric(item) ? item.baseMetricName : undefined);
+
+    const originalBaseDimensionName = useMemo(() => {
+        if (isEditing && isAdditionalMetric(item) && item.baseDimensionName) {
+            return item.baseDimensionName;
+        }
+        if (!isEditing && isDimension(item)) {
+            return item.name;
+        }
+        return null;
+    }, [isEditing, item]);
+
+    const [selectedBaseDimensionName, setSelectedBaseDimensionName] = useState<
+        string | null
+    >(originalBaseDimensionName);
+
+    useEffect(() => {
+        setSelectedBaseDimensionName(originalBaseDimensionName);
+    }, [originalBaseDimensionName]);
+
+    const baseDimensionOptions = useMemo(() => {
+        if (!exploreData || !item || !customMetricType) return [];
+        const table = exploreData.tables[item.table];
+        if (!table) return [];
+        return Object.values(table.dimensions)
+            .filter((dim) => !dim.hidden)
+            .filter((dim) =>
+                getCustomMetricType(dim.type).includes(customMetricType),
+            )
+            .map((dim) => ({
+                value: dim.name,
+                label: dim.label || dim.name,
+                dim,
+            }));
+    }, [exploreData, item, customMetricType]);
+
+    const baseDimensionByName = useMemo(() => {
+        const map: Record<string, Dimension> = {};
+        baseDimensionOptions.forEach(({ value, dim }) => {
+            map[value] = dim;
+        });
+        return map;
+    }, [baseDimensionOptions]);
+
+    const selectedBaseDimension = useMemo(() => {
+        if (!selectedBaseDimensionName) return null;
+        return baseDimensionByName[selectedBaseDimensionName] ?? null;
+    }, [baseDimensionByName, selectedBaseDimensionName]);
+
+    const showBaseDimensionPicker =
+        isDimension(item) ||
+        (isEditing && isAdditionalMetric(item) && !!item.baseDimensionName);
+
+    const baseDimensionChanged =
+        isEditing &&
+        !!originalBaseDimensionName &&
+        !!selectedBaseDimensionName &&
+        originalBaseDimensionName !== selectedBaseDimensionName;
+
+    const renderBaseDimensionOption: SelectProps['renderOption'] = ({
+        option,
+    }) => {
+        const dim = baseDimensionByName[option.value];
+        return (
+            <Group gap="xs" wrap="nowrap">
+                {dim ? <FieldIcon item={dim} size="sm" /> : null}
+                <Text size="sm">{option.label}</Text>
+            </Group>
+        );
+    };
+
+    const canApplyFormatting = useMemo(() => {
+        if (!customMetricType) return false;
+
+        if (isMetricDerived) {
+
+            const isDateValued =
+                sourceMetric?.baseDimensionType === DimensionType.DATE ||
+                sourceMetric?.baseDimensionType === DimensionType.TIMESTAMP ||
+                (isAdditionalMetric(item) &&
+                    item.formatOptions &&
+                    [
+                        CustomFormatType.DATE,
+                        CustomFormatType.TIMESTAMP,
+                    ].includes(item.formatOptions.type));
+            if (
+                isDateValued &&
+                [MetricType.MIN, MetricType.MAX].includes(customMetricType)
+            ) {
+                return false;
+            }
+            return (
+                isNumericItem(item) ||
+                [MetricType.COUNT, MetricType.COUNT_DISTINCT].includes(
+                    customMetricType,
+                )
+            );
+        }
+        return (
+            !!dimensionToCheck &&
+            canApplyFormattingToCustomMetric(dimensionToCheck, customMetricType)
+        );
+    }, [
+        dimensionToCheck,
+        customMetricType,
+        isMetricDerived,
+        item,
+        sourceMetric,
+    ]);
+
+    type FormValues = Pick<AdditionalMetric, 'percentile'> & {
+        format: CustomFormat;
+        customMetricLabel: string;
+    };
+
+    const validate = useMemo<FormValidateInput<FormValues>>(
+        () => ({
+            customMetricLabel: (label) =>
+                getCustomMetricLabelError({
+                    label,
+                    item,
+                    isEditing: !!isEditing,
+                    exploreData,
+                    additionalMetrics,
+                }),
+            percentile: (percentile) => {
+                if (!percentile) return null;
+                if (percentile < 0 || percentile > 100) {
+                    return 'Percentile must be a number between 0 and 100';
+                }
+            },
+        }),
+        [additionalMetrics, exploreData, isEditing, item],
+    );
+
+    const form = useForm<FormValues>({
+        validateInputOnChange: true,
+        validateInputOnBlur: true,
+        initialValues: {
+            customMetricLabel: '',
+            percentile: 50,
+            format: {
+                type: CustomFormatType.DEFAULT,
+                round: undefined,
+                separator: NumberSeparator.DEFAULT,
+                currency: undefined,
+                compact: undefined,
+                prefix: undefined,
+                suffix: undefined,
+            },
+        },
+        validate,
+    });
+
+    const { setFieldValue } = form;
+const shuziBiSetInitialField = shuziBiUseStableCallback(setFieldValue);
+
+    useEffect(() => {
+        if (!item || !customMetricType) return;
+
+        const label = isCustomDimension(item) ? item.name : item.label;
+        if (initialLabel) {
+            shuziBiSetInitialField('customMetricLabel', initialLabel);
+        } else if (label && customMetricType) {
+            shuziBiSetInitialField(
+                'customMetricLabel',
+                isEditing
+                    ? label
+                    : isMetric(item)
+                      ? `Copy of ${label}`
+                      : customMetricType
+                        ? `${friendlyName(customMetricType)} of ${label}`
+                        : '',
+            );
+        }
+    }, [shuziBiSetInitialField, item, customMetricType, isEditing, initialLabel]);
+
+    const initialCustomMetricFiltersWithIds = useMemo(() => {
+        if (!isEditing) {
+
+
+            return isMetric(item)
+                ? getFilterRulesFromMetricBaseFilters(item)
+                : [];
+        }
+
+        return isAdditionalMetric(item)
+            ? item.filters?.map((filterRule) =>
+                  addFieldIdToMetricFilterRule(filterRule),
+              ) || []
+            : [];
+    }, [isEditing, item]);
+
+    const [customMetricFiltersWithIds, setCustomMetricFiltersWithIds] =
+        useState<MetricFilterRuleWithFieldId[]>(
+            initialCustomMetricFiltersWithIds,
+        );
+
+    useEffect(() => {
+        setCustomMetricFiltersWithIds(initialCustomMetricFiltersWithIds);
+    }, [initialCustomMetricFiltersWithIds]);
+
+    useEffect(
+        function populateForm() {
+            if (isEditing && isAdditionalMetric(item)) {
+                if (item.percentile)
+                    shuziBiSetInitialField('percentile', item.percentile);
+
+                if (item.formatOptions) {
+                    shuziBiSetInitialField('format', {
+
+                        ...item.formatOptions,
+                    });
+                }
+            }
+            if (!isEditing && item && customMetricType) {
+                if (isMetric(item) && item.percentile)
+                    shuziBiSetInitialField('percentile', item.percentile);
+
+
+                const baseFormat = getInheritedCustomMetricFormat(
+                    item,
+                    customMetricType,
+                    (isDimension(item)
+                        ? mergeSourceId
+                            ? undefined
+                            : metricQuery.dimensionOverrides
+                        : mergeSourceId
+                          ? undefined
+                          : metricQuery.metricOverrides)?.[getItemId(item)]
+                        ?.formatOptions,
+                );
+                if (baseFormat) {
+                    shuziBiSetInitialField('format', {
+                        separator: NumberSeparator.DEFAULT,
+                        ...baseFormat,
+                    });
+                }
+            }
+        },
+        [
+            isEditing,
+            item,
+            customMetricType,
+            metricQuery.dimensionOverrides,
+            metricQuery.metricOverrides,
+            mergeSourceId,
+            shuziBiSetInitialField,
+        ],
+    );
+
+    const handleClose = useCallback(() => {
+        form.reset();
+        setRegistryEditPreview(null);
+        dispatch(explorerActions.toggleAdditionalMetricModal());
+    }, [form, dispatch]);
+
+    const handleConfirmRegistryEdit = useCallback(() => {
+        if (!registryEditPreview) return;
+        const { metric } = registryEditPreview;
+        updateRegistryMetric.mutate(
+            { metric },
+            {
+                onSuccess: () => {
+
+                    dispatch(
+                        explorerActions.editAdditionalMetric({
+                            additionalMetric: metric,
+                            previousAdditionalMetricName: getItemId(metric),
+                        }),
+                    );
+                    onRegistryMetricEdited?.(metric);
+                    showToastSuccess({
+                        title: shuziBiTranslate("lightdash:ui_custom_metric_updated_across_this_dashboard_1389fc1c"),
+                    });
+                    handleClose();
+                },
+                onError: (error) => {
+                    showToastError({
+                        title: shuziBiTranslate("lightdash:ui_failed_to_update_custom_metric_aaed3906"),
+                        subtitle: error.error?.message,
+                    });
+                },
+            },
+        );
+    }, [
+        registryEditPreview,
+        updateRegistryMetric,
+        dispatch,
+        onRegistryMetricEdited,
+        showToastSuccess,
+        showToastError,
+        handleClose,
+    , shuziBiLocale]);
+
+    const handleOnSubmit = form.onSubmit(
+        ({ customMetricLabel, percentile, format }) => {
+            if (!item || !customMetricType) return;
+
+
+
+
+
+
+            const effectiveItem =
+                isEditing &&
+                isAdditionalMetric(item) &&
+                baseDimensionChanged &&
+                selectedBaseDimension
+                    ? {
+                          ...item,
+                          sql: selectedBaseDimension.sql,
+                          table: selectedBaseDimension.table,
+                      }
+                    : item;
+
+            const data = prepareCustomMetricData({
+                item: effectiveItem,
+                type: customMetricType,
+                customMetricLabel,
+                customMetricFiltersWithIds,
+                isEditingCustomMetric: !!isEditing,
+                exploreData,
+                percentile,
+                formatOptions: format,
+            });
+
+            if (isEditing && isAdditionalMetric(item)) {
+                const updatedBaseDimensionName =
+                    baseDimensionChanged && selectedBaseDimension
+                        ? { baseDimensionName: selectedBaseDimension.name }
+                        : {};
+
+                if (isRegistryMetric && hostDashboard) {
+
+
+                    if (data.table !== item.table) {
+                        showToastError({
+                            title: shuziBiTranslate("lightdash:ui_shared_metrics_cannot_move_to_another_table_f9909ef2"),
+                            subtitle:
+                                'Pick a source field from the same table, or create a new metric instead.',
+                        });
+                        return;
+                    }
+
+
+
+                    const updatedMetric: AdditionalMetric = {
+                        ...item,
+                        ...data,
+                        ...updatedBaseDimensionName,
+                        name: item.name,
+                        table: item.table,
+                    };
+                    updateRegistryMetric.mutate(
+                        { metric: updatedMetric, dryRun: true },
+                        {
+                            onSuccess: (result) => {
+                                setRegistryEditPreview({
+                                    metric: updatedMetric,
+                                    affectedCharts: result.affectedCharts,
+                                });
+                            },
+                            onError: (error) => {
+                                showToastError({
+                                    title: shuziBiTranslate("lightdash:ui_failed_to_prepare_metric_update_e38fc3e6"),
+                                    subtitle: error.error?.message,
+                                });
+                            },
+                        },
+                    );
+                    return;
+                }
+
+                dispatch(
+                    explorerActions.editAdditionalMetric({
+                        additionalMetric: {
+                            ...item,
+                            ...data,
+                            ...updatedBaseDimensionName,
+                        },
+                        previousAdditionalMetricName: getItemId(item),
+                    }),
+                );
+                showToastSuccess({
+                    title:
+                        baseDimensionChanged && selectedBaseDimension
+                            ? `Custom metric rebuilt on ${
+                                  selectedBaseDimension.label ||
+                                  selectedBaseDimension.name
+                              }`
+                            : 'Custom metric edited successfully',
+                });
+            } else {
+                const newMetric = buildNewAdditionalMetric({
+                    item,
+                    type: customMetricType,
+                    customMetricLabel,
+                    customMetricFiltersWithIds,
+                    exploreData,
+                    percentile,
+                    formatOptions: format,
+                });
+                if (mergeSourceId && mergeSource) {
+                    merge?.addSourceAdditionalMetric(mergeSourceId, newMetric);
+                } else if (!mergeSourceId) {
+                    dispatch(explorerActions.addAdditionalMetric(newMetric));
+                }
+                showToastSuccess({
+                    title: shuziBiTranslate("lightdash:ui_custom_metric_added_successfully_2360c67e"),
+                });
+            }
+            handleClose();
+        },
+    );
+
+    const defaultFilterRuleFieldId = useMemo(() => {
+        if (item) {
+
+
+            if (isMetric(item)) return item.dimensionReference;
+            if (isMetricDerived && sourceMetric) {
+                return sourceMetric.dimensionReference;
+            }
+            if (!isEditing) return getItemId(item);
+
+            if (
+                isEditing &&
+                'baseDimensionName' in item &&
+                item.baseDimensionName
+            ) {
+                return `${item.table}_${item.baseDimensionName}`;
+            }
+        }
+    }, [isEditing, item, isMetricDerived, sourceMetric]);
+
+    const getFormatInputProps = (path: keyof CustomFormat) =>
+        form.getInputProps(`format.${path}`);
+
+    const setFormatFieldValue = (
+        path: keyof CustomFormat,
+        value: ValueOf<CustomFormat>,
+    ) => form.setFieldValue(`format.${path}`, value);
+
+    const CUSTOM_METRIC_FORM_ID = 'custom-metric-form';
+
+    if (!isOpen || (mergeSourceId && !mergeSource)) {
+        return null;
+    }
+
+    return item ? (
+        <>
+            <MantineModal
+                size="xl"
+                opened={isOpen}
+                onClose={handleClose}
+                title={shuziBiTranslate("lightdash:template_d3d397b54ceb", {v0: String((isEditing ? shuziBiTranslate("lightdash:ui_edit_21077124") : shuziBiTranslate("lightdash:ui_create_887ae5cd")))})}
+                icon={IconSparkles}
+                actions={
+                    <Button
+                        type="submit"
+                        form={CUSTOM_METRIC_FORM_ID}
+                        disabled={!form.isValid()}
+                    >
+                        {isEditing ? shuziBiTranslate("lightdash:ui_save_changes_08f3334a") : shuziBiTranslate("lightdash:ui_create_887ae5cd")}
+                    </Button>
+                }
+            >
+                <form
+                    id={CUSTOM_METRIC_FORM_ID}
+                    onSubmit={handleOnSubmit}
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    <Stack gap="md">
+                        <TextInput
+                            label={shuziBiTranslate("lightdash:ui_label_cf667fec")}
+                            required
+                            placeholder={shuziBiTranslate("lightdash:ui_enter_custom_metric_label_24c61d0e")}
+                            {...form.getInputProps('customMetricLabel')}
+                        />
+                        {showBaseDimensionPicker && customMetricType && (
+                            <Stack gap="xs">
+                                <Select
+                                    label={shuziBiTranslate("lightdash:ui_source_field_20b8fa8b")}
+                                    description={
+                                        isEditing
+                                            ? shuziBiTranslate("lightdash:template_d6996a1eaad7")
+                                            : shuziBiTranslate("lightdash:metric_source_help")
+                                    }
+                                    data={baseDimensionOptions.map(
+                                        ({ value, label }) => ({
+                                            value,
+                                            label,
+                                        }),
+                                    )}
+                                    value={selectedBaseDimensionName}
+                                    onChange={setSelectedBaseDimensionName}
+                                    readOnly={!isEditing}
+                                    searchable={isEditing}
+                                    allowDeselect={false}
+                                    renderOption={renderBaseDimensionOption}
+                                    leftSection={
+                                        selectedBaseDimension ? (
+                                            <FieldIcon
+                                                item={selectedBaseDimension}
+                                                size="sm"
+                                            />
+                                        ) : null
+                                    }
+                                    nothingFoundMessage={shuziBiTranslate("lightdash:metric_source_empty")}
+                                    comboboxProps={{ withinPortal: true }}
+                                />
+                                {baseDimensionChanged &&
+                                selectedBaseDimension ? (
+                                    <Callout
+                                        variant="info"
+                                        title={shuziBiTranslate("lightdash:ui_source_field_will_change_ffdd696e")}
+                                    > <ShuziBiText i18nKey="lightdash:ui_this_metric_will_be_rebuilt_to_aggregate_262a2e1f" />{' '}
+                                        <Text span fw={600}>
+                                            {selectedBaseDimension.label ||
+                                                selectedBaseDimension.name}
+                                        </Text> <ShuziBiText i18nKey="lightdash:ui_filters_and_format_options_are_preserved_and_the_metric_id_stays_the_same_so_saved_charts_and_dashboards_keep_working_356f455b" /> </Callout>
+                                ) : null}
+                            </Stack>
+                        )}
+                        {isMetricDerived && sourceMetricLabel && (
+                            <TextInput
+                                label={shuziBiTranslate("lightdash:native_metrics_connectionSource")}
+                                value={sourceMetricLabel}
+                                readOnly
+                                description={shuziBiTranslate("lightdash:ui_the_metric_this_custom_metric_is_based_on_4f438782")}
+                                leftSection={
+                                    sourceMetric ? (
+                                        <FieldIcon
+                                            item={sourceMetric}
+                                            size="sm"
+                                        />
+                                    ) : null
+                                }
+                            />
+                        )}
+                        {customMetricType && (
+                            <TextInput
+                                label={shuziBiTranslate("lightdash:ui_type_2cecf817")}
+                                value={shuziBiTranslateSource(friendlyName(customMetricType))}
+                                readOnly
+                                description={shuziBiTranslate("lightdash:ui_metric_type_febafdf7")}
+                            />
+                        )}
+                        {isMetricDerived &&
+                            (isMetric(item) || isAdditionalMetric(item)) &&
+                            item.sql && (
+                                <TextInput
+                                    label={shuziBiTranslate("lightdash:ui_sql_4d712855")}
+                                    value={item.sql}
+                                    readOnly
+                                    description={shuziBiTranslate("lightdash:ui_sql_this_metric_aggregates_6aef2012")}
+                                />
+                            )}
+                        {isEditing &&
+                            isAdditionalMetric(item) &&
+                            item.sql &&
+                            isNonAggregateMetricType(item.type) && (
+                                <TextInput
+                                    label={shuziBiTranslate("lightdash:ui_sql_4d712855")}
+                                    value={item.sql}
+                                    readOnly
+                                    description={shuziBiTranslate("lightdash:ui_sql_4d712855")}
+                                />
+                            )}
+                        {customMetricType === MetricType.PERCENTILE && (
+                            <NumberInput
+                                w={100}
+                                max={100}
+                                min={0}
+                                decimalScale={2}
+                                required
+                                label={shuziBiTranslate("lightdash:ui_percentile_31b1cb9d")}
+                                {...form.getInputProps('percentile')}
+                            />
+                        )}
+                        <Accordion
+                            chevronPosition="left"
+                            chevronSize="xs"
+                            variant="separated"
+                            radius="md"
+                        >
+                            {canApplyFormatting && (
+                                <Accordion.Item value="format">
+                                    <Accordion.Control>
+                                        <Text fw={500} fz="sm"> <ShuziBiText i18nKey="lightdash:ui_format_d91677e9" /> </Text>
+                                    </Accordion.Control>
+                                    <Accordion.Panel>
+                                        <FormatForm
+                                            formatInputProps={
+                                                getFormatInputProps
+                                            }
+                                            format={form.values.format}
+                                            setFormatFieldValue={
+                                                setFormatFieldValue
+                                            }
+                                        />
+                                    </Accordion.Panel>
+                                </Accordion.Item>
+                            )}
+                            <Accordion.Item value="filters">
+                                <Accordion.Control>
+                                    <Text fw={500} fz="sm"> <ShuziBiText i18nKey="lightdash:ui_filters_b7ca5e11" /> <Text span fw={400} fz="xs">
+                                            {customMetricFiltersWithIds.length >
+                                            0
+                                                ? `(${customMetricFiltersWithIds.length}) `
+                                                : ' '}
+                                        </Text>
+                                        <Text
+                                            span
+                                            fz="xs"
+                                            c="ldGray.5"
+                                            fw={400}
+                                        > <ShuziBiText i18nKey="lightdash:ui_optional_a5222361" /> </Text>
+                                    </Text>
+                                </Accordion.Control>
+                                <Accordion.Panel>
+                                    <FiltersProvider<
+                                        Record<string, FilterableDimension>
+                                    >
+                                        projectUuid={projectUuid}
+                                        itemsMap={dimensionsMap}
+                                        startOfWeek={startOfWeek ?? undefined}
+                                        popoverProps={{
+                                            withinPortal: true,
+                                        }}
+                                    >
+                                        <FilterForm
+                                            defaultFilterRuleFieldId={
+                                                defaultFilterRuleFieldId
+                                            }
+                                            customMetricFiltersWithIds={
+                                                customMetricFiltersWithIds
+                                            }
+                                            setCustomMetricFiltersWithIds={
+                                                setCustomMetricFiltersWithIds
+                                            }
+                                        />
+                                    </FiltersProvider>
+                                </Accordion.Panel>
+                            </Accordion.Item>
+                        </Accordion>
+                    </Stack>
+                </form>
+            </MantineModal>
+            <RegistryImpactPreviewModal
+                opened={registryEditPreview !== null}
+                metricLabel={
+                    registryEditPreview?.metric.label ??
+                    registryEditPreview?.metric.name ??
+                    ''
+                }
+                affectedCharts={registryEditPreview?.affectedCharts ?? []}
+                isSaving={updateRegistryMetric.isLoading}
+                onBack={() => setRegistryEditPreview(null)}
+                onConfirm={handleConfirmRegistryEdit}
+            />
+        </>
+    ) : null;
+});

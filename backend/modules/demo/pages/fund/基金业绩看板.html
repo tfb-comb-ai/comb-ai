@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN" data-style="ink-copper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>基金业绩看板</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_funds_opts": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_fund_performance",
+      "view": "fund_performance_overview",
+      "query": {
+        "measures": [
+          "fund_performance_overview.nav_total"
+        ],
+        "dimensions": [
+          "fund_performance_overview.fund_name"
+        ],
+        "order": [
+          [
+            "fund_performance_overview.fund_name",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_latest": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_fund_performance",
+      "view": "fund_performance_overview",
+      "query": {
+        "measures": [
+          "fund_performance_overview.nav_total",
+          "fund_performance_overview.dpi",
+          "fund_performance_overview.tvpi",
+          "fund_performance_overview.irr_avg"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "fund_performance_overview.quarter_end",
+            "dateRange": {
+              "$param": "quarter"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "fund_performance_overview.fund_name",
+            "operator": "equals",
+            "values": {
+              "$param": "fund"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "q_nav": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_fund_performance",
+      "view": "fund_performance_overview",
+      "query": {
+        "measures": [
+          "fund_performance_overview.nav_total"
+        ],
+        "dimensions": [
+          "fund_performance_overview.fund_name"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "fund_performance_overview.quarter_end",
+            "granularity": "day",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "fund_performance_overview.fund_name",
+            "operator": "equals",
+            "values": {
+              "$param": "fund"
+            }
+          }
+        ],
+        "order": [
+          [
+            "fund_performance_overview.quarter_end",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_cash": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_fund_cashflows",
+      "view": "fund_cashflow_overview",
+      "query": {
+        "measures": [
+          "fund_cashflow_overview.contributed_total",
+          "fund_cashflow_overview.distribution_total"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "fund_cashflow_overview.flow_date",
+            "granularity": "quarter"
+          }
+        ],
+        "filters": [
+          {
+            "member": "fund_cashflow_overview.fund_name",
+            "operator": "equals",
+            "values": {
+              "$param": "fund"
+            }
+          }
+        ],
+        "order": [
+          [
+            "fund_cashflow_overview.flow_date",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_funds": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_fund_performance",
+      "view": "fund_performance_overview",
+      "query": {
+        "measures": [
+          "fund_performance_overview.nav_total",
+          "fund_performance_overview.paid_in_total",
+          "fund_performance_overview.distributed_total",
+          "fund_performance_overview.dpi",
+          "fund_performance_overview.tvpi",
+          "fund_performance_overview.irr_avg"
+        ],
+        "dimensions": [
+          "fund_performance_overview.fund_name",
+          "fund_performance_overview.strategy",
+          "fund_performance_overview.vintage_year"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "fund_performance_overview.quarter_end",
+            "dateRange": {
+              "$param": "quarter"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "fund_performance_overview.fund_name",
+            "operator": "equals",
+            "values": {
+              "$param": "fund"
+            }
+          }
+        ],
+        "order": [
+          [
+            "fund_performance_overview.nav_total",
+            "desc"
+          ]
+        ]
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">基金业绩看板</h1><div class="sz-subtitle">截至 {{最新季}} 季末 · DPI / TVPI 由合计重算，IRR 按现金流与期末净值求解（多只基金合计时显示平均），按你管理的基金显示 · 指标卡和业绩表看止季</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="季度" data-label="季度" data-param="period" data-precision="quarter" data-range="{{最新季-6}}~{{最新季}}" data-min="{{最新季-6}}" data-max="{{最新季}}" data-end-param="quarter" data-presets="none"></section>
+    <section data-sz="filter@1" data-card="f_fund" data-card-title="基金" data-label="基金" data-param="fund" data-mode="chips" data-query="q_funds_opts" data-field="fund_performance_overview.fund_name"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_nav" data-card-title="基金净值" data-query="q_latest" data-value="fund_performance_overview.nav_total" data-units="yi" data-unit="元"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_dpi" data-card-title="DPI" data-query="q_latest" data-value="fund_performance_overview.dpi" data-decimals="2" data-unit="x" data-description="已分配 / 实缴"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_tvpi" data-card-title="TVPI" data-query="q_latest" data-value="fund_performance_overview.tvpi" data-decimals="2" data-unit="x" data-description="（已分配 + 净值）/ 实缴"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_irr" data-card-title="IRR（各基金平均）" data-query="q_latest" data-value="fund_performance_overview.irr_avg" data-format="percent"></section>
+    <section class="sz-col-12" data-sz="small-multiples@1" data-card="m_nav" data-card-title="各基金季末净值" data-query="q_nav" data-facet="fund_performance_overview.fund_name" data-x="fund_performance_overview.quarter_end" data-y="fund_performance_overview.nav_total" data-kind="bar" data-columns="4" data-shared-axis="false"></section>
+    <section class="sz-col-12" data-sz="bar@1" data-card="b_cash" data-card-title="成立以来各季度出资与分配（不随季度筛选，横轴是季初月）" data-query="q_cash" data-x="fund_cashflow_overview.flow_date" data-y="fund_cashflow_overview.contributed_total,fund_cashflow_overview.distribution_total" data-units="wan" data-y-title="元"></section>
+    <section class="sz-col-12" data-sz="table@1" data-card="t_funds" data-card-title="止季各基金业绩" data-query="q_funds" data-columns="fund_performance_overview.fund_name,fund_performance_overview.strategy,fund_performance_overview.vintage_year,fund_performance_overview.nav_total,fund_performance_overview.paid_in_total,fund_performance_overview.distributed_total,fund_performance_overview.dpi,fund_performance_overview.tvpi,fund_performance_overview.irr_avg" data-percents="fund_performance_overview.irr_avg" data-badges="fund_performance_overview.strategy" data-page-size="0"></section>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,9 @@
+<script type="application/json" id="sz-queries">{"q_daily": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"], "timeDimensions": [{"dimension": "orders.day", "granularity": "day", "dateRange": {"$param": "period"}}]}}}, "q_monthly": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"], "timeDimensions": [{"dimension": "orders.day", "granularity": "month", "dateRange": {"$param": "period"}}]}}}, "q_total": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"], "timeDimensions": [{"dimension": "orders.day", "dateRange": {"$param": "period"}}]}}}}</script>
+<!-- 一个日期范围就够：data-precisions 让看的人在弹层里切季度 / 月 / 天（还有 hour 小时、datetime 分钟），并出现“截止到当前”开关（勾着时只选起点，止点是此刻）；
+     data-precision 是打开时的粒度，data-presets 是这个粒度的快捷项（切到天自动换成今天 / 昨天 / 近 7 天…）；data-range 写死默认区间（写法跟精度走）。
+     数据只到某一期时写 data-max（如 2026-10）限定能选到的最晚一期；余额、出租率这类期末数跨期不能相加，另写 data-end-param（要配 data-max），它们的查询引用它。
+     要跟着筛的查询在时间维度上引用它（dateRange），没人引用的日期范围选了什么都不变，保存时会被打回 -->
+<section data-sz="date-range@1" data-card="f_period" data-card-title="时间" data-label="时间范围" data-param="period" data-precision="month" data-precisions="quarter,month,date" data-range="2026-01~2026-10" data-presets="last3m,last12m,thisYear"></section>
+<section class="sz-col-12" data-sz="trend@1" data-card="daily" data-card-title="每日销售额" data-query="q_daily" data-x="orders.day" data-y="orders.gmv"></section>
+<section class="sz-col-8" data-sz="trend@1" data-card="monthly" data-card-title="各月销售额" data-query="q_monthly" data-x="orders.day" data-y="orders.gmv"></section>
+<section class="sz-col-4" data-sz="kpi@1" data-card="total" data-card-title="区间销售额" data-query="q_total" data-value="orders.gmv" data-units="wan"></section>

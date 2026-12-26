@@ -1,0 +1,74 @@
+name: 缺陷报告 / Bug report
+description: 功能不按预期工作，或者数据算得不对 / Something doesn't work as expected, or numbers are wrong
+labels: ["缺陷", "待确认"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请先搜索一下有没有相同的 issue。**安全漏洞请不要在这里提**，按 SECURITY.md 私下报告。
+        Thanks for reporting! Please search existing issues first. **Do not report security vulnerabilities here**; see SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / Version
+      description: 版本号或提交，例如 v0.1.0 / Release tag or commit
+    validations:
+      required: true
+  - type: dropdown
+    id: deploy
+    attributes:
+      label: 部署方式 / Deployment
+      options:
+        - Docker Compose
+        - 源码运行 / From source (make dev)
+        - 其他 / Other
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及模块 / Area
+      multiple: true
+      options:
+        - 数据连接与数据集 / Connections & datasets
+        - 语义模型 / Semantic model
+        - 报表与看板 / Reports & dashboards
+        - AI 助手 / AI assistant
+        - 权限 / Permissions
+        - MCP 与开放接口 / MCP & APIs
+        - 安装部署 / Installation
+        - 其他 / Other
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么 / What happened
+      description: 实际看到的结果；数据不对时请写出期望值和实际值 / What you saw; for wrong numbers, give expected and actual values
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望的结果 / Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志或截图 / Logs or screenshots
+      description: 请先去掉密码、令牌、内网地址和业务数据 / Remove passwords, tokens, internal addresses and business data first
+      render: text
+  - type: textarea
+    id: env
+    attributes:
+      label: 环境 / Environment
+      description: 操作系统、浏览器、数据库类型和版本等 / OS, browser, database type and version

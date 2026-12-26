@@ -1,0 +1,20 @@
+{
+  "case_id": "val-market-value-bond",
+  "final_text": "2026-09-30 债券类资产的市值合计为 511993533.513034。",
+  "queries": [
+    {
+      "model_id": "demo_valuation",
+      "view": "valuation_overview",
+      "query": {
+        "measures": [
+          "valuation_overview.market_value_total"
+        ],
+        "dimensions": [
+          "valuation_overview.valuation_date",
+          "valuation_overview.asset_class"
+        ]
+      }
+    }
+  ],
+  "asked_user": false
+}

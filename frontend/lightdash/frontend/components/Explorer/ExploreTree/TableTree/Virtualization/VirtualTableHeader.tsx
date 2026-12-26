@@ -1,0 +1,124 @@
+// @ts-nocheck
+// SHUZI-I18N:
+import { biTranslate as shuziBiTranslate, useBiLocale as shuziBiUseLocale } from "@/lightdash/adapter/i18n";
+import {
+    Group,
+    NavLink,
+    Text,
+    useComputedColorScheme,
+    useMantineTheme,
+} from '@mantine/core';
+import { memo, useCallback, useMemo, type FC } from 'react';
+import { useToggle } from 'react-use';
+import { TableItemDetailPreview } from '../ItemDetailPreview';
+import type { TableHeaderItem } from './types';
+
+interface VirtualTableHeaderProps {
+    item: TableHeaderItem;
+    onToggle: () => void;
+}
+
+
+
+
+const VirtualTableHeaderComponent: FC<VirtualTableHeaderProps> = ({
+    item,
+    onToggle,
+}) => {
+const shuziBiLocale = shuziBiUseLocale();
+
+    const theme = useMantineTheme();
+    const colorScheme = useComputedColorScheme();
+    const { table, isExpanded } = item.data;
+    const [isHover, toggleHover] = useToggle(false);
+
+
+    const fieldCount = useMemo(
+        () =>
+            Object.values(table.dimensions).filter((d) => !d.hidden).length +
+            Object.values(table.metrics).filter((m) => !m.hidden).length,
+        [table.dimensions, table.metrics],
+    );
+
+    const tableMetadata = useMemo(
+        () => ({
+            name: table.name,
+            dbtPackageName: table.dbtPackageName,
+            ymlPath: table.ymlPath,
+            sqlPath: table.sqlPath,
+        }),
+        [table.name, table.dbtPackageName, table.ymlPath, table.sqlPath],
+    );
+
+    const handleMouseEnter = useCallback(
+        () => toggleHover(true),
+        [toggleHover],
+    );
+    const handleMouseLeave = useCallback(
+        () => toggleHover(false),
+        [toggleHover],
+    );
+    const handleKeyDown = useCallback(
+        (event: React.KeyboardEvent<HTMLElement>) => {
+            if (event.nativeEvent.code === 'Space') {
+                event.preventDefault();
+                onToggle();
+            }
+        },
+        [onToggle],
+    );
+
+    const stickyStyle = useMemo(
+        () => ({
+            top: 0,
+            position: 'sticky' as const,
+            backgroundColor:
+                colorScheme === 'dark'
+                    ? theme.colors.dark[7]
+                    : theme.colors.background[0],
+            zIndex: 1,
+        }),
+        [colorScheme, theme.colors],
+    );
+
+    const label = (
+        <TableItemDetailPreview
+            label={table.label}
+            description={table.description}
+            showPreview={isHover}
+            closePreview={handleMouseLeave}
+            tableMetadata={tableMetadata}
+        >
+            <Group gap="xs" wrap="nowrap">
+                <Text truncate fz="sm" fw={600}>
+                    {table.label}
+                </Text>
+                {!isExpanded && (
+                    <Text size="xs" c="dimmed" fw={400}>
+                        {fieldCount} {fieldCount === 1 ? shuziBiTranslate("lightdash:ui_field_5bf54558") : 'fields'}
+                    </Text>
+                )}
+            </Group>
+        </TableItemDetailPreview>
+    );
+
+    return (
+        <NavLink
+            component="button"
+            opened={isExpanded}
+            onClick={onToggle}
+            onKeyDown={handleKeyDown}
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
+            label={label}
+            style={stickyStyle}
+        >
+            {[]}
+        </NavLink>
+    );
+};
+
+const VirtualTableHeader = memo(VirtualTableHeaderComponent);
+VirtualTableHeader.displayName = 'VirtualTableHeader';
+
+export default VirtualTableHeader;

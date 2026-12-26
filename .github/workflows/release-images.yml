@@ -1,0 +1,44 @@
+name: Release images
+
+# 打版本号 tag 时构建镜像并推到 GHCR：ghcr.io/<组织>/<仓库>-backend|assistant|web:<tag>
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    # 只在我们组织下的库（正式库、演练库）上跑：fork 到别的账号打 tag 不推
+    if: github.repository_owner == 'tfb-comb-ai'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [backend, assistant, web]
+        include:
+          - name: backend
+            context: backend
+          - name: assistant
+            context: assistant
+          - name: web
+            context: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: ghcr.io/${{ github.repository }}-${{ matrix.name }}:${{ github.ref_name }}
+          # 后端镜像里记版本，系统设置里给平台管理员看；另两个镜像没有这几个参数，多传无害
+          build-args: |
+            SHUZI_VERSION=${{ github.ref_name }}
+            SHUZI_REVISION=${{ github.sha }}

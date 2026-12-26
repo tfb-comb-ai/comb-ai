@@ -1,0 +1,19 @@
+{
+  "id": "filter-bar",
+  "kind": "card",
+  "name": "筛选条",
+  "description": "一排选项（比如区域、时间段），点了之后通知页面里的图卡重新取数",
+  "libs": [],
+  "styles": "all",
+  "query": {
+    "measures": [
+      0,
+      0
+    ],
+    "time": false,
+    "dimensions": [
+      0,
+      1
+    ]
+  }
+}

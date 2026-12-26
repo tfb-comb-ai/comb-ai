@@ -1,0 +1,44 @@
+{
+  "id": "radar",
+  "name": "多维雷达图",
+  "description": "几个对象在三个以上度量上的轮廓对比。查询每个对象一行（最多画八个），每个度量一根轴；各轴按自己的最大值缩放，所以只比形状、不比轴与轴之间的大小",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      3,
+      8
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "name",
+      "type": "field",
+      "required": true,
+      "label": "对象",
+      "description": "被比较的对象（维度），每个对象一圈"
+    },
+    {
+      "name": "y",
+      "type": "fields",
+      "required": true,
+      "label": "度量",
+      "description": "三到八个度量，逗号分隔，每个一根轴"
+    }
+  ]
+}

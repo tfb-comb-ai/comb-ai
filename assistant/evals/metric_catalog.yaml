@@ -1,0 +1,31 @@
+# 指标评测题（cases.yaml 里带 metric 标签的题）要的演示指标目录：登记在演示模型 demo_sales_operations 上。
+# 实跑前在同一个栈上登记并改好状态（`python -m evals.metric_catalog`，要模型编辑 + 认证权限，通常是平台管理员）；
+# 平台 backend/tests/test_assistant_eval_gold.py 核对这里的成员在演示模型里真有、两条“销售折扣”确实都能被搜到。
+# 别名不要用“销售额”：ask-sales-which 靠“销售额”有两种说法才该先问。
+model_id: demo_sales_operations
+metrics:
+- code: eval_net_revenue
+  member: sales_event.net_revenue
+  name: 净销售收入
+  alias: [净收入]
+  description: 扣除折扣和退货之后的销售收入。
+  definition: 销售事件的净额合计，退货为负数冲减。
+  status: certified
+- code: eval_gross_profit
+  member: sales_event.gross_profit
+  name: 毛利额
+  description: 净销售收入减去净销售成本。
+  definition: 净销售收入 - 净销售成本。
+  status: draft
+- code: eval_discount_total
+  member: sales_event.discount_total
+  name: 销售折扣金额
+  description: 成交时给出的折扣金额合计。
+  definition: 销售事件的折扣金额合计。
+  status: certified
+- code: eval_discount_rate
+  member: sales_event.discount_rate
+  name: 销售折扣率
+  description: 折扣金额占销售标价总额的比例。
+  definition: 销售折扣金额 / 销售标价总额。
+  status: certified

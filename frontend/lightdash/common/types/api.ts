@@ -1,0 +1,1680 @@
+// @ts-nocheck
+import { type ExploreWarningReport } from '../compiler/compilationReport';
+
+
+import type {
+    ApiAgentAsCodeListResponse,
+    ApiAgentAsCodeUpsertResponse,
+    ApiAgentOnboardingFileResponse,
+    ApiAgentOnboardingRunResponse,
+    ApiAgentSuggestionsResponse,
+    ApiAiAgentAdminConversationsResponse,
+    ApiAiAgentAdminEvalPromptsResponse,
+    ApiAiAgentAdminEvalsResponse,
+    ApiAiAgentAdminMemoriesResponse,
+    ApiAiAgentAdminPromptActivityResponse,
+    ApiAiAgentArtifactResponse,
+    ApiAiAgentArtifactVizQueryResponse,
+    ApiAiAgentEvaluationResponse,
+    ApiAiAgentEvaluationRunResponse,
+    ApiAiAgentEvaluationRunResultsResponse,
+    ApiAiAgentEvaluationRunSummaryListResponse,
+    ApiAiAgentEvaluationSummaryListResponse,
+    ApiAiAgentMemoryResponse,
+    ApiAiAgentProjectThreadSummaryListResponse,
+    ApiAiAgentReviewItemActivityResponse,
+    ApiAiAgentReviewItemPrDiffResponse,
+    ApiAiAgentReviewItemWritebackPreviewResponse,
+    ApiAiAgentThreadCreateResponse,
+    ApiAiAgentThreadDumpResponse,
+    ApiAiAgentThreadGenerateTitleResponse,
+    ApiAiAgentThreadMessageCreateResponse,
+    ApiAiAgentThreadMessageInterruptResponse,
+    ApiAiAgentThreadMessageSteerResponse,
+    ApiAiAgentThreadMessageVizQueryResponse,
+    ApiAiAgentThreadMessageVizResponse,
+    ApiAiAgentThreadPullRequestResponse,
+    ApiAiAgentThreadResponse,
+    ApiAiAgentThreadShareResponse,
+    ApiAiAgentThreadSummaryListResponse,
+    ApiAiAgentThreadWorkstreamsResponse,
+    ApiAiAgentUserMemoriesResponse,
+    ApiAiAgentVerifiedArtifactsResponse,
+    ApiAiGenerateChartMetadataResponse,
+    ApiAiGenerateCustomDimensionResponse,
+    ApiAiGenerateFormulaTableCalculationResponse,
+    ApiAiGenerateTableCalculationResponse,
+    ApiAiOrganizationRuntimeSettingsResponse,
+    ApiAiOrganizationSettingsResponse,
+    ApiAiReviewNotificationSettingsResponse,
+    ApiAiRouterDecisionCommitResponse,
+    ApiAiRouterDecisionListResponse,
+    ApiAiRouterInstructionResponse,
+    ApiAiRouterResponse,
+    ApiAiRouterRouteResponse,
+    ApiAnnouncementResponse,
+    ApiAnnouncementsResponse,
+    ApiAppendInstructionResponse,
+    ApiAppImageUploadResponse,
+    ApiAppThumbnailUrlResponse,
+    ApiCloneAiAgentThreadShareResponse,
+    ApiCreateEvaluationResponse,
+    ApiDataAppActivityResponse,
+    ApiDataAppAnalysisLookupResponse,
+    ApiDataAppAnalysisResponse,
+    ApiDataAppDetectResponse,
+    ApiDataAppInvestigateResponse,
+    ApiDataAppPromptResponse,
+    ApiDataAppVizDeleteImpactResponse,
+    ApiDataAppVizPreviewTokenResponse,
+    ApiDataAppVizRenderMetadataResponse,
+    ApiDataAppVizUpgradeImpactResponse,
+    ApiExternalConnectionAsCodeListResponse,
+    ApiExternalConnectionAsCodeUpsertResponse,
+    ApiGenerateAppResponse,
+    ApiGetAppCodeResponse,
+    ApiGetAppResponse,
+    ApiGetDataAppAuthoringContextResponse,
+    ApiGetDataAppVizResponse,
+    ApiGetUserAgentPreferencesResponse,
+    ApiHomepageLinkMetadataResponse,
+    ApiHomepageViewAsResponse,
+    ApiInstallRegistryChartTypeResponse,
+    ApiListDataAppVizsResponse,
+    ApiListRegistryChartTypesResponse,
+    ApiManagedAgentActionResponse,
+    ApiManagedAgentRunResponse,
+    ApiManagedAgentRunsListResponse,
+    ApiMcpActivityResponse,
+    ApiMcpActivityStatsResponse,
+    ApiMyAppsResponse,
+    ApiOrganizationDesignFileResponse,
+    ApiOrganizationDesignResponse,
+    ApiOrganizationDesignsResponse,
+    ApiOrganizationHomepageSettingsResponse,
+    ApiPreviewTokenResponse,
+    ApiProjectHomepageOrNullResponse,
+    ApiProjectHomepageResponse,
+    ApiPromoteAiAgentMemoryResponse,
+    ApiPromoteAppDiffResponse,
+    ApiPromoteAppResponse,
+    ApiResolvedHomepageResponse,
+    ApiUpdateAiOrganizationSettingsResponse,
+    ApiUpdateUserAgentPreferencesResponse,
+    AppExternalConnectionLink,
+    DecodedEmbed,
+    EmbedUrl,
+    ExternalConnection,
+    ExternalConnectionLinkedApps,
+    ExternalConnectionSample,
+    ExternalFetchResponse,
+    ManagedAgentRuntimeInfo,
+} from '../ee';
+import type { DashboardPreAggregateAudit } from '../ee/preAggregates/audit';
+import type { ApiScimRequestLogListResponse } from '../ee/scim/requestLogs';
+import type { PivotValuesColumn } from '../visualizations/types';
+import {
+    type ApiUserActivityDownloadCsv,
+    type QueryExecutionContext,
+    type UserActivity,
+    type ViewStatistics,
+} from './analytics';
+import {
+    type AnalyticsProjectStatus,
+    type EnsureAnalyticsProjectResult,
+} from './analyticsProject';
+import { type AnyType } from './any';
+import {
+    type ApiCreateComment,
+    type ApiDeleteComment,
+    type ApiGetComments,
+} from './api/comments';
+import { type Email } from './api/email';
+import type { ExecuteAsyncMergeQueryRequestParams } from './api/paginatedQuery';
+import {
+    type ApiGetProjectParametersListResults,
+    type ApiGetProjectParametersResults,
+} from './api/parameters';
+import { type ApiGetSpotlightTableConfig } from './api/spotlight';
+import { type ApiSuccessEmpty } from './api/success';
+import { type Account } from './auth';
+import { type BigqueryProjectRecommendation } from './bigQuerySSO';
+import {
+    type ApiCatalogAnalyticsResults,
+    type ApiCatalogMetadataResults,
+    type ApiGetMetricsTree,
+    type ApiGetMetricsTreeResponse,
+    type ApiGetMetricsTreesResponse,
+    type ApiMetricsCatalog,
+    type ApiMetricsTreeLockResponse,
+    type ApiUpdateMetricsTreeResponse,
+} from './catalog';
+import {
+    type CiChecks,
+    type ClosePullRequestResult,
+    type MergePullRequestResult,
+} from './ci';
+import {
+    type ApiAlertAsCodeListResponse,
+    type ApiAlertAsCodeUpsertResponse,
+    type ApiChartAsCodeListResponse,
+    type ApiChartAsCodeUpsertResponse,
+    type ApiContentAsCodeProposeResponse,
+    type ApiContentAsCodePullResponse,
+    type ApiContentAsCodeSettingsResponse,
+    type ApiContentAsCodeUploadAdvisoryResponse,
+    type ApiContentAsCodeWritebacksResponse,
+    type ApiContentDraftRebaseResponse,
+    type ApiContentDraftReopenResponse,
+    type ApiContentDraftReviewResponse,
+    type ApiContentDraftsResponse,
+    type ApiContentDraftStalenessResponse,
+    type ApiContentDraftWriteBackResponse,
+    type ApiDashboardAsCodeListResponse,
+    type ApiGoogleSheetsSyncAsCodeListResponse,
+    type ApiGoogleSheetsSyncAsCodeUpsertResponse,
+    type ApiScheduledDeliveryAsCodeListResponse,
+    type ApiScheduledDeliveryAsCodeUpsertResponse,
+    type ApiSpaceAsCodeListResponse,
+    type ApiSpaceAsCodeUpsertResponse,
+    type ApiSqlChartAsCodeListResponse,
+    type ApiVirtualViewAsCodeListResponse,
+    type ApiVirtualViewAsCodeUpsertResponse,
+} from './coder';
+import {
+    type ApiChartContentResponse,
+    type ApiContentResponse,
+} from './content';
+import type { ApiHomepageAsCodeListResponse } from './contentAsCode/homepages';
+import {
+    type ContentReviewRequest,
+    type ContentReviewRequestDetail,
+    type ContentReviewRequestListItem,
+    type ContentReviewSettings,
+    type ContentReviewSimilarContentItem,
+} from './contentReviewRequests';
+import {
+    type ApiContentVerificationDeleteResponse,
+    type ApiContentVerificationResponse,
+    type ApiVerifiedContentListResponse,
+} from './contentVerification';
+import {
+    type ApiReassignUserDashboardsResponse,
+    type ApiUserDashboardsSummaryResponse,
+    type Dashboard,
+    type DashboardAvailableFilters,
+    type DashboardBasicDetails,
+    type DashboardCustomMetricUpdateResult,
+    type DashboardHistory,
+    type DashboardVersion,
+} from './dashboard';
+import { type ApiDataTimezonePreviewResults } from './dataTimezonePreview';
+import { type DbtExposure } from './dbt';
+import type { Document, DocumentList } from './document';
+import { type EmailStatusExpiring } from './email';
+import {
+    type Explore,
+    type ExploreError,
+    type SummaryExplore,
+} from './explore';
+import {
+    type ExternalSource,
+    type ExternalSourceTablePreview,
+    type StagedExternalSourceUpload,
+} from './externalSources';
+import { type ApiFavoriteItems, type ApiToggleFavorite } from './favorites';
+import {
+    type DimensionType,
+    type FilterableField,
+    type ItemsMap,
+} from './field';
+import { type FieldValueSearchResult } from './fieldMatch';
+import { type DashboardFilters } from './filter';
+import {
+    type ApiGitFileContent,
+    type ApiPullRequestsResponse,
+    type GitBranch,
+    type GitFileOrDirectory,
+    type GithubUserCredential,
+    type GitIntegrationConfiguration,
+    type GitRepo,
+    type ProjectFiles,
+    type PullRequestCreated,
+    type PullRequestPreview,
+} from './gitIntegration';
+import type {
+    ApiGroupAsCodeListResponse,
+    ApiGroupAsCodeUpsertResponse,
+    ApiGroupListResponse,
+} from './groups';
+import { type ApiImpersonationOrganizationSettingsResponse } from './impersonationOrganizationSettings';
+import type {
+    JiraInstallation,
+    JiraInstallUrl,
+    JiraIssueType,
+    JiraProject,
+    JiraSite,
+} from './jira';
+import { type KnexPaginatedData } from './knex-paginate';
+import { type LearnProgress } from './learnProgress';
+import type { LinearInstallation, LinearProject, LinearTeam } from './linear';
+import {
+    type ApiCompiledMergeQueryResults,
+    type MergeFieldOrigins,
+    type MergeQuery,
+    type MergeQueryError,
+} from './mergeQuery';
+import { type MetricQuery, type QueryWarning } from './metricQuery';
+import type {
+    ApiMetricsExplorerQueryResults,
+    ApiMetricsExplorerTotalResults,
+} from './metricsExplorer';
+import {
+    type CreateOAuthClientResponse,
+    type OAuthClientSummary,
+} from './oauth';
+import {
+    type DeleteOpenIdentity,
+    type OpenIdIdentityIssuerType,
+    type OpenIdIdentitySummary,
+} from './openIdIdentity';
+import {
+    type AllowedEmailDomains,
+    type ApiProjectColorPaletteResponse,
+    type OnboardingStatus,
+    type Organization,
+    type OrganizationProject,
+    type UpdateAllowedEmailDomains,
+} from './organization';
+import { type OrganizationAccess } from './organizationAccess';
+import { type ApiOrganizationBrandResponse } from './organizationBrand';
+import {
+    type DomainVerificationStatus,
+    type VerifiedDomain,
+} from './organizationDomainVerification';
+import {
+    type ApiOrganizationMemberProfiles,
+    type OrganizationMemberProfile,
+    type OrganizationMemberRole,
+} from './organizationMemberProfile';
+import { type OrganizationSettings } from './organizationSettings';
+import {
+    type AzureAdSsoConfigSummary,
+    type GenericOidcSsoConfigSummary,
+    type OktaSsoConfigSummary,
+    type OneLoginSsoConfigSummary,
+} from './organizationSso';
+import type { ResultsPaginationMetadata } from './paginateResults';
+import type { ParametersValuesMap } from './parameters';
+import {
+    type CreatePersonalAccessToken,
+    type PersonalAccessToken,
+} from './personalAccessToken';
+import { type ApiTogglePinnedItem, type PinnedItems } from './pinning';
+import { type PivotConfiguration } from './pivot';
+import type {
+    ApiGetPreAggregateMaterializationsResponse,
+    ApiGetPreAggregateStatsResponse,
+    ApiPreAggregateCheckResponse,
+    PreAggregateMatchMiss,
+} from './preAggregate';
+import {
+    type ApiPreviewExpirationProjectSettingsResponse,
+    type ApiPreviewExpiresAtResponse,
+} from './previewExpirationProjectSettings';
+import { type ProjectCiStatus } from './projectCiStatus';
+import {
+    type ApiProjectCompileLogResponse,
+    type ApiProjectCompileLogsResponse,
+} from './projectCompileLogs';
+import { type ProjectGroupAccess } from './projectGroupAccess';
+import { type ProjectMemberProfile } from './projectMemberProfile';
+import { type ProjectMemberRole } from './projectMemberRole';
+import {
+    DbtProjectType,
+    type CreateTrainingPreviewResults,
+    type CreateWarehouseCredentials,
+    type DbtProjectConfig,
+    type EnsurePlaygroundProjectResults,
+    type Project,
+    type WarehouseCredentials,
+} from './projects';
+import { type ApiPromotionChangesResponse } from './promotion';
+import {
+    type PreAggregateExecutionEngine,
+    type PreAggregateFallbackReason,
+    type QueryHistoryStatus,
+} from './queryHistory';
+import { type ApiQueryHistoryListResponse } from './queryHistoryList';
+import {
+    type ApiExecuteSourceQueriesResults,
+    type ApiGetSourceQueryStatusResults,
+    type ApiListQuerySourcesResults,
+    type ApiScanQuerySourceSchemaResults,
+} from './querySources';
+import { type ApiRenameFieldsResponse, type ApiRenameResponse } from './rename';
+import { type MostPopularAndRecentlyUpdated } from './resourceViewItem';
+import { type ResultColumns, type ResultRow } from './results';
+import { type ApiResultsCacheProjectSettingsResponse } from './resultsCacheProjectSettings';
+import {
+    type ApiRoadmapFollowProjectResponse,
+    type ApiRoadmapProjectResponse,
+    type ApiRoadmapResponse,
+} from './roadmap';
+import {
+    type ApiCustomRoleAsCodeListResponse,
+    type ApiCustomRoleAsCodeUpsertResponse,
+    type ApiOrganizationRoleSetResponse,
+    type ApiProjectRoleSetResponse,
+} from './roles';
+import {
+    type ApiCalculateSubtotalsResponse,
+    type ApiCalculateTotalResponse,
+    type ChartConfig,
+    type ChartHistory,
+    type ChartVersion,
+    type SavedChart,
+} from './savedCharts';
+import {
+    type ApiJobScheduledResponse,
+    type ApiJobStatusResponse,
+    type ApiReassignUserSchedulersResponse,
+    type ApiSchedulersResponse,
+    type ApiUserSchedulersSummaryResponse,
+    type GsheetExportProgress,
+    type SchedulerAiAugmentation,
+    type SchedulerAndTargets,
+    type SchedulerJobStatus,
+} from './scheduler';
+import { type SchedulerWithLogs } from './schedulerLog';
+import { type SearchResults } from './search';
+import { type ShareUrl } from './share';
+import { type ApiSlackChannelsResponse } from './slack';
+import { type SlackSettings } from './slackSettings';
+import {
+    type ApiSpaceAccessListResponse,
+    type ApiSpaceDeleteImpactResponse,
+    type Space,
+} from './space';
+import {
+    type ApiCreateSqlChart,
+    type ApiCreateVirtualView,
+    type ApiCustomDimensionWriteBackPreview,
+    type ApiGithubDbtWritePreview,
+    type ApiSqlChart,
+    type ApiSqlRunnerJobStatusResponse,
+    type ApiUpdateSqlChart,
+    type GroupByColumn,
+    type SortBy,
+} from './sqlRunner';
+import { type ApiSshKeyPairResponse } from './SshKeyPair';
+import { type WarehouseConnectionTestResults } from './sshTunnel';
+import { type GroupType, type TableBase } from './table';
+import { type ApiCreateTagResponse } from './tags';
+import { type ApiUpstreamDiffResults } from './upstreamDiff';
+import {
+    type ApiUserAsCodeListResponse,
+    type ApiUserAsCodeUpsertResponse,
+    type LightdashUser,
+    type LoginOptions,
+    type UserAllowedOrganization,
+} from './user';
+import type {
+    ApiUserAttributeAsCodeListResponse,
+    ApiUserAttributeAsCodeUpsertResponse,
+} from './userAttributes';
+import { type UserAvatarColorValue } from './userAvatars';
+import { type UserOnboarding } from './userOnboarding';
+import {
+    type RedshiftAwsSsoCompleteResults,
+    type RedshiftAwsSsoStartResults,
+    type UserWarehouseCredentials,
+} from './userWarehouseCredentials';
+import {
+    type ApiChartValidationResponse,
+    type ApiDashboardValidationResponse,
+    type ApiPaginatedValidateResponse,
+    type ApiSingleValidationResponse,
+    type ApiValidationSummaryResponse,
+    type ValidationResponse,
+} from './validation';
+import {
+    type ApiWarehouseTableFields,
+    type ApiWarehouseTablesCatalog,
+} from './warehouse';
+import {
+    type ApiWarehouseConnectCodeClaimResponse,
+    type ApiWarehouseConnectCodeResponse,
+} from './warehouseConnectCode';
+
+export type ApiGetDashboardPreAggregateAuditResponse = {
+    status: 'ok';
+    results: DashboardPreAggregateAudit;
+};
+
+export type ApiRunDashboardPreAggregateAuditBody = {
+    dashboardFilters?: DashboardFilters;
+};
+
+export enum RequestMethod {
+    CLI = 'CLI',
+    CLI_CI = 'CLI_CI',
+    WEB_APP = 'WEB_APP',
+    SDK = 'SDK',
+    HEADLESS_BROWSER = 'HEADLESS_BROWSER',
+    UNKNOWN = 'UNKNOWN',
+    BACKEND = 'BACKEND',
+}
+
+export const isRequestMethod = (
+    value: string | undefined,
+): value is RequestMethod =>
+    !!value && Object.values(RequestMethod).includes(value as AnyType);
+
+export type CreateProjectMember = {
+    email: string;
+    role: ProjectMemberRole;
+    sendEmail: boolean;
+};
+
+export type UpdateProjectMember = {
+    role: ProjectMemberRole;
+};
+
+export type UpdateMetadata = {
+    upstreamProjectUuid?: string | null;
+};
+
+export type UpdateDefaultUserSpaces = {
+    hasDefaultUserSpaces: boolean;
+};
+export type ApiFormulaValidationResults =
+    | { valid: true; compiledSql: string }
+    | { valid: false; error: string };
+
+export type ApiCompiledQueryResults = {
+    query: string;
+    pivotQuery?: string;
+    parameterReferences: string[];
+    compilationErrors?: string[];
+};
+
+export type ApiExploresResults = SummaryExplore[];
+
+export type ApiExploreResults = Omit<Explore, 'unfilteredTables'>;
+
+export type ApiTableGroupsResults = Record<string, GroupType>;
+
+export type ApiStatusResults = 'loading' | 'ready' | 'error';
+
+export type ApiRefreshResults = {
+    jobUuid: string;
+};
+
+
+export type ApiRefreshBody = {
+
+    syncContent?: boolean;
+};
+
+export type ApiCreatePreviewResults = {
+    projectUuid: string;
+    compileJobUuid: string;
+    contentCopyJobUuid?: string;
+};
+
+export type ApiJobStartedResults = {
+    jobUuid: string;
+};
+
+export type ApiCreateUserTokenResults = {
+    token: string;
+    expiresAt: Date;
+};
+
+export type ActivateUser = {
+    firstName: string;
+    lastName: string;
+    password: string;
+};
+
+export type CreateUserArgs = {
+    firstName: string;
+    lastName: string;
+    email: Email;
+    password: string;
+};
+
+export type CreateUserWithRole = {
+    firstName: string;
+    lastName: string;
+    email: Email;
+    password?: string;
+    role: OrganizationMemberRole;
+};
+
+export type ActivateUserWithInviteCode = ActivateUser & {
+    inviteCode: string;
+};
+
+export type CreateEmailOnlyUserArgs = {
+    email: Email;
+};
+
+export type RegisterOrActivateUser =
+    | ActivateUserWithInviteCode
+    | CreateUserArgs
+    | CreateEmailOnlyUserArgs;
+
+export const hasInviteCode = (
+    data: RegisterOrActivateUser,
+): data is ActivateUserWithInviteCode =>
+    'inviteCode' in data &&
+    typeof data.inviteCode === 'string' &&
+    data.inviteCode.length > 0;
+
+export const isEmailOnlyUser = (
+    data: RegisterOrActivateUser,
+): data is CreateEmailOnlyUserArgs =>
+    !('inviteCode' in data) &&
+    !('password' in data) &&
+    !('firstName' in data) &&
+    !('lastName' in data);
+
+export type SentryConfig = {
+    backend: {
+        dsn: string;
+        securityReportUri: string;
+    };
+    frontend: {
+        dsn: string;
+    };
+    release: string;
+    environment: string;
+    tracesSampleRate: number;
+    queryTracesSampleRate: number | null;
+    profilesSampleRate: number;
+    anr: {
+        enabled: boolean;
+        timeout?: number;
+        captureStacktrace: boolean;
+    };
+};
+
+export enum LightdashMode {
+    DEFAULT = 'default',
+    DEMO = 'demo',
+    PR = 'pr',
+    CLOUD_BETA = 'cloud_beta',
+    DEV = 'development',
+}
+
+export type MigrationReadinessWarning =
+    | 'migration_parked'
+    | 'migration_ledger_unavailable';
+
+export type HealthState = {
+    healthy: boolean;
+    requiresMigration: boolean;
+    migrationWarnings?: MigrationReadinessWarning[];
+    license?: {
+        hasLicenseKey: boolean;
+        valid: boolean;
+    };
+    mode: LightdashMode;
+    version: string;
+    mobile: {
+        minimumSupportedVersion: {
+            android: string | null;
+            ios: string | null;
+        };
+    };
+    localDbtEnabled: boolean;
+    defaultProject?: DbtProjectConfig;
+    isAuthenticated: boolean;
+    requiresOrgRegistration: boolean;
+    hasEmailClient: boolean;
+
+
+
+
+    hasPlaygroundProjects: boolean;
+
+
+
+
+    hasEmailWhitelabel: boolean;
+    hasMicrosoftTeams: boolean;
+    isServiceAccountEnabled: boolean;
+    isOrganizationWarehouseCredentialsEnabled: boolean;
+    isAthenaWarehouseIamRoleAuthEnabled: boolean;
+    isSaveCredentialsFormEnabled: boolean;
+    latest: {
+        version?: string;
+    };
+    rudder: {
+        writeKey: string | undefined;
+        dataPlaneUrl: string | undefined;
+    };
+    sentry: Pick<
+        SentryConfig,
+        | 'frontend'
+        | 'release'
+        | 'environment'
+        | 'tracesSampleRate'
+        | 'profilesSampleRate'
+    >;
+    auth: {
+        disablePasswordAuthentication: boolean;
+        google: {
+            oauth2ClientId: string | undefined;
+            loginPath: string;
+            googleDriveApiKey: string | undefined;
+            enabled: boolean;
+            enableGCloudADC: boolean;
+        };
+        okta: {
+            enabled: boolean;
+            loginPath: string;
+        };
+        oneLogin: {
+            enabled: boolean;
+            loginPath: string;
+        };
+        azuread: {
+            enabled: boolean;
+            loginPath: string;
+        };
+        oidc: {
+            enabled: boolean;
+            loginPath: string;
+        };
+        pat: {
+            maxExpirationTimeInDays: number | undefined;
+        };
+        snowflake: {
+            enabled: boolean;
+        };
+        databricks: {
+            enabled: boolean;
+        };
+        mobileLogin?: {
+            loginExperienceVersion: 1;
+            available: boolean;
+        };
+    };
+    siteUrl: string;
+    intercom: {
+        appId: string;
+        apiBase: string;
+    };
+    pylon: {
+        appId: string;
+        verificationHash?: string;
+    };
+    headway: {
+        enabled: boolean;
+    };
+    staticIp: string;
+    signupUrl: string | undefined;
+    helpMenuUrl: string | undefined;
+    query: {
+
+
+
+        maxLimit: number;
+
+        defaultLimit: number;
+
+        csvCellsLimit: number;
+
+
+        queryMaxLimit: number;
+
+
+        csvMaxLimit: number;
+        maxPageSize: number;
+        retryQueryOnTransientErrors: boolean;
+    };
+    dashboard: {
+        maxTilesPerTab: number;
+        maxTabsPerDashboard: number;
+        disableSentryTracking: boolean;
+    };
+    pivotTable: {
+        maxColumnLimit: number;
+    };
+    hasSlack: boolean;
+    hasGithub: boolean;
+    hasGitlab: boolean;
+    hasJira: boolean;
+    hasLinear: boolean;
+    hasHeadlessBrowser: boolean;
+    hasExtendedUsageAnalytics: boolean;
+    hasCacheAutocompleResults: boolean;
+    appearance: {
+        overrideColorPalette: string[] | undefined;
+        overrideColorPaletteName: string | undefined;
+    };
+    hasBrandfetch: boolean;
+    isCustomRolesEnabled: boolean;
+    embedding: {
+        enabled: boolean;
+        events:
+            | {
+                  enabled: boolean;
+                  rateLimiting: {
+                      maxEventsPerWindow: number;
+                      windowDurationMs: number;
+                  };
+                  allowedOrigins: string[];
+                  enablePostMessage: boolean;
+              }
+            | undefined;
+    };
+    ai: {
+        analyticsProjectUuid?: string;
+        analyticsDashboardUuid?: string;
+        isAmbientAiEnabled: boolean;
+        threadDumpEnabled: boolean;
+    };
+    echarts6: {
+        enabled: boolean;
+    };
+    funnelBuilder: {
+        enabled: boolean;
+    };
+    softDelete: {
+        enabled: boolean;
+        retentionDays: number;
+    };
+    dashboardComments: {
+        enabled: boolean;
+    };
+    preAggregates: {
+        enabled: boolean;
+    };
+    dataApps: {
+
+
+
+
+
+
+        previewOrigin: string | null;
+
+
+
+
+
+        sampleDataEnabled: boolean;
+    };
+};
+
+
+export enum DeploySessionStatus {
+    UPLOADING = 'uploading',
+    FINALIZING = 'finalizing',
+    COMPLETED = 'completed',
+    FAILED = 'failed',
+}
+
+export type DeploySession = {
+    deploySessionUuid: string;
+    projectUuid: string;
+    userUuid: string;
+    status: DeploySessionStatus;
+    batchCount: number;
+    exploreCount: number;
+    createdAt: Date;
+};
+
+export type ApiStartDeploySessionResponse = {
+    status: 'ok';
+    results: {
+        deploySessionUuid: string;
+    };
+};
+
+export type ApiAddDeployBatchRequest = {
+    explores: (Explore | ExploreError)[];
+    batchNumber: number;
+    complete?: boolean;
+};
+
+export type ApiAddDeployBatchResponse = {
+    status: 'ok';
+    results: {
+        batchNumber: number;
+        exploreCount: number;
+    };
+};
+
+export type ApiDeployExploresResults = {
+    exploreCount: number;
+    warnings: ExploreWarningReport;
+};
+
+export type ApiSetExploresResponse = {
+    status: 'ok';
+    results: ApiDeployExploresResults;
+};
+
+export type ApiFinalizeDeployResponse = {
+    status: 'ok';
+    results: ApiDeployExploresResults & {
+        status: DeploySessionStatus;
+    };
+};
+
+export enum DBFieldTypes {
+    DIMENSION = 'dimension',
+    METRIC = 'metric',
+}
+
+export const sensitiveDbtCredentialsFieldNames = [
+    'personal_access_token',
+    'api_key',
+    'webhook_hmac_secret',
+] as const;
+
+export const DbtProjectTypeLabels: Record<DbtProjectType, string> = {
+    [DbtProjectType.DBT]: 'dbt local server',
+    [DbtProjectType.DBT_CLOUD_IDE]: 'dbt cloud',
+    [DbtProjectType.GITHUB]: 'Github',
+    [DbtProjectType.GITLAB]: 'GitLab',
+    [DbtProjectType.BITBUCKET]: 'BitBucket',
+    [DbtProjectType.AZURE_DEVOPS]: 'Azure DevOps',
+    [DbtProjectType.NONE]: 'CLI',
+    [DbtProjectType.MANIFEST]: 'Manifest',
+};
+
+export enum CreateProjectTableConfiguration {
+    PROD = 'prod',
+    ALL = 'all',
+}
+
+export type CreateProject = Omit<
+    Project,
+    | 'projectUuid'
+    | 'slug'
+    | 'organizationUuid'
+    | 'schedulerTimezone'
+    | 'queryTimezone'
+    | 'useProjectTimezoneInFilters'
+    | 'schedulerFailureNotifyRecipients'
+    | 'schedulerFailureIncludeContact'
+    | 'schedulerFailureContactOverride'
+    | 'createdByUserUuid'
+    | 'hasDefaultUserSpaces'
+    | 'colorPaletteUuid'
+    | 'expiresAt'
+    | 'provisioningSource'
+    | 'agentSqlScope'
+> & {
+    warehouseConnection: CreateWarehouseCredentials;
+    copyWarehouseConnectionFromUpstreamProject?: boolean;
+    tableConfiguration?: CreateProjectTableConfiguration;
+    copyContent?: boolean;
+    asyncCopyContent?: boolean;
+    expiresInHours?: number;
+};
+
+export type CreateProjectOptionalCredentials = Omit<
+    CreateProject,
+    'warehouseConnection'
+> & {
+    warehouseConnection?: CreateWarehouseCredentials;
+};
+
+export const hasWarehouseCredentials = (
+    createProject: CreateProjectOptionalCredentials,
+): createProject is CreateProjectOptionalCredentials & {
+    warehouseConnection: CreateWarehouseCredentials;
+} =>
+    !!createProject.warehouseConnection &&
+    Object.keys(createProject.warehouseConnection).length > 0;
+
+export type UpdateProject = Omit<
+    Project,
+    | 'projectUuid'
+    | 'slug'
+    | 'organizationUuid'
+    | 'type'
+    | 'schedulerTimezone'
+    | 'queryTimezone'
+    | 'useProjectTimezoneInFilters'
+    | 'schedulerFailureNotifyRecipients'
+    | 'schedulerFailureIncludeContact'
+    | 'schedulerFailureContactOverride'
+    | 'createdByUserUuid'
+    | 'hasDefaultUserSpaces'
+    | 'colorPaletteUuid'
+    | 'expiresAt'
+    | 'agentSqlScope'
+> & {
+    warehouseConnection: CreateWarehouseCredentials;
+};
+
+export type CacheMetadata = {
+    cacheUpdatedTime?: Date;
+    cacheExpiresAt?: Date;
+    cacheKey?: string;
+    cacheHit: boolean;
+
+    queryReuseHit?: boolean;
+    preAggregate?: {
+        hit: boolean;
+        name?: string;
+        reason?: PreAggregateMatchMiss;
+    };
+};
+
+export type ApiQueryResults = {
+    metricQuery: MetricQuery;
+    cacheMetadata: CacheMetadata;
+    rows: ResultRow[];
+    fields: ItemsMap;
+};
+
+type ApiExecuteAsyncQueryResultsCommon = {
+    queryUuid: string;
+    cacheMetadata: CacheMetadata;
+    parameterReferences: string[];
+    usedParametersValues: ParametersValuesMap;
+    resolvedTimezone: string | null;
+};
+
+export type ApiExecuteAsyncMetricQueryResults =
+    ApiExecuteAsyncQueryResultsCommon & {
+        metricQuery: MetricQuery;
+        fields: ItemsMap;
+        warnings: QueryWarning[];
+    };
+
+type ApiExecuteAsyncMergeQueryMetadata = {
+    parameterReferences: string[];
+    fieldOrigins: MergeFieldOrigins;
+};
+
+export type ApiExecuteAsyncMergeQueryResults =
+    | (ApiExecuteAsyncMergeQueryMetadata & {
+          outcome: 'started';
+          query: ApiExecuteAsyncMetricQueryResults;
+      })
+    | (ApiExecuteAsyncMergeQueryMetadata & {
+          outcome: 'refused';
+          errors: MergeQueryError[];
+      });
+
+export type MergeQueryExecutionMode =
+    | { type: 'interactive' }
+    | { type: 'export'; limit: number | null };
+
+export type MergeQueryChart = {
+    chartConfig: ChartConfig;
+    pivotConfig?: SavedChart['pivotConfig'];
+};
+
+
+export type ApiExecuteAsyncMergeQueryRequest = Omit<
+    ExecuteAsyncMergeQueryRequestParams,
+    'pivotConfiguration' | 'usePreAggregateCache'
+> & {
+    mode?: MergeQueryExecutionMode;
+    chart?: MergeQueryChart;
+};
+
+
+
+
+
+
+
+export type ApiExecuteAsyncComposeMergeQueryRequest = {
+    context?: QueryExecutionContext;
+    invalidateCache?: boolean;
+    parameters?: ParametersValuesMap;
+    mergeQuery: MergeQuery;
+    mode?: MergeQueryExecutionMode;
+    chart?: MergeQueryChart;
+};
+
+export type ApiExecuteAsyncDashboardChartQueryResults =
+    ApiExecuteAsyncQueryResultsCommon & {
+        metricQuery: MetricQuery;
+        fields: ItemsMap;
+        appliedDashboardFilters: DashboardFilters;
+
+
+
+
+
+        appliedDashboardFiltersBySourceId?: Record<string, DashboardFilters>;
+        dateZoomApplied: boolean;
+    };
+
+export type ApiExecuteAsyncSqlQueryResults =
+    ApiExecuteAsyncQueryResultsCommon & {
+
+    };
+
+export type ApiExecuteAsyncDashboardSqlChartQueryResults =
+    ApiExecuteAsyncQueryResultsCommon & {
+        appliedDashboardFilters: DashboardFilters;
+    };
+
+export type ApiExecuteAsyncFieldValueSearchResults = {
+    queryUuid: string;
+    cacheMetadata: CacheMetadata;
+    valueFieldId: string;
+    labelFieldId: string | null;
+};
+
+export type QueryResultsPerformance = {
+    initialQueryExecutionMs: number | null;
+    resultsPageExecutionMs: number;
+    queueTimeMs: number | null;
+};
+
+
+
+export type QueryResultsPreAggregate = {
+    execution: PreAggregateExecutionEngine;
+    fallbackReason: PreAggregateFallbackReason | null;
+};
+
+export type QueryResultsMetadata = {
+    performance: QueryResultsPerformance;
+    preAggregate: QueryResultsPreAggregate | null;
+};
+
+export type ReadyQueryResultsPage = ResultsPaginationMetadata<ResultRow> & {
+    queryUuid: string;
+    columns: ResultColumns;
+    rows: ResultRow[];
+
+
+
+
+
+
+    resolvedTimezone?: string | null;
+    metadata: QueryResultsMetadata;
+    status: QueryHistoryStatus.READY;
+    pivotDetails: {
+
+        totalColumnCount: number | null;
+        indexColumn: PivotConfiguration['indexColumn'] | undefined;
+        valuesColumns: PivotValuesColumn[];
+        groupByColumns: GroupByColumn[] | undefined;
+        sortBy: SortBy | undefined;
+        originalColumns: ResultColumns;
+
+
+
+
+        passthroughDimensions?: GroupByColumn[];
+    } | null;
+};
+
+export type ApiGetAsyncQueryResults =
+    | ReadyQueryResultsPage
+    | {
+          status:
+              | QueryHistoryStatus.PENDING
+              | QueryHistoryStatus.QUEUED
+              | QueryHistoryStatus.EXECUTING
+              | QueryHistoryStatus.CANCELLED;
+          queryUuid: string;
+      }
+    | {
+          status: QueryHistoryStatus.ERROR | QueryHistoryStatus.EXPIRED;
+          queryUuid: string;
+          error: string | null;
+          erroredAt?: Date | null;
+      };
+
+export type ApiDownloadAsyncQueryResults = {
+    fileUrl: string;
+};
+
+export type ApiDownloadAsyncQueryResultsAsCsv = {
+    fileUrl: string;
+    truncated: boolean;
+};
+
+export type ApiDownloadAsyncQueryResultsAsXlsx = {
+    fileUrl: string;
+    truncated: boolean;
+};
+
+export type ApiChartAndResults = {
+    chart: SavedChart;
+    explore: Explore;
+    appliedDashboardFilters: DashboardFilters | undefined;
+    metricQuery: MetricQuery;
+    cacheMetadata: CacheMetadata;
+    rows: ResultRow[];
+    fields: ItemsMap;
+};
+
+export type ApiSqlQueryResults = {
+    fields: Record<string, { type: DimensionType }>;
+    rows: Record<string, unknown>[];
+};
+
+export type ApiScheduledDownloadCsv = {
+    jobId: string;
+};
+export type ApiDownloadCsv = {
+    url: string;
+    status: SchedulerJobStatus;
+    truncated: boolean;
+    progress: GsheetExportProgress | null;
+};
+
+export type ProjectCatalog = {
+    [database: string]: {
+        [schema: string]: {
+            [table: string]: Pick<TableBase, 'description' | 'sqlTable'>;
+        };
+    };
+};
+
+export enum TableSelectionType {
+    ALL = 'ALL',
+    WITH_TAGS = 'WITH_TAGS',
+    WITH_NAMES = 'WITH_NAMES',
+}
+
+export type TablesConfiguration = {
+    tableSelection: {
+        type: TableSelectionType;
+        value: string[] | null;
+    };
+};
+
+export type UpdateUserArgs = {
+    firstName: string;
+    lastName: string;
+    email: string;
+    isMarketingOptedIn: boolean;
+    isTrackingAnonymized: boolean;
+    isSetupComplete: boolean;
+    isActive: boolean;
+
+
+    timezone: string | null;
+
+    avatarGradient: UserAvatarColorValue | null;
+    howDidYouHearAboutUs: string;
+};
+
+export type ApiUserAvatarResponse = {
+    status: 'ok';
+    results: { avatarUrl: string };
+};
+
+export type PasswordResetLink = {
+    expiresAt: Date;
+    code: string;
+    email: string;
+    url: string;
+    isExpired: boolean;
+};
+
+export type CreatePasswordResetLink = Pick<PasswordResetLink, 'email'>;
+
+export type PasswordReset = {
+    code: string;
+    newPassword: string;
+};
+
+export type ApiHealthResults = HealthState;
+export enum InviteLinkPurpose {
+    Member = 'member',
+    Setup = 'setup',
+}
+export type InviteLink = {
+    expiresAt: Date;
+    inviteCode: string;
+    inviteUrl: string;
+    organizationUuid: string;
+    userUuid: string;
+    email: string;
+    purpose: InviteLinkPurpose;
+};
+export type InviteLinkAuthenticationOptions = {
+    allowOneClickActivation: boolean;
+    allowPasswordSignup: boolean;
+    ssoProviders: OpenIdIdentityIssuerType[];
+};
+export interface InviteLinkWithAuthenticationOptions extends InviteLink {
+    authentication: InviteLinkAuthenticationOptions;
+}
+export type CreateInviteLink = {
+    email: string;
+    expiresAt?: Date;
+    role?: OrganizationMemberRole;
+    purpose?: InviteLinkPurpose;
+};
+
+export type ApiInviteLinkResponse = {
+    status: 'ok';
+    results: InviteLink;
+};
+
+export type ApiGetInviteLinkResponse = {
+    status: 'ok';
+    results: InviteLinkWithAuthenticationOptions;
+};
+
+export type ApiCreateProjectResults = {
+    project: Project;
+    hasContentCopy: boolean;
+    contentCopyJobUuid?: string;
+    accessCopyError?: string;
+    contentCopyError?: string;
+};
+
+export type ProjectSavedChartStatus = boolean;
+
+export type ApiFlashResults = Record<string, string[]>;
+
+type ApiResults =
+    | Document
+    | DocumentList
+    | ContentReviewRequest
+    | ContentReviewRequestDetail
+    | ContentReviewSettings
+    | ContentReviewSimilarContentItem[]
+    | KnexPaginatedData<ContentReviewRequestListItem[]>
+    | BigqueryProjectRecommendation
+    | ApiScimRequestLogListResponse['results']
+    | EnsurePlaygroundProjectResults
+    | AnalyticsProjectStatus
+    | EnsureAnalyticsProjectResult
+    | CreateTrainingPreviewResults
+    | ApiWarehouseConnectCodeResponse['results']
+    | ApiWarehouseConnectCodeClaimResponse['results']
+    | ApiQueryResults
+    | ApiSqlQueryResults
+    | ApiCompiledQueryResults
+    | ApiCompiledMergeQueryResults
+    | ApiExecuteAsyncMergeQueryResults
+    | ApiFormulaValidationResults
+    | ApiExploresResults
+    | ApiExploreResults
+    | ApiStatusResults
+    | ApiRefreshResults
+    | ApiCreatePreviewResults
+    | ApiDataTimezonePreviewResults
+    | WarehouseConnectionTestResults
+    | ApiUpstreamDiffResults
+    | ApiHealthResults
+    | OrganizationAccess
+    | Organization
+    | LightdashUser
+    | LoginOptions
+    | SavedChart
+    | SavedChart[]
+    | Space[]
+    | InviteLink
+    | OrganizationProject[]
+    | Project
+    | WarehouseCredentials
+    | OrganizationMemberProfile[]
+    | ProjectCatalog
+    | TablesConfiguration
+    | Dashboard
+    | DashboardBasicDetails[]
+    | OnboardingStatus
+    | Dashboard[]
+    | DeleteOpenIdentity
+    | ApiFlashResults
+    | Record<OpenIdIdentitySummary['issuerType'], OpenIdIdentitySummary[]>
+    | FilterableField[]
+    | DashboardAvailableFilters
+    | ProjectSavedChartStatus
+    | null
+    | Array<unknown>
+    | ApiJobStartedResults
+    | ApiCreateUserTokenResults
+    | CreatePersonalAccessToken
+    | PersonalAccessToken
+    | ProjectMemberProfile[]
+    | ProjectGroupAccess
+    | SearchResults
+    | Space
+    | ShareUrl
+    | SlackSettings
+    | ApiSlackChannelsResponse['results']
+    | UserActivity
+    | SchedulerAndTargets
+    | SchedulerAndTargets[]
+    | SchedulerAiAugmentation
+    | FieldValueSearchResult
+    | ApiDownloadCsv
+    | AllowedEmailDomains
+    | AzureAdSsoConfigSummary
+    | OktaSsoConfigSummary
+    | GenericOidcSsoConfigSummary
+    | OneLoginSsoConfigSummary
+    | OrganizationSettings
+    | UpdateAllowedEmailDomains
+    | UserAllowedOrganization[]
+    | EmailStatusExpiring
+    | DomainVerificationStatus
+    | VerifiedDomain[]
+    | ApiScheduledDownloadCsv
+    | PinnedItems
+    | ViewStatistics
+    | SchedulerWithLogs
+    | ValidationResponse[]
+    | ApiPaginatedValidateResponse['results']
+    | ApiValidationSummaryResponse['results']
+    | ApiRoadmapResponse['results']
+    | ApiRoadmapProjectResponse['results']
+    | ApiRoadmapFollowProjectResponse['results']
+    | ChartHistory
+    | ChartVersion
+    | DashboardHistory
+    | DashboardCustomMetricUpdateResult
+    | DashboardVersion
+    | EmbedUrl
+    | DecodedEmbed
+    | Array<GitRepo>
+    | PullRequestCreated
+    | PullRequestPreview
+    | ProjectFiles
+    | ProjectCiStatus
+    | ApiGitFileContent
+    | GitIntegrationConfiguration
+    | GithubUserCredential
+    | JiraInstallation
+    | JiraInstallUrl
+    | Array<JiraSite>
+    | Array<JiraProject>
+    | Array<JiraIssueType>
+    | LinearInstallation
+    | Array<LinearTeam>
+    | Array<LinearProject>
+    | CiChecks
+    | MergePullRequestResult
+    | ClosePullRequestResult
+    | { diff: string }
+    | GitBranch
+    | GitBranch[]
+    | GitFileOrDirectory
+    | { sha: string; path: string }
+    | { filePath: string }
+    | UserWarehouseCredentials
+    | RedshiftAwsSsoStartResults
+    | RedshiftAwsSsoCompleteResults
+    | ApiJobStatusResponse['results']
+    | ApiJobScheduledResponse['results']
+    | ApiSshKeyPairResponse['results']
+    | MostPopularAndRecentlyUpdated
+    | ApiCalculateTotalResponse['results']
+    | Record<string, DbtExposure>
+    | ApiCreateComment['results']
+    | ApiGetComments['results']
+    | ApiDeleteComment
+    | ApiUserAvatarResponse['results']
+    | UserOnboarding
+    | LearnProgress
+    | ApiSuccessEmpty
+    | ApiCreateProjectResults
+    | ApiDeployExploresResults
+    | ApiAiGenerateChartMetadataResponse['results']
+    | ApiAiGenerateCustomDimensionResponse['results']
+    | ApiAiGenerateFormulaTableCalculationResponse['results']
+    | ApiAiGenerateTableCalculationResponse['results']
+    | ApiCatalogMetadataResults
+    | ApiCatalogAnalyticsResults
+    | ApiPromotionChangesResponse['results']
+    | ApiWarehouseTableFields['results']
+    | ApiWarehouseTablesCatalog['results']
+    | ApiTogglePinnedItem['results']
+    | ApiOrganizationMemberProfiles['results']
+    | ApiSqlChart['results']
+    | ApiCreateSqlChart['results']
+    | ApiUpdateSqlChart['results']
+    | ApiContentResponse['results']
+    | ApiChartContentResponse['results']
+    | ApiSqlRunnerJobStatusResponse['results']
+    | ApiCreateVirtualView['results']
+    | ApiCustomDimensionWriteBackPreview['results']
+    | ApiGithubDbtWritePreview['results']
+    | ApiMetricsCatalog['results']
+    | ApiMetricsExplorerQueryResults['results']
+    | ApiGroupListResponse['results']
+    | ApiUserAttributeAsCodeListResponse['results']
+    | ApiUserAttributeAsCodeUpsertResponse['results']
+    | ApiGroupAsCodeListResponse['results']
+    | ApiGroupAsCodeUpsertResponse['results']
+    | ApiPullRequestsResponse['results']
+    | ApiCreateTagResponse['results']
+    | ApiAgentAsCodeListResponse['results']
+    | ApiAgentAsCodeUpsertResponse['results']
+    | ApiCustomRoleAsCodeListResponse['results']
+    | ApiCustomRoleAsCodeUpsertResponse['results']
+    | ApiOrganizationRoleSetResponse['results']
+    | ApiProjectRoleSetResponse['results']
+    | ApiUserAsCodeListResponse['results']
+    | ApiUserAsCodeUpsertResponse['results']
+    | ApiAlertAsCodeListResponse['results']
+    | ApiAlertAsCodeUpsertResponse['results']
+    | ApiChartAsCodeListResponse['results']
+    | ApiSqlChartAsCodeListResponse['results']
+    | ApiDashboardAsCodeListResponse['results']
+    | ApiGoogleSheetsSyncAsCodeListResponse['results']
+    | ApiGoogleSheetsSyncAsCodeUpsertResponse['results']
+    | ApiScheduledDeliveryAsCodeListResponse['results']
+    | ApiScheduledDeliveryAsCodeUpsertResponse['results']
+    | ApiVirtualViewAsCodeListResponse['results']
+    | ApiHomepageAsCodeListResponse['results']
+    | ApiVirtualViewAsCodeUpsertResponse['results']
+    | ApiExternalConnectionAsCodeListResponse['results']
+    | ApiExternalConnectionAsCodeUpsertResponse['results']
+    | ApiSpaceAsCodeListResponse['results']
+    | ApiSpaceAsCodeUpsertResponse['results']
+    | ApiChartAsCodeUpsertResponse['results']
+    | ApiContentAsCodeWritebacksResponse['results']
+    | ApiContentDraftsResponse['results']
+    | ApiContentDraftReviewResponse['results']
+    | ApiContentDraftRebaseResponse['results']
+    | ApiContentDraftStalenessResponse['results']
+    | ApiContentDraftReopenResponse['results']
+    | ApiContentDraftWriteBackResponse['results']
+    | ApiContentAsCodeProposeResponse['results']
+    | ApiContentAsCodePullResponse['results']
+    | ApiContentAsCodeSettingsResponse['results']
+    | ApiContentAsCodeUploadAdvisoryResponse['results']
+    | ApiGetMetricsTree['results']
+    | ApiGetMetricsTreeResponse['results']
+    | ApiGetMetricsTreesResponse['results']
+    | ApiMetricsTreeLockResponse['results']
+    | ApiUpdateMetricsTreeResponse['results']
+    | ApiMetricsExplorerTotalResults['results']
+    | ApiGetSpotlightTableConfig['results']
+    | ApiCalculateSubtotalsResponse['results']
+    | ApiExecuteAsyncFieldValueSearchResults
+    | ApiExecuteAsyncSqlQueryResults
+    | ApiExecuteSourceQueriesResults
+    | ApiGetSourceQueryStatusResults
+    | ApiListQuerySourcesResults
+    | ApiScanQuerySourceSchemaResults
+    | ApiExecuteAsyncDashboardSqlChartQueryResults
+    | ApiExecuteAsyncMetricQueryResults
+    | ApiQueryHistoryListResponse['results']
+    | ApiExecuteAsyncDashboardChartQueryResults
+    | ApiGetAsyncQueryResults
+    | ApiSchedulersResponse['results']
+    | ApiUserSchedulersSummaryResponse['results']
+    | ApiReassignUserSchedulersResponse['results']
+    | ApiUserDashboardsSummaryResponse['results']
+    | ApiReassignUserDashboardsResponse['results']
+    | ApiUserActivityDownloadCsv['results']
+    | ApiRenameFieldsResponse['results']
+    | ApiRenameResponse['results']
+    | ApiDownloadAsyncQueryResults
+    | ApiDownloadAsyncQueryResultsAsXlsx
+    | ApiAiAgentThreadResponse['results']
+    | ApiAiAgentMemoryResponse['results']
+    | ApiPromoteAiAgentMemoryResponse['results']
+    | ApiAiAgentUserMemoriesResponse['results']
+    | ApiAiAgentThreadMessageVizResponse['results']
+    | ApiAiAgentThreadMessageVizQueryResponse['results']
+    | ApiAiAgentArtifactVizQueryResponse['results']
+    | ApiUpdateUserAgentPreferencesResponse['results']
+    | ApiGetUserAgentPreferencesResponse[`results`]
+    | ApiGetProjectParametersResults
+    | ApiGetProjectParametersListResults
+    | ApiAiAgentThreadCreateResponse['results']
+    | ApiAiAgentThreadShareResponse['results']
+    | ApiCloneAiAgentThreadShareResponse['results']
+    | ApiAiAgentThreadMessageCreateResponse['results']
+    | ApiAiAgentThreadMessageInterruptResponse['results']
+    | ApiAiAgentThreadMessageSteerResponse['results']
+    | ApiAiAgentArtifactResponse['results']
+    | ApiAiAgentThreadGenerateTitleResponse['results']
+    | ApiAiAgentThreadSummaryListResponse['results']
+    | ApiAiAgentProjectThreadSummaryListResponse['results']
+    | Account
+    | ApiAiAgentAdminConversationsResponse['results']
+    | ApiAiAgentThreadDumpResponse['results']
+    | ApiAiAgentAdminEvalPromptsResponse['results']
+    | ApiAiAgentAdminEvalsResponse['results']
+    | ApiAiAgentAdminMemoriesResponse['results']
+    | ApiAiAgentAdminPromptActivityResponse['results']
+    | ApiMcpActivityResponse['results']
+    | ApiMcpActivityStatsResponse['results']
+    | ApiAiAgentReviewItemWritebackPreviewResponse['results']
+    | ApiAiAgentReviewItemPrDiffResponse['results']
+    | ApiAiAgentReviewItemActivityResponse['results']
+    | ApiAiAgentThreadPullRequestResponse['results']
+    | ApiAiAgentThreadWorkstreamsResponse['results']
+    | ApiAiAgentEvaluationSummaryListResponse['results']
+    | ApiAiAgentEvaluationResponse['results']
+    | ApiAiAgentEvaluationRunResponse['results']
+    | ApiAiAgentEvaluationRunSummaryListResponse['results']
+    | ApiAiAgentEvaluationRunResultsResponse['results']
+    | ApiAiAgentVerifiedArtifactsResponse['results']
+    | ApiCreateEvaluationResponse['results']
+    | ApiAgentSuggestionsResponse['results']
+    | ApiAppendInstructionResponse['results']
+    | ApiAiOrganizationSettingsResponse['results']
+    | ApiAiOrganizationRuntimeSettingsResponse['results']
+    | ApiDataAppDetectResponse['results']
+    | ApiDataAppAnalysisLookupResponse['results']
+    | ApiDataAppAnalysisResponse['results']
+    | ApiDataAppInvestigateResponse['results']
+    | ApiDataAppPromptResponse['results']
+    | ApiUpdateAiOrganizationSettingsResponse['results']
+    | ApiAiReviewNotificationSettingsResponse['results']
+    | ApiAiRouterResponse['results']
+    | ApiAiRouterRouteResponse['results']
+    | ApiAiRouterInstructionResponse['results']
+    | ApiAiRouterDecisionCommitResponse['results']
+    | ApiAiRouterDecisionListResponse['results']
+    | ApiProjectCompileLogsResponse['results']
+    | ApiProjectCompileLogResponse['results']
+    | ApiSingleValidationResponse['results']
+    | ApiFavoriteItems['results']
+    | ApiChartValidationResponse['results']
+    | ApiDashboardValidationResponse['results']
+    | ApiToggleFavorite['results']
+    | ApiSpaceDeleteImpactResponse['results']
+    | ApiSpaceAccessListResponse['results']
+    | ApiGetPreAggregateStatsResponse['results']
+    | ApiGetPreAggregateMaterializationsResponse['results']
+    | ApiPreAggregateCheckResponse['results']
+    | ApiImpersonationOrganizationSettingsResponse['results']
+    | ApiPreviewExpirationProjectSettingsResponse['results']
+    | ApiResultsCacheProjectSettingsResponse['results']
+    | ApiPreviewExpiresAtResponse['results']
+    | ApiContentVerificationResponse['results']
+    | ApiContentVerificationDeleteResponse['results']
+    | ApiVerifiedContentListResponse['results']
+    | OAuthClientSummary[]
+    | OAuthClientSummary
+    | CreateOAuthClientResponse
+    | ApiGenerateAppResponse['results']
+    | ApiGetAppCodeResponse['results']
+    | ApiGetDataAppAuthoringContextResponse['results']
+    | ApiGetAppResponse['results']
+    | ApiListDataAppVizsResponse['results']
+    | ApiListRegistryChartTypesResponse['results']
+    | ApiInstallRegistryChartTypeResponse['results']
+    | ApiGetDataAppVizResponse['results']
+    | ApiDataAppVizDeleteImpactResponse['results']
+    | ApiDataAppVizUpgradeImpactResponse['results']
+    | ApiDataAppVizRenderMetadataResponse['results']
+    | ApiDataAppVizPreviewTokenResponse['results']
+    | ApiMyAppsResponse['results']
+    | ApiDataAppActivityResponse['results']
+    | ApiPromoteAppResponse['results']
+    | ApiPromoteAppDiffResponse['results']
+    | ApiPreviewTokenResponse['results']
+    | ApiAppImageUploadResponse['results']
+    | ApiAppThumbnailUrlResponse['results']
+    | ApiOrganizationDesignResponse['results']
+    | ApiOrganizationDesignsResponse['results']
+    | ApiOrganizationDesignFileResponse['results']
+    | ApiProjectHomepageResponse['results']
+    | ApiProjectHomepageOrNullResponse['results']
+    | ApiOrganizationHomepageSettingsResponse['results']
+    | ApiResolvedHomepageResponse['results']
+    | ApiAnnouncementsResponse['results']
+    | ApiAnnouncementResponse['results']
+    | ApiHomepageViewAsResponse['results']
+    | ApiHomepageLinkMetadataResponse['results']
+    | ApiProjectColorPaletteResponse['results']
+    | ApiOrganizationBrandResponse['results']
+    | ApiAgentOnboardingFileResponse['results']
+    | ApiAgentOnboardingRunResponse['results']
+    | ManagedAgentRuntimeInfo
+    | ApiManagedAgentRunResponse['results']
+    | ApiManagedAgentRunsListResponse['results']
+    | ApiManagedAgentActionResponse['results']
+    | DashboardPreAggregateAudit
+    | ExternalConnection
+    | ExternalConnection[]
+    | ExternalConnectionLinkedApps
+    | ExternalConnectionSample
+    | ExternalConnectionSample[]
+    | AppExternalConnectionLink
+    | AppExternalConnectionLink[]
+    | ExternalFetchResponse
+    | ExternalSource
+    | ExternalSource[]
+    | ExternalSourceTablePreview
+    | StagedExternalSourceUpload;
+
+
+
+export type ApiResponse<T extends ApiResults = ApiResults> = {
+    status: 'ok';
+    results: T;
+};
+
+export type ApiErrorDetail = {
+    name: string;
+    statusCode: number;
+    message: string;
+    data: { [key: string]: AnyType };
+    sentryTraceId?: string;
+    sentryEventId?: string;
+};
+export type ApiError = {
+    status: 'error';
+    error: ApiErrorDetail;
+};
+
+export const isApiError = (error: unknown): error is ApiError =>
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    error.status === 'error';

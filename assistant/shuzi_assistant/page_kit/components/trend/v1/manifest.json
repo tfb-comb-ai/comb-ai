@@ -1,0 +1,58 @@
+{
+  "id": "trend",
+  "name": "趋势图",
+  "description": "按时间粒度的折线 / 面积图，一到四个度量。绑一个带时间维度（有粒度）的查询，按时间升序。",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      1,
+      4
+    ],
+    "time": true,
+    "dimensions": [
+      0,
+      0
+    ]
+  },
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "x",
+      "type": "field",
+      "required": true,
+      "label": "时间",
+      "description": "时间维度（查询里带粒度的那个）"
+    },
+    {
+      "name": "y",
+      "type": "fields",
+      "required": true,
+      "label": "度量",
+      "description": "一到四个度量，逗号分隔；共用一根纵轴，单位要相同（金额和单量放一起时小的那条贴着 0 看不出变化；不同单位用线柱组合 combo@1）"
+    },
+    {
+      "name": "area",
+      "type": "boolean",
+      "default": true,
+      "label": "面积",
+      "description": "线下面是否铺渐变"
+    },
+    {
+      "name": "stacked",
+      "type": "boolean",
+      "default": false,
+      "label": "堆叠",
+      "description": "多个度量叠起来画（和 area 一起就是堆叠面积图）；度量要同单位、能相加"
+    }
+  ],
+  "common": "chart"
+}

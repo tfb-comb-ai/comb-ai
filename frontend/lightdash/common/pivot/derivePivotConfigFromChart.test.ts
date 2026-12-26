@@ -1,0 +1,1911 @@
+// @ts-nocheck
+import {
+    BinType,
+    CustomDimensionType,
+    DimensionType,
+    FieldType,
+    MetricType,
+    TableCalculationType,
+    type ItemsMap,
+    type TableCalculation,
+} from '../types/field';
+import type { MetricQuery } from '../types/metricQuery';
+import {
+    ChartType,
+    type CartesianChartConfig,
+    type DataAppVizChart,
+    type SavedChartDAO,
+} from '../types/savedCharts';
+import {
+    SortByDirection,
+    VizAggregationOptions,
+    VizIndexType,
+} from '../visualizations/types';
+
+import {
+    deriveDataAppVizPivotConfiguration,
+    derivePivotConfigurationFromChart,
+} from './derivePivotConfigFromChart';
+import {
+    mockCartesianChartConfig,
+    mockItems,
+    mockMetricQuery,
+    mockMetricQueryWithMultipleIndexColumns,
+} from './derivePivotConfigFromChart.mock';
+import { normalizeIndexColumns } from './utils';
+
+describe('derivePivotConfigurationFromChart', () => {
+    describe('data app visualizations', () => {
+        const dataAppVizConfig: DataAppVizChart = {
+            dataAppVizUuid: 'viz-uuid',
+            fieldMapping: {
+                category: 'payments_payment_method',
+                value: 'payments_total_revenue',
+                series: 'orders_status',
+            },
+        };
+        const savedChart: Pick<SavedChartDAO, 'chartConfig' | 'pivotConfig'> = {
+            chartConfig: {
+                type: ChartType.DATA_APP_VIZ,
+                config: dataAppVizConfig,
+            },
+            pivotConfig: { columns: ['orders_status'] },
+        };
+
+        it('delegates to the standalone data app pivot derivation', () => {
+            const expected = deriveDataAppVizPivotConfiguration(
+                dataAppVizConfig.fieldMapping,
+                savedChart.pivotConfig,
+                mockMetricQuery,
+                mockItems,
+            );
+
+            expect(
+                derivePivotConfigurationFromChart(
+                    savedChart,
+                    mockMetricQuery,
+                    mockItems,
+                ),
+            ).toEqual(expected);
+        });
+
+        it('derives mapped series, value, and index columns', () => {
+            expect(
+                deriveDataAppVizPivotConfiguration(
+                    dataAppVizConfig.fieldMapping,
+                    savedChart.pivotConfig,
+                    mockMetricQuery,
+                    mockItems,
+                ),
+            ).toEqual({
+                indexColumn: [
+                    {
+                        reference: 'payments_payment_method',
+                        type: VizIndexType.CATEGORY,
+                    },
+                ],
+                valuesColumns: [
+                    {
+                        reference: 'payments_total_revenue',
+                        aggregation: VizAggregationOptions.ANY,
+                    },
+                ],
+                groupByColumns: [{ reference: 'orders_status' }],
+                sortBy: [
+                    {
+                        reference: 'payments_payment_method',
+                        direction: SortByDirection.ASC,
+                    },
+                ],
+            });
+        });
+
+        it('recognizes field ids inside multi-field mappings', () => {
+            expect(
+                deriveDataAppVizPivotConfiguration(
+                    {
+                        category: 'payments_payment_method',
+                        value: ['payments_total_revenue'],
+                        series: ['orders_status'],
+                    },
+                    savedChart.pivotConfig,
+                    mockMetricQuery,
+                    mockItems,
+                ),
+            ).toMatchObject({
+                groupByColumns: [{ reference: 'orders_status' }],
+                valuesColumns: [
+                    {
+                        reference: 'payments_total_revenue',
+                        aggregation: VizAggregationOptions.ANY,
+                    },
+                ],
+            });
+        });
+
+        it('stays unpivoted without persisted series columns', () => {
+            expect(
+                deriveDataAppVizPivotConfiguration(
+                    dataAppVizConfig.fieldMapping,
+                    undefined,
+                    mockMetricQuery,
+                    mockItems,
+                ),
+            ).toBeUndefined();
+        });
+
+        it('ignores a stale pivot column that is no longer mapped', () => {
+            expect(
+                deriveDataAppVizPivotConfiguration(
+                    {
+                        category: 'payments_payment_method',
+                        value: 'payments_total_revenue',
+                    },
+                    savedChart.pivotConfig,
+                    mockMetricQuery,
+                    mockItems,
+                ),
+            ).toBeUndefined();
+        });
+
+        it('uses a mapped table calculation as a value column', () => {
+            const tableCalculation: TableCalculation = {
+                name: 'revenue_per_order',
+                displayName: 'Revenue per order',
+                sql: '${payments_total_revenue} / ${orders_count}',
+            };
+            const chartConfig = {
+                dataAppVizUuid: 'viz-uuid',
+                fieldMapping: {
+                    category: 'payments_payment_method',
+                    value: tableCalculation.name,
+                    series: 'orders_status',
+                },
+            };
+
+            expect(
+                deriveDataAppVizPivotConfiguration(
+                    chartConfig.fieldMapping,
+                    savedChart.pivotConfig,
+                    {
+                        ...mockMetricQuery,
+                        tableCalculations: [tableCalculation],
+                    },
+                    mockItems,
+                )?.valuesColumns,
+            ).toEqual([
+                {
+                    reference: tableCalculation.name,
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+        });
+    });
+
+    it('derives pivot configuration for Cartesian charts with pivot config', () => {
+        const savedChart: Pick<SavedChartDAO, 'chartConfig' | 'pivotConfig'> = {
+            chartConfig: mockCartesianChartConfig,
+            pivotConfig: {
+                columns: ['orders_status'],
+            },
+        };
+
+        const result = derivePivotConfigurationFromChart(
+            savedChart,
+            mockMetricQuery,
+            mockItems,
+        );
+
+        expect(result).toEqual({
+            indexColumn: [
+                {
+                    reference: 'payments_payment_method',
+                    type: VizIndexType.CATEGORY,
+                },
+            ],
+            valuesColumns: [
+                {
+                    reference: 'payments_total_revenue',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ],
+            groupByColumns: [{ reference: 'orders_status' }],
+            sortBy: [
+                {
+                    reference: 'payments_payment_method',
+                    direction: SortByDirection.ASC,
+                },
+            ],
+        });
+    });
+
+    it('derives pivot configuration for Cartesian charts with pivot config and multiple index columns', () => {
+        const savedChart: Pick<SavedChartDAO, 'chartConfig' | 'pivotConfig'> = {
+            chartConfig: mockCartesianChartConfig,
+            pivotConfig: {
+                columns: ['orders_status'],
+            },
+        };
+
+        const result = derivePivotConfigurationFromChart(
+            savedChart,
+            mockMetricQueryWithMultipleIndexColumns,
+            mockItems,
+        );
+
+        expect(result).toEqual({
+            indexColumn: [
+                {
+                    reference: 'payments_payment_method',
+                    type: VizIndexType.CATEGORY,
+                },
+
+                {
+                    reference: 'customers_customer_id',
+                    type: VizIndexType.CATEGORY,
+                },
+            ],
+            valuesColumns: [
+                {
+                    reference: 'payments_total_revenue',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ],
+            groupByColumns: [{ reference: 'orders_status' }],
+            sortBy: [
+                {
+                    reference: 'payments_payment_method',
+                    direction: SortByDirection.ASC,
+                },
+            ],
+        });
+    });
+
+    it('returns undefined for Cartesian charts without pivot config', () => {
+        const savedChart = {
+            chartConfig: mockCartesianChartConfig,
+            pivotConfig: undefined,
+        } as const;
+
+        const result = derivePivotConfigurationFromChart(
+            savedChart,
+            mockMetricQuery,
+            mockItems,
+        );
+
+        expect(result).toBeUndefined();
+    });
+
+    it('derives pivot configuration for Table charts with pivot config', () => {
+        const tableChartConfig = {
+            type: ChartType.TABLE,
+            config: {},
+        } as const;
+
+
+        const savedChart: Pick<SavedChartDAO, 'chartConfig' | 'pivotConfig'> = {
+            chartConfig: tableChartConfig,
+            pivotConfig: {
+                columns: ['payments_payment_method'],
+            },
+        };
+
+        const result = derivePivotConfigurationFromChart(
+            savedChart,
+            mockMetricQuery,
+            mockItems,
+        );
+
+        expect(result).toEqual({
+            indexColumn: [
+                {
+                    reference: 'orders_status',
+                    type: VizIndexType.CATEGORY,
+                },
+            ],
+            valuesColumns: [
+                {
+                    reference: 'payments_total_revenue',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ],
+            groupByColumns: [{ reference: 'payments_payment_method' }],
+            sortBy: [
+                {
+                    reference: 'payments_payment_method',
+                    direction: SortByDirection.ASC,
+                },
+            ],
+            metricsAsRows: undefined,
+        });
+    });
+
+    it('passes metricsAsRows from Table chart config to pivot configuration', () => {
+        const tableChartConfig = {
+            type: ChartType.TABLE,
+            config: {
+                metricsAsRows: true,
+            },
+        } as const;
+
+        const savedChart: Pick<SavedChartDAO, 'chartConfig' | 'pivotConfig'> = {
+            chartConfig: tableChartConfig,
+            pivotConfig: {
+                columns: ['payments_payment_method'],
+            },
+        };
+
+        const result = derivePivotConfigurationFromChart(
+            savedChart,
+            mockMetricQuery,
+            mockItems,
+        );
+
+        expect(result?.metricsAsRows).toBe(true);
+    });
+
+    it('keeps a pivot row metric as a query-time value column', () => {
+        const savedChart: Pick<SavedChartDAO, 'chartConfig' | 'pivotConfig'> = {
+            chartConfig: {
+                type: ChartType.TABLE,
+                config: {},
+            },
+            pivotConfig: {
+                columns: ['payments_payment_method'],
+                rows: ['orders_status', 'payments_total_revenue'],
+            },
+        };
+
+        const result = derivePivotConfigurationFromChart(
+            savedChart,
+            mockMetricQuery,
+            mockItems,
+        );
+
+        expect(result?.valuesColumns).toContainEqual({
+            reference: 'payments_total_revenue',
+            aggregation: VizAggregationOptions.ANY,
+        });
+        expect(result?.indexColumn).toEqual([
+            {
+                reference: 'orders_status',
+                type: VizIndexType.CATEGORY,
+            },
+        ]);
+    });
+
+    it('does not include metricsAsRows for Cartesian charts', () => {
+        const savedChart: Pick<SavedChartDAO, 'chartConfig' | 'pivotConfig'> = {
+            chartConfig: mockCartesianChartConfig,
+            pivotConfig: {
+                columns: ['orders_status'],
+            },
+        };
+
+        const result = derivePivotConfigurationFromChart(
+            savedChart,
+            mockMetricQuery,
+            mockItems,
+        );
+
+
+        expect(result?.metricsAsRows).toBeUndefined();
+    });
+
+    it('returns undefined for unsupported chart types (PIE)', () => {
+        const pieChartConfig = {
+            type: ChartType.PIE,
+            config: {},
+        } as const;
+
+        const savedChart: Pick<SavedChartDAO, 'chartConfig' | 'pivotConfig'> = {
+            chartConfig: pieChartConfig,
+            pivotConfig: { columns: ['payments_payment_method'] },
+        };
+
+        const result = derivePivotConfigurationFromChart(
+            savedChart,
+            mockMetricQuery,
+            mockItems,
+        );
+
+        expect(result).toBeUndefined();
+    });
+
+    it('filters out sorts that are not present in pivot configuration', () => {
+        const savedChart: Pick<SavedChartDAO, 'chartConfig' | 'pivotConfig'> = {
+            chartConfig: mockCartesianChartConfig,
+            pivotConfig: {
+                columns: ['orders_status'],
+            },
+        };
+
+        const mq = {
+            ...mockMetricQuery,
+            sorts: [
+                { fieldId: 'payments_payment_method', descending: false },
+                { fieldId: 'payments_total_revenue', descending: true },
+                { fieldId: 'non_existing_field', descending: false },
+            ],
+        } as typeof mockMetricQuery;
+
+        const result = derivePivotConfigurationFromChart(
+            savedChart,
+            mq,
+            mockItems,
+        );
+
+        expect(result?.sortBy).toEqual([
+            {
+                reference: 'payments_payment_method',
+                direction: SortByDirection.ASC,
+            },
+            {
+                reference: 'payments_total_revenue',
+                direction: SortByDirection.DESC,
+            },
+        ]);
+    });
+
+    it('supports custom dimensions (bin) as valid xField and indexColumn in cartesian charts', () => {
+        const items: ItemsMap = {
+            ...mockItems,
+            amount_range: {
+                id: 'amount_range',
+                name: 'amount range',
+                table: 'payments',
+                type: CustomDimensionType.BIN,
+                dimensionId: 'payments_amount',
+                binType: BinType.FIXED_NUMBER,
+                binNumber: 5,
+            },
+        };
+
+        const mq: MetricQuery = {
+            ...mockMetricQuery,
+            dimensions: ['amount_range', 'payments_payment_method'],
+            sorts: [
+                {
+                    fieldId: 'payments_total_revenue',
+                    descending: true,
+                },
+            ],
+        };
+
+        const cartesianWithCustomX: CartesianChartConfig = {
+            type: ChartType.CARTESIAN,
+            config: {
+                layout: {
+                    xField: 'amount_range',
+                    yField: ['payments_total_revenue'],
+                },
+                eChartsConfig: { series: [] },
+            },
+        };
+
+        const savedChart: Pick<SavedChartDAO, 'chartConfig' | 'pivotConfig'> = {
+            chartConfig: cartesianWithCustomX,
+            pivotConfig: { columns: ['payments_payment_method'] },
+        };
+
+        const result = derivePivotConfigurationFromChart(savedChart, mq, items);
+
+        expect(result).toEqual({
+            indexColumn: [
+                {
+                    reference: 'amount_range',
+                    type: VizIndexType.CATEGORY,
+                },
+            ],
+            valuesColumns: [
+                {
+                    reference: 'payments_total_revenue',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ],
+            groupByColumns: [{ reference: 'payments_payment_method' }],
+            sortBy: [
+                {
+                    reference: 'payments_total_revenue',
+                    direction: SortByDirection.DESC,
+                },
+            ],
+        });
+    });
+
+    describe('Table Calculations Support', () => {
+        const mockTableCalculation: TableCalculation = {
+            name: 'revenue_per_order',
+            displayName: 'Revenue per Order',
+            sql: '${payments_total_revenue} / ${orders_count}',
+        };
+
+        const mockTableCalculation2: TableCalculation = {
+            name: 'revenue_growth',
+            displayName: 'Revenue Growth',
+            sql: '(${payments_total_revenue} - LAG(${payments_total_revenue})) / LAG(${payments_total_revenue})',
+        };
+
+        it('includes table calculations in valuesColumns for Table charts', () => {
+            const tableChartConfig = {
+                type: ChartType.TABLE,
+                config: {},
+            } as const;
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig: tableChartConfig,
+                pivotConfig: {
+                    columns: ['payments_payment_method'],
+                },
+            };
+
+            const metricQueryWithTC: MetricQuery = {
+                ...mockMetricQuery,
+                tableCalculations: [
+                    mockTableCalculation,
+                    mockTableCalculation2,
+                ],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                metricQueryWithTC,
+                mockItems,
+            );
+
+            expect(result?.valuesColumns).toEqual([
+                {
+                    reference: 'payments_total_revenue',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+                {
+                    reference: 'revenue_per_order',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+                {
+                    reference: 'revenue_growth',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+        });
+
+        it('includes table calculations in valuesColumns for Cartesian charts when in yField', () => {
+            const cartesianChartWithTC: CartesianChartConfig = {
+                type: ChartType.CARTESIAN,
+                config: {
+                    layout: {
+                        xField: 'payments_payment_method',
+                        yField: ['payments_total_revenue', 'revenue_per_order'],
+                    },
+                    eChartsConfig: { series: [] },
+                },
+            };
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig: cartesianChartWithTC,
+                pivotConfig: { columns: ['orders_status'] },
+            };
+
+            const metricQueryWithTC: MetricQuery = {
+                ...mockMetricQuery,
+                tableCalculations: [mockTableCalculation],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                metricQueryWithTC,
+                mockItems,
+            );
+
+            expect(result?.valuesColumns).toEqual([
+                {
+                    reference: 'payments_total_revenue',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+                {
+                    reference: 'revenue_per_order',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+        });
+
+        it('filters out table calculations not in yField for Cartesian charts', () => {
+            const cartesianChartWithTC: CartesianChartConfig = {
+                type: ChartType.CARTESIAN,
+                config: {
+                    layout: {
+                        xField: 'payments_payment_method',
+                        yField: ['payments_total_revenue'],
+                    },
+                    eChartsConfig: { series: [] },
+                },
+            };
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig: cartesianChartWithTC,
+                pivotConfig: { columns: ['orders_status'] },
+            };
+
+            const metricQueryWithTC: MetricQuery = {
+                ...mockMetricQuery,
+                tableCalculations: [mockTableCalculation],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                metricQueryWithTC,
+                mockItems,
+            );
+
+
+            expect(result?.valuesColumns).toEqual([
+                {
+                    reference: 'payments_total_revenue',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+            expect(result?.indexColumn).toEqual([
+                {
+                    reference: 'payments_payment_method',
+                    type: VizIndexType.CATEGORY,
+                },
+            ]);
+        });
+
+        it('handles mixed metrics and table calculations in Table charts', () => {
+            const tableChartConfig = {
+                type: ChartType.TABLE,
+                config: {},
+            } as const;
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig: tableChartConfig,
+                pivotConfig: {
+                    columns: ['orders_status'],
+                },
+            };
+
+
+            const itemsWithMoreMetrics: ItemsMap = {
+                ...mockItems,
+                orders_count: {
+                    sql: 'COUNT(${TABLE}.order_id)',
+                    name: 'count',
+                    type: MetricType.COUNT,
+                    fieldType: FieldType.METRIC,
+                    table: 'orders',
+                    tableLabel: 'Orders',
+                    label: 'Order Count',
+                    hidden: false,
+                    index: 0,
+                    filters: [],
+                    groups: [],
+                },
+            };
+
+            const metricQueryWithMixed: MetricQuery = {
+                ...mockMetricQuery,
+                metrics: ['payments_total_revenue', 'orders_count'],
+                tableCalculations: [mockTableCalculation],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                metricQueryWithMixed,
+                itemsWithMoreMetrics,
+            );
+
+            expect(result?.valuesColumns).toEqual([
+                {
+                    reference: 'payments_total_revenue',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+                {
+                    reference: 'orders_count',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+                {
+                    reference: 'revenue_per_order',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+        });
+
+        it('handles empty table calculations array', () => {
+            const tableChartConfig = {
+                type: ChartType.TABLE,
+                config: {},
+            } as const;
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig: tableChartConfig,
+                pivotConfig: {
+                    columns: ['payments_payment_method'],
+                },
+            };
+
+            const metricQueryWithEmptyTC: MetricQuery = {
+                ...mockMetricQuery,
+                tableCalculations: [],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                metricQueryWithEmptyTC,
+                mockItems,
+            );
+
+
+            expect(result?.valuesColumns).toEqual([
+                {
+                    reference: 'payments_total_revenue',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+        });
+
+        it('handles undefined table calculations', () => {
+            const tableChartConfig = {
+                type: ChartType.TABLE,
+                config: {},
+            } as const;
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig: tableChartConfig,
+                pivotConfig: {
+                    columns: ['payments_payment_method'],
+                },
+            };
+
+            const metricQueryNoTC: MetricQuery = {
+                ...mockMetricQuery,
+
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                metricQueryNoTC,
+                mockItems,
+            );
+
+
+            expect(result?.valuesColumns).toEqual([
+                {
+                    reference: 'payments_total_revenue',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+        });
+    });
+
+    describe('Sort by metric not in viz (PROD-6906)', () => {
+        it('puts sort-only metrics in sortOnlyColumns for Cartesian charts', () => {
+            const itemsWithExtraMetric: ItemsMap = {
+                ...mockItems,
+                orders_count: {
+                    sql: 'COUNT(${TABLE}.order_id)',
+                    name: 'count',
+                    type: MetricType.COUNT,
+                    fieldType: FieldType.METRIC,
+                    table: 'orders',
+                    tableLabel: 'Orders',
+                    label: 'Order Count',
+                    hidden: false,
+                    index: 0,
+                    filters: [],
+                    groups: [],
+                },
+            };
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig: mockCartesianChartConfig,
+                pivotConfig: { columns: ['orders_status'] },
+            };
+
+            const mq: MetricQuery = {
+                ...mockMetricQuery,
+                metrics: ['payments_total_revenue', 'orders_count'],
+                sorts: [
+                    { fieldId: 'orders_count', descending: true },
+                ],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                mq,
+                itemsWithExtraMetric,
+            );
+
+            expect(result).toBeDefined();
+
+            expect(result?.valuesColumns).toEqual([
+                {
+                    reference: 'payments_total_revenue',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+
+            expect(result?.sortOnlyColumns).toEqual([
+                {
+                    reference: 'orders_count',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+
+            expect(result?.sortBy).toEqual([
+                {
+                    reference: 'orders_count',
+                    direction: SortByDirection.DESC,
+                },
+            ]);
+        });
+
+        it('puts sort-only table calculation in sortOnlyColumns', () => {
+            const mockTableCalc: TableCalculation = {
+                name: 'revenue_per_order',
+                displayName: 'Revenue per Order',
+                sql: '${payments_total_revenue} / ${orders_count}',
+            };
+
+            const cartesianChartWithOneMetric: CartesianChartConfig = {
+                type: ChartType.CARTESIAN,
+                config: {
+                    layout: {
+                        xField: 'payments_payment_method',
+                        yField: ['payments_total_revenue'],
+                    },
+                    eChartsConfig: { series: [] },
+                },
+            };
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig: cartesianChartWithOneMetric,
+                pivotConfig: { columns: ['orders_status'] },
+            };
+
+            const mq: MetricQuery = {
+                ...mockMetricQuery,
+                tableCalculations: [mockTableCalc],
+                sorts: [{ fieldId: 'revenue_per_order', descending: true }],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                mq,
+                mockItems,
+            );
+
+            expect(result).toBeDefined();
+            expect(result?.valuesColumns).toEqual([
+                {
+                    reference: 'payments_total_revenue',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+            expect(result?.sortOnlyColumns).toEqual([
+                {
+                    reference: 'revenue_per_order',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+            expect(result?.sortBy).toEqual([
+                {
+                    reference: 'revenue_per_order',
+                    direction: SortByDirection.DESC,
+                },
+            ]);
+        });
+
+        it('sort-only metric does not appear as index column', () => {
+            const itemsWithExtraMetric: ItemsMap = {
+                ...mockItems,
+                orders_count: {
+                    sql: 'COUNT(${TABLE}.order_id)',
+                    name: 'count',
+                    type: MetricType.COUNT,
+                    fieldType: FieldType.METRIC,
+                    table: 'orders',
+                    tableLabel: 'Orders',
+                    label: 'Order Count',
+                    hidden: false,
+                    index: 0,
+                    filters: [],
+                    groups: [],
+                },
+            };
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig: mockCartesianChartConfig,
+                pivotConfig: { columns: ['orders_status'] },
+            };
+
+            const mq: MetricQuery = {
+                ...mockMetricQuery,
+                metrics: ['payments_total_revenue', 'orders_count'],
+                sorts: [{ fieldId: 'orders_count', descending: true }],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                mq,
+                itemsWithExtraMetric,
+            );
+
+            expect(result).toBeDefined();
+
+            expect(result?.indexColumn).toEqual([
+                {
+                    reference: 'payments_payment_method',
+                    type: VizIndexType.CATEGORY,
+                },
+            ]);
+        });
+
+        it('sort by dimension does not add it to valuesColumns', () => {
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig: mockCartesianChartConfig,
+                pivotConfig: { columns: ['orders_status'] },
+            };
+
+            const mq: MetricQuery = {
+                ...mockMetricQuery,
+                sorts: [
+                    { fieldId: 'orders_status', descending: false },
+                ],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                mq,
+                mockItems,
+            );
+
+            expect(result).toBeDefined();
+
+            expect(result?.valuesColumns).toEqual([
+                {
+                    reference: 'payments_total_revenue',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+
+            expect(result?.sortBy).toEqual([
+                {
+                    reference: 'orders_status',
+                    direction: SortByDirection.ASC,
+                },
+            ]);
+        });
+
+        it('does not duplicate metrics already in yField when also in sorts', () => {
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig: mockCartesianChartConfig,
+                pivotConfig: { columns: ['orders_status'] },
+            };
+
+            const mq: MetricQuery = {
+                ...mockMetricQuery,
+                sorts: [
+                    { fieldId: 'payments_total_revenue', descending: true },
+                ],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                mq,
+                mockItems,
+            );
+
+            expect(result?.valuesColumns).toEqual([
+                {
+                    reference: 'payments_total_revenue',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+        });
+    });
+
+    describe('Stacked Bar Chart with Table Calculations', () => {
+        it('does not include metrics as index columns when table calculation is on y-axis', () => {
+
+
+            const itemsWithTableCalc: ItemsMap = {
+                ...mockItems,
+                orders_shipping_method: {
+                    sql: '${TABLE}.shipping_method',
+                    name: 'shipping_method',
+                    type: DimensionType.STRING,
+                    fieldType: FieldType.DIMENSION,
+                    table: 'orders',
+                    tableLabel: 'Orders',
+                    label: 'Shipping method',
+                    hidden: false,
+                    index: 0,
+                    groups: [],
+                },
+                orders_order_source: {
+                    sql: '${TABLE}.order_source',
+                    name: 'order_source',
+                    type: DimensionType.STRING,
+                    fieldType: FieldType.DIMENSION,
+                    table: 'orders',
+                    tableLabel: 'Orders',
+                    label: 'Order source',
+                    hidden: false,
+                    index: 1,
+                    groups: [],
+                },
+                orders_total_order_amount: {
+                    sql: 'SUM(${TABLE}.amount)',
+                    name: 'total_order_amount',
+                    type: MetricType.SUM,
+                    fieldType: FieldType.METRIC,
+                    table: 'orders',
+                    tableLabel: 'Orders',
+                    label: 'Total order amount',
+                    hidden: false,
+                    index: 0,
+                    filters: [],
+                    groups: [],
+                },
+                _or_total: {
+                    index: 0,
+                    name: '_or_total',
+                    displayName: '% or total',
+                    sql: '${orders.total_order_amount} / sum(${orders.total_order_amount}) over(partition by ${orders.order_source})',
+                },
+            };
+
+            const stackedBarChartConfig: CartesianChartConfig = {
+                type: ChartType.CARTESIAN,
+                config: {
+                    layout: {
+                        xField: 'orders_shipping_method',
+                        yField: ['_or_total'],
+                    },
+                    eChartsConfig: { series: [] },
+                },
+            };
+
+            const metricQueryForStackedBar: MetricQuery = {
+                exploreName: 'orders',
+                dimensions: ['orders_shipping_method', 'orders_order_source'],
+                metrics: ['orders_total_order_amount'],
+                filters: {},
+                sorts: [
+                    { fieldId: 'orders_shipping_method', descending: false },
+                ],
+                limit: 500,
+                tableCalculations: [
+                    {
+                        name: '_or_total',
+                        displayName: '% or total',
+                        sql: '${orders.total_order_amount} / sum(${orders.total_order_amount}) over(partition by ${orders.order_source})',
+                    },
+                ],
+                additionalMetrics: [],
+                metricOverrides: {},
+            };
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig: stackedBarChartConfig,
+                pivotConfig: { columns: ['orders_order_source'] },
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                metricQueryForStackedBar,
+                itemsWithTableCalc,
+            );
+
+            expect(result).toBeDefined();
+
+
+            expect(result?.indexColumn).toEqual([
+                {
+                    reference: 'orders_shipping_method',
+                    type: VizIndexType.CATEGORY,
+                },
+            ]);
+
+            expect(result?.valuesColumns).toEqual([
+                {
+                    reference: '_or_total',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+
+            expect(result?.groupByColumns).toEqual([
+                { reference: 'orders_order_source' },
+            ]);
+        });
+    });
+
+    describe('Scatter Chart with Metrics on Both Axes', () => {
+        it('includes x-axis metric as index column for grouped scatter charts', () => {
+
+
+            const itemsWithTwoMetrics: ItemsMap = {
+                ...mockItems,
+                orders_count: {
+                    sql: 'COUNT(${TABLE}.order_id)',
+                    name: 'count',
+                    type: MetricType.COUNT,
+                    fieldType: FieldType.METRIC,
+                    table: 'orders',
+                    tableLabel: 'Orders',
+                    label: 'Order Count',
+                    hidden: false,
+                    index: 0,
+                    filters: [],
+                    groups: [],
+                },
+            };
+
+            const scatterChartConfig: CartesianChartConfig = {
+                type: ChartType.CARTESIAN,
+                config: {
+                    layout: {
+                        xField: 'orders_count',
+                        yField: ['payments_total_revenue'],
+                    },
+                    eChartsConfig: { series: [] },
+                },
+            };
+
+            const metricQueryForScatter: MetricQuery = {
+                exploreName: 'payments',
+                dimensions: ['payments_payment_method'],
+                metrics: ['orders_count', 'payments_total_revenue'],
+                filters: {},
+                sorts: [],
+                limit: 500,
+                tableCalculations: [],
+                additionalMetrics: [],
+                metricOverrides: {},
+            };
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig: scatterChartConfig,
+                pivotConfig: { columns: ['payments_payment_method'] },
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                metricQueryForScatter,
+                itemsWithTwoMetrics,
+            );
+
+
+            expect(result).toBeDefined();
+            expect(result?.indexColumn).toEqual([
+                {
+                    reference: 'orders_count',
+                    type: VizIndexType.CATEGORY,
+                },
+            ]);
+            expect(result?.valuesColumns).toEqual([
+                {
+                    reference: 'payments_total_revenue',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+            expect(result?.groupByColumns).toEqual([
+                { reference: 'payments_payment_method' },
+            ]);
+        });
+    });
+
+    describe('Regressions for resolved pivot bugs', () => {
+        it('preserves metricQuery.metrics order in valuesColumns for table charts with metricsAsRows + multiple dimensions (#19838)', () => {
+
+
+
+
+
+
+
+            const itemsWithThreeMetrics: ItemsMap = {
+                orders_order_date_day: {
+                    sql: '${TABLE}.order_date_day',
+                    name: 'order_date_day',
+                    type: DimensionType.DATE,
+                    index: 1,
+                    label: 'Order date day',
+                    table: 'orders',
+                    groups: [],
+                    hidden: false,
+                    fieldType: FieldType.DIMENSION,
+                    tableLabel: 'Orders',
+                },
+                orders_status: {
+                    sql: '${TABLE}.status',
+                    name: 'status',
+                    type: DimensionType.STRING,
+                    index: 2,
+                    label: 'Status',
+                    table: 'orders',
+                    groups: [],
+                    hidden: false,
+                    fieldType: FieldType.DIMENSION,
+                    tableLabel: 'Orders',
+                },
+
+
+
+                orders_zzz_profit: {
+                    sql: '${TABLE}.profit',
+                    name: 'zzz_profit',
+                    type: MetricType.SUM,
+                    index: 1,
+                    label: 'Profit',
+                    table: 'orders',
+                    groups: [],
+                    hidden: false,
+                    filters: [],
+                    fieldType: FieldType.METRIC,
+                    tableLabel: 'Orders',
+                },
+                orders_aaa_revenue: {
+                    sql: '${TABLE}.revenue',
+                    name: 'aaa_revenue',
+                    type: MetricType.SUM,
+                    index: 2,
+                    label: 'Revenue',
+                    table: 'orders',
+                    groups: [],
+                    hidden: false,
+                    filters: [],
+                    fieldType: FieldType.METRIC,
+                    tableLabel: 'Orders',
+                },
+                orders_mmm_sales_count: {
+                    sql: '${TABLE}.sales_count',
+                    name: 'mmm_sales_count',
+                    type: MetricType.COUNT,
+                    index: 3,
+                    label: 'Sales count',
+                    table: 'orders',
+                    groups: [],
+                    hidden: false,
+                    filters: [],
+                    fieldType: FieldType.METRIC,
+                    tableLabel: 'Orders',
+                },
+            };
+
+            const metricQuery: MetricQuery = {
+                exploreName: 'orders',
+                dimensions: ['orders_order_date_day', 'orders_status'],
+
+                metrics: [
+                    'orders_zzz_profit',
+                    'orders_aaa_revenue',
+                    'orders_mmm_sales_count',
+                ],
+                filters: {},
+                sorts: [
+                    { fieldId: 'orders_order_date_day', descending: false },
+                ],
+                limit: 500,
+                tableCalculations: [],
+                additionalMetrics: [],
+                metricOverrides: {},
+            };
+
+            const tableChartConfig = {
+                type: ChartType.TABLE,
+                config: {
+                    metricsAsRows: true,
+                },
+            } as const;
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig: tableChartConfig,
+                pivotConfig: { columns: ['orders_order_date_day'] },
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                metricQuery,
+                itemsWithThreeMetrics,
+            );
+
+
+            expect(result?.metricsAsRows).toBe(true);
+
+
+
+
+            expect(result?.valuesColumns).toEqual([
+                {
+                    reference: 'orders_zzz_profit',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+                {
+                    reference: 'orders_aaa_revenue',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+                {
+                    reference: 'orders_mmm_sales_count',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+        });
+
+        it('a sort-only table calculation that is not the xField stays out of indexColumn and valuesColumns', () => {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+            const sortOnlyTc: TableCalculation = {
+                name: 'y_day',
+                displayName: 'Day of year',
+                type: TableCalculationType.NUMBER,
+                sql: 'EXTRACT(DOY FROM ${orders.order_date_day})',
+            };
+
+            const itemsForRepro: ItemsMap = {
+                ...mockItems,
+                orders_unique_order_count: {
+                    sql: 'COUNT(DISTINCT ${TABLE}.order_id)',
+                    name: 'unique_order_count',
+                    type: MetricType.COUNT_DISTINCT,
+                    fieldType: FieldType.METRIC,
+                    table: 'orders',
+                    tableLabel: 'Orders',
+                    label: 'Unique order count',
+                    hidden: false,
+                    index: 0,
+                    filters: [],
+                    groups: [],
+                },
+            };
+
+            const cartesianChartConfig: CartesianChartConfig = {
+                type: ChartType.CARTESIAN,
+                config: {
+                    layout: {
+
+
+                        xField: 'payments_payment_method',
+                        yField: ['orders_unique_order_count'],
+                    },
+                    eChartsConfig: { series: [] },
+                },
+            };
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig: cartesianChartConfig,
+                pivotConfig: { columns: ['orders_status'] },
+            };
+
+            const mq: MetricQuery = {
+                ...mockMetricQuery,
+                metrics: ['orders_unique_order_count'],
+                tableCalculations: [sortOnlyTc],
+
+                sorts: [{ fieldId: 'y_day', descending: false }],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                mq,
+                itemsForRepro,
+            );
+
+            expect(result).toBeDefined();
+
+
+
+
+            expect(result?.valuesColumns).toHaveLength(1);
+            expect(result?.valuesColumns).toEqual([
+                {
+                    reference: 'orders_unique_order_count',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+
+
+
+            expect(result?.sortOnlyColumns).toEqual([
+                {
+                    reference: 'y_day',
+                    aggregation: VizAggregationOptions.ANY,
+                },
+            ]);
+
+
+
+
+            expect(result?.sortBy).toEqual([
+                { reference: 'y_day', direction: SortByDirection.ASC },
+            ]);
+
+
+
+
+            const indexRefs = Array.isArray(result?.indexColumn)
+                ? result!.indexColumn.map((c) => c.reference)
+                : [result?.indexColumn?.reference];
+            expect(indexRefs).not.toContain('y_day');
+        });
+    });
+
+    describe('sort-only pivot-column dimensions (hidden pivot dims) for Table charts', () => {
+
+
+
+        const itemsWithPriority: ItemsMap = {
+            ...mockItems,
+            orders_status_priority: {
+                sql: '${TABLE}.status_priority',
+                name: 'status_priority',
+                type: DimensionType.NUMBER,
+                index: 5,
+                label: 'Status priority',
+                table: 'orders',
+                groups: [],
+                hidden: false,
+                fieldType: FieldType.DIMENSION,
+                tableLabel: 'Orders',
+            },
+        };
+
+        it('routes a hidden pivot-column dim with a sort entry to sortOnlyDimensions (not groupByColumns)', () => {
+            const chartConfig = {
+                type: ChartType.TABLE,
+                config: {
+                    columns: { orders_status_priority: { visible: false } },
+                    pivotDimensions: [
+                        'orders_status',
+                        'orders_status_priority',
+                    ],
+                    showSubtotals: false,
+                },
+            } as const;
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig,
+                pivotConfig: {
+                    columns: ['orders_status', 'orders_status_priority'],
+                },
+            };
+
+            const mq: MetricQuery = {
+                ...mockMetricQuery,
+                dimensions: [
+                    'payments_payment_method',
+                    'orders_status',
+                    'orders_status_priority',
+                ],
+                metrics: ['payments_total_revenue'],
+                sorts: [
+                    { fieldId: 'orders_status_priority', descending: false },
+                ],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                mq,
+                itemsWithPriority,
+            );
+
+            expect(result).toBeDefined();
+
+
+            expect(
+                result?.groupByColumns?.some(
+                    (c) => c.reference === 'orders_status_priority',
+                ),
+            ).toBe(false);
+
+
+            expect(
+                result?.groupByColumns?.some(
+                    (c) => c.reference === 'orders_status',
+                ),
+            ).toBe(true);
+
+
+            expect(
+                result?.sortOnlyDimensions?.some(
+                    (c) => c.reference === 'orders_status_priority',
+                ),
+            ).toBe(true);
+
+
+            expect(
+                result?.sortBy?.some(
+                    (s) => s.reference === 'orders_status_priority',
+                ),
+            ).toBe(true);
+        });
+
+        it('sets pivotColumnsOrder to the declared pivot-column order (visible + sort-only) so a hidden sort dim keeps its position (PROD-8159)', () => {
+
+
+
+
+
+            const chartConfig = {
+                type: ChartType.TABLE,
+                config: {
+                    columns: { orders_status_priority: { visible: false } },
+                    pivotDimensions: [
+                        'payments_payment_method',
+                        'orders_status_priority',
+                        'orders_status',
+                    ],
+                    showSubtotals: false,
+                },
+            } as const;
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig,
+                pivotConfig: {
+                    columns: [
+                        'payments_payment_method',
+                        'orders_status_priority',
+                        'orders_status',
+                    ],
+                },
+            };
+
+            const mq: MetricQuery = {
+                ...mockMetricQuery,
+                dimensions: [
+                    'payments_payment_method',
+                    'orders_status',
+                    'orders_status_priority',
+                ],
+                metrics: ['payments_total_revenue'],
+                sorts: [
+                    { fieldId: 'orders_status_priority', descending: false },
+                ],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                mq,
+                itemsWithPriority,
+            );
+
+            expect(result?.pivotColumnsOrder).toEqual([
+                { reference: 'payments_payment_method' },
+                { reference: 'orders_status_priority' },
+                { reference: 'orders_status' },
+            ]);
+        });
+
+        it('routes a hidden pivot-column dim with no sort entry to passthroughDimensions (PROD-7873)', () => {
+
+
+
+
+
+
+
+            const chartConfig = {
+                type: ChartType.TABLE,
+                config: {
+                    columns: { orders_status_priority: { visible: false } },
+                    pivotDimensions: [
+                        'orders_status',
+                        'orders_status_priority',
+                    ],
+                    showSubtotals: false,
+                },
+            } as const;
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig,
+                pivotConfig: {
+                    columns: ['orders_status', 'orders_status_priority'],
+                },
+            };
+
+            const mq: MetricQuery = {
+                ...mockMetricQuery,
+                dimensions: [
+                    'payments_payment_method',
+                    'orders_status',
+                    'orders_status_priority',
+                ],
+                metrics: ['payments_total_revenue'],
+                sorts: [],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                mq,
+                itemsWithPriority,
+            );
+
+            expect(result).toBeDefined();
+
+
+
+            expect(
+                result?.groupByColumns?.some(
+                    (c) => c.reference === 'orders_status_priority',
+                ),
+            ).toBe(false);
+
+
+            expect(result?.sortOnlyDimensions ?? []).toEqual([]);
+
+
+
+            expect(result?.passthroughDimensions).toEqual([
+                { reference: 'orders_status_priority' },
+            ]);
+        });
+
+        it('does not affect non-hidden pivot-column dims', () => {
+
+            const chartConfig = {
+                type: ChartType.TABLE,
+                config: {
+                    columns: {},
+                    pivotDimensions: [
+                        'orders_status',
+                        'orders_status_priority',
+                    ],
+                    showSubtotals: false,
+                },
+            } as const;
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig,
+                pivotConfig: {
+                    columns: ['orders_status', 'orders_status_priority'],
+                },
+            };
+
+            const mq: MetricQuery = {
+                ...mockMetricQuery,
+                dimensions: [
+                    'payments_payment_method',
+                    'orders_status',
+                    'orders_status_priority',
+                ],
+                metrics: ['payments_total_revenue'],
+                sorts: [
+                    { fieldId: 'orders_status_priority', descending: false },
+                ],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                mq,
+                itemsWithPriority,
+            );
+
+            expect(result).toBeDefined();
+
+
+            expect(
+                result?.groupByColumns?.some(
+                    (c) => c.reference === 'orders_status',
+                ),
+            ).toBe(true);
+            expect(
+                result?.groupByColumns?.some(
+                    (c) => c.reference === 'orders_status_priority',
+                ),
+            ).toBe(true);
+
+
+            expect(result?.sortOnlyDimensions ?? []).toEqual([]);
+        });
+    });
+
+    describe('hidden row dimensions for Table charts', () => {
+        it('keeps a sorted hidden dimension in indexColumn', () => {
+
+
+            const chartConfig = {
+                type: ChartType.TABLE,
+                config: {
+                    columns: {
+                        orders_status: { visible: false },
+                    },
+                    pivotDimensions: ['payments_payment_method'],
+                    showSubtotals: false,
+                },
+            } as const;
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig,
+                pivotConfig: { columns: ['payments_payment_method'] },
+            };
+
+            const mq: MetricQuery = {
+                ...mockMetricQuery,
+
+
+                dimensions: ['payments_payment_method', 'orders_status'],
+                metrics: ['payments_total_revenue'],
+                sorts: [{ fieldId: 'orders_status', descending: false }],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                mq,
+                mockItems,
+            );
+
+            expect(result).toBeDefined();
+
+            const indexRefs = normalizeIndexColumns(result?.indexColumn).map(
+                (column) => column.reference,
+            );
+            expect(indexRefs).toContain('orders_status');
+            expect(result?.sortOnlyColumns ?? []).toEqual([]);
+        });
+
+        it('keeps an unsorted hidden dimension in indexColumn', () => {
+            const chartConfig = {
+                type: ChartType.TABLE,
+                config: {
+                    columns: {
+                        orders_status: { visible: false },
+                    },
+                    pivotDimensions: ['payments_payment_method'],
+                    showSubtotals: false,
+                },
+            } as const;
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig,
+                pivotConfig: { columns: ['payments_payment_method'] },
+            };
+
+            const mq: MetricQuery = {
+                ...mockMetricQuery,
+                dimensions: ['payments_payment_method', 'orders_status'],
+                metrics: ['payments_total_revenue'],
+                sorts: [
+                    {
+                        fieldId: 'payments_payment_method',
+                        descending: false,
+                    },
+                ],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                mq,
+                mockItems,
+            );
+
+            expect(result).toBeDefined();
+            const indexRefs = normalizeIndexColumns(result?.indexColumn).map(
+                (column) => column.reference,
+            );
+            expect(indexRefs).toContain('orders_status');
+            expect(result?.sortOnlyColumns ?? []).toEqual([]);
+        });
+
+        it('does not duplicate a hidden row dimension as a query passthrough', () => {
+
+
+            const chartConfig = {
+                type: ChartType.TABLE,
+                config: {
+                    columns: {
+                        orders_status: { visible: false },
+                    },
+                    pivotDimensions: ['payments_payment_method'],
+                    showSubtotals: false,
+                },
+            } as const;
+
+            const savedChart: Pick<
+                SavedChartDAO,
+                'chartConfig' | 'pivotConfig'
+            > = {
+                chartConfig,
+                pivotConfig: { columns: ['payments_payment_method'] },
+            };
+
+            const mq: MetricQuery = {
+                ...mockMetricQuery,
+                dimensions: ['payments_payment_method', 'orders_status'],
+                metrics: ['payments_total_revenue'],
+
+                sorts: [],
+            };
+
+            const result = derivePivotConfigurationFromChart(
+                savedChart,
+                mq,
+                mockItems,
+            );
+
+            expect(result).toBeDefined();
+
+            const indexRefs = normalizeIndexColumns(result?.indexColumn).map(
+                (column) => column.reference,
+            );
+            expect(indexRefs).toContain('orders_status');
+            expect(result?.sortOnlyColumns ?? []).toEqual([]);
+            expect(result?.passthroughDimensions).toBeUndefined();
+        });
+    });
+});

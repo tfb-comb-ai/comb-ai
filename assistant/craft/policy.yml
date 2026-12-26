@@ -1,0 +1,180 @@
+# AI 能用哪些 Craft 命令（「Office换成Craft套件」设计 §5.2）。
+# office_propose 只收：在当前版本命令清单里、匹配 allow、不匹配 deny 的命令（fnmatch 写法，`*` 可跨点）。
+# 原则：允许改内容（格子、文字、段落、表格、图表、形状、页、格式、批注、修订）；不允许：
+#   file.* / app.* / window.*（打开、保存、导出、打印、换文档）、宏和脚本（Automate、Python、宏、表单按钮的动作）、
+#   邮件合并、读本地路径或网址的命令（插入文件里的图片 / 文字 / 对象、模板、比较、主题文件、声音）、
+#   联网（语言包、超链接、打开链接）、朗读和放映这类只在界面上有意义的。
+# 另外，任何命令的顶层参数里 path / url / dir / template 写成字符串都打回（craft_catalog.validate，纵深防御；执行器本身也没网、没文件）。
+# 升级版本后 `make craft-check` 核对：allow 里点名的命令都还在、deny 的一条也没漏进来。
+gridcraft:
+  allow:
+    - cell.set
+    - cell.get
+    - cell.toggleCheckbox
+    - range.*
+    - selection.*
+    - sheet.*
+    - edit.*
+    - home.*
+    - table.*
+    - chart.*
+    - shape.*
+    - object.*
+    - arrange.*
+    - formulas.*
+    - data.*
+    - pivot.*
+    - slicer.*
+    - review.*
+    - view.*
+    - pageLayout.*
+    - equation.*
+    - draw.*
+    - document.inspect
+    - history.list
+    - insert.table
+    - insert.chart
+    - insert.recommendedCharts
+    - insert.chartRecommendations
+    - insert.sparkline
+    - insert.shape
+    - insert.icons
+    - insert.textBox
+    - insert.symbol
+    - insert.equation
+    - insert.checkbox
+    - insert.pivotTable
+    - insert.recommendedPivotTables
+    - insert.pivotChart
+    - insert.slicer
+  deny:
+    - home.addIns
+    - review.protectSheet         # 带口令的保护会把用户自己锁在外面
+    - review.unprotectSheet
+    - review.protectWorkbook
+    - review.allowEditRanges
+    - data.fromTextCsv            # 读本地文件
+    - data.getData
+    - data.refreshAll             # 外部连接
+    - data.queriesConnections
+    - pageLayout.background       # 读本地图片
+    - view.macros
+    - view.newWindow
+    - view.arrangeAll
+    - view.hideWindow
+    - view.unhideWindow
+    - view.switchWindows
+    - view.customViews
+wordcraft:
+  allow:
+    - text.*
+    - caret.*
+    - select.*
+    - edit.*
+    - format.*
+    - para.*
+    - styles.*
+    - list.*
+    - outline.*
+    - table.*
+    - layout.*
+    - hf.*
+    - equation.*
+    - review.*
+    - design.*
+    - references.*
+    - fields.*
+    - picture.*
+    - arrange.*
+    - shape.*
+    - smartArt.*
+    - chart.*
+    - canvas.*
+    - wordArt.*
+    - draw.*
+    - document.*
+    - view.*
+    - font.list
+    - font.missing
+    - insert.*
+  deny:
+    - insert.picture              # 读本地路径（图片以后从对话附件走）
+    - insert.link                 # 网址
+    - insert.textFromFile
+    - insert.object
+    - insert.spreadsheet
+    - insert.signatureLine
+    - picture.change
+    - references.sources          # import 读本地文件
+    - review.compare              # 读本地文件
+    - review.combine
+    - review.readAloud
+    - review.language.preferred   # 改的是“以后新文档的默认校对语言”这项偏好，不是这份文档
+    - styles.organizer
+    - styles.copyFrom
+    - shape.link
+    - view.newWindow
+    - view.switchWindows          # 换到另一份文档
+    - view.arrangeAll
+    - view.sideBySide
+    - view.fullScreen
+    - view.immersive
+    - view.markdownSource         # 0.19.1 新增：只对 .md 文件的界面视图（Markdown 我们自己改，不经 WordCraft）
+    - view.markdownSourceText     # 0.19.1 新增：在 Markdown 源码视图里整份重写正文
+  # 宏（tools.*）、邮件合并（mailings.*）、模板、语言包（proof.*）、朗读（readAloud.*）、内容控件（developer.*）、file.* 不在 allow 里
+deckcraft:
+  allow:
+    - edit.*
+    - slide.*
+    - section.*
+    - shape.*
+    - insert.icon
+    - insert.icons
+    - insert.textBox
+    - insert.table
+    - insert.chart
+    - insert.wordArt
+    - insert.slideNumber
+    - insert.dateTime
+    - insert.symbol
+    - insert.smartArt
+    - insert.zoom
+    - chart.*
+    - smartArt.*
+    - draw.*
+    - picture.*
+    - arrange.*
+    - selection.*
+    - text.*
+    - font.used
+    - font.replace
+    - format.*
+    - design.*
+    - master.*
+    - transition.*
+    - animation.*
+    - table.*
+    - comment.*
+    - review.*
+    - guide.*
+    - document.inspect
+    - slide.inspect
+    - shape.inspect
+  deny:
+    - slide.reuseList             # 读另一个文件
+    - slide.reuse
+    - slide.fromOutline
+    - slide.colorAt
+    - smartArt.picture            # path / 图片
+    - picture.change
+    - shape.action                # 点了打开网址 / 程序
+    - design.browseTheme          # 读主题文件
+    - transition.sound            # 读声音文件
+    - review.compare              # 读另一个文件
+    - review.revisions
+    - review.accept
+    - review.reject
+    - review.endCompare
+    - review.addToDictionary      # 往本机的用户词典文件里追加（不是这份演示的内容）
+    - review.dictionary           # 报本机词典文件在哪
+  # 放映（show.*）、媒体（media.*、insert.audio / video / picture / photoAlbum）、超链接、动作按钮、font.add、file.* 不在 allow 里

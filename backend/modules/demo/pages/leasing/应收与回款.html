@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN" data-style="business-blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>应收与回款</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_regions": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_receivables",
+      "view": "receivable_overview",
+      "query": {
+        "measures": [
+          "receivable_overview.billed_total"
+        ],
+        "dimensions": [
+          "receivable_overview.region"
+        ],
+        "order": [
+          [
+            "receivable_overview.region",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_monthly": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_receivables",
+      "view": "receivable_overview",
+      "query": {
+        "measures": [
+          "receivable_overview.billed_total",
+          "receivable_overview.collected_total",
+          "receivable_overview.collection_rate"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "receivable_overview.invoice_month",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "receivable_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "receivable_overview.invoice_month",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_total": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_receivables",
+      "view": "receivable_overview",
+      "query": {
+        "measures": [
+          "receivable_overview.billed_total",
+          "receivable_overview.collected_total",
+          "receivable_overview.outstanding_total",
+          "receivable_overview.overdue_total"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "receivable_overview.invoice_month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "receivable_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "q_aging": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_receivables",
+      "view": "receivable_overview",
+      "query": {
+        "measures": [
+          "receivable_overview.outstanding_total"
+        ],
+        "dimensions": [
+          "receivable_overview.aging_bucket"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "receivable_overview.invoice_month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "receivable_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          },
+          {
+            "member": "receivable_overview.aging_bucket",
+            "operator": "notEquals",
+            "values": [
+              "已结清"
+            ]
+          }
+        ],
+        "order": [
+          [
+            "receivable_overview.aging_bucket",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_tenants": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_receivables",
+      "view": "receivable_overview",
+      "query": {
+        "measures": [
+          "receivable_overview.overdue_total"
+        ],
+        "dimensions": [
+          "receivable_overview.tenant_name"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "receivable_overview.invoice_month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "receivable_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          },
+          {
+            "member": "receivable_overview.overdue_total",
+            "operator": "gt",
+            "values": [
+              "0"
+            ]
+          }
+        ],
+        "order": [
+          [
+            "receivable_overview.overdue_total",
+            "desc"
+          ]
+        ],
+        "limit": 10
+      }
+    }
+  },
+  "q_tenant_months": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_receivables",
+      "view": "receivable_overview",
+      "query": {
+        "measures": [
+          "receivable_overview.billed_total",
+          "receivable_overview.collected_total",
+          "receivable_overview.overdue_total"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "receivable_overview.invoice_month",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "receivable_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "receivable_overview.invoice_month",
+            "desc"
+          ]
+        ]
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">应收与回款</h1><div class="sz-subtitle">数据截至 {{最新月}} · 区间里的应收、回款与回款率，账龄结构与逾期最多的租户（账龄相对数据基准日）· 点租户柱子看它每月的账单</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="月份" data-label="月份" data-param="period" data-precision="month" data-range="{{最新月-11}}~{{最新月}}" data-min="{{最新月-23}}" data-max="{{最新月}}" data-presets="none"></section>
+    <section data-sz="filter@1" data-card="f_region" data-card-title="区域" data-label="区域" data-param="region" data-mode="chips" data-query="q_regions" data-field="receivable_overview.region"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_billed" data-card-title="区间应收" data-query="q_monthly" data-x="receivable_overview.invoice_month" data-y="receivable_overview.billed_total" data-value="sum" data-units="wan" data-unit="元" data-kind="bar"></section>
+    <section class="sz-col-3" data-sz="gauge@1" data-card="g_rate" data-card-title="区间回款率" data-query="q_total" data-value="receivable_overview.collected_total" data-target="receivable_overview.billed_total" data-label="已收 / 应收" data-units="wan"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_outstanding" data-card-title="未收合计" data-query="q_total" data-value="receivable_overview.outstanding_total" data-units="wan" data-unit="元" data-good="down"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_overdue" data-card-title="逾期未收" data-query="q_total" data-value="receivable_overview.overdue_total" data-units="wan" data-unit="元" data-good="down" data-description="已过到期日仍未收回"></section>
+    <section class="sz-col-8" data-sz="combo@1" data-card="c_monthly" data-card-title="各月应收、已收与回款率" data-query="q_monthly" data-x="receivable_overview.invoice_month" data-bars="receivable_overview.billed_total,receivable_overview.collected_total" data-lines="receivable_overview.collection_rate" data-units="wan" data-y-title="元"></section>
+    <section class="sz-col-4" data-sz="breakdown@1" data-card="br_aging" data-card-title="未收账龄结构" data-query="q_aging" data-name="receivable_overview.aging_bucket" data-value="receivable_overview.outstanding_total" data-units="wan" data-total-label="未收合计"></section>
+    <section class="sz-col-12" data-sz="bar@1" data-card="b_tenants" data-card-title="逾期最多的租户" data-query="q_tenants" data-x="receivable_overview.tenant_name" data-y="receivable_overview.overdue_total" data-horizontal="true" data-units="wan" data-detail-query="q_tenant_months" data-detail-fields="receivable_overview.invoice_month,receivable_overview.billed_total,receivable_overview.collected_total,receivable_overview.overdue_total"></section>
+  </div>
+</main>
+</body>
+</html>

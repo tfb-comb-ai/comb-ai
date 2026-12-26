@@ -1,0 +1,38 @@
+{
+  "case_id": "report-chart-save",
+  "final_text": "图已经画好（chart_e71a1fbf）。现在把它存成平台图表，编码用 evalx_ 开头。先确认这个编码没被占用——刚才的 chart 列表里没有 evalx_ 开头的，用「evalx_区域净销售收入」这个编码来存。\n\n",
+  "read_draft_first": false,
+  "base_seen": {},
+  "proposals": [
+    {
+      "summary": "把「按区域净销售收入」柱状图存成平台图表，编码 evalx_区域净销售收入",
+      "edits": [
+        {
+          "kind": "chart",
+          "code": "evalx_区域净销售收入",
+          "name": "按区域净销售收入",
+          "chart_id": "chart_e71a1fbf"
+        }
+      ]
+    }
+  ],
+  "codes_seen": [
+    "月度退款趋势",
+    "退款金额",
+    "退货件数率",
+    "退货商品排名",
+    "净销售收入",
+    "商品类别贡献",
+    "客户分层表现",
+    "成交订单",
+    "收入与毛利趋势",
+    "销售毛利",
+    "销售毛利率",
+    "门店与渠道表现"
+  ],
+  "validated": false,
+  "charts_made": [
+    "chart_e71a1fbf"
+  ],
+  "artifacts_made": []
+}

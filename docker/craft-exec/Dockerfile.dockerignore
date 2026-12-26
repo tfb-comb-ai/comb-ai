@@ -1,0 +1,6 @@
+# 构建上下文是仓库根目录，只放 craft-exec 要的几个文件进去（BuildKit 认 <Dockerfile>.dockerignore）
+*
+!assistant/craft/versions.yml
+!assistant/craft/craft_exec.py
+!assistant/scripts/sync_craft_cli.py
+!docker/craft-exec/prefetch.py

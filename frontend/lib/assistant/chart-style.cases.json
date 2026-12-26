@@ -1,0 +1,41 @@
+{
+  "bounds": {
+    "lineWidth": [1, 8],
+    "symbolSize": [2, 20],
+    "barWidth": [4, 120],
+    "barRadius": [0, 24],
+    "labelSize": [10, 32],
+    "innerRadius": [0, 90]
+  },
+  "parse": [
+    { "in": "", "out": {} },
+    { "in": "not json", "out": {} },
+    { "in": "[1,2]", "out": {} },
+    {
+      "in": "{\"series\":[{\"lineType\":\"dashed\",\"lineWidth\":20,\"smooth\":true,\"evil\":\"x\"},null,{\"barRadius\":-3,\"labelColor\":\"red\"}],\"yInteger\":true,\"innerRadius\":120}",
+      "out": {
+        "series": [
+          { "lineType": "dashed", "lineWidth": 8, "smooth": true },
+          null,
+          { "barRadius": 0 }
+        ],
+        "yInteger": true,
+        "innerRadius": 90
+      }
+    },
+    {
+      "in": "{\"series\":[{\"label\":true,\"labelPosition\":\"inside\",\"labelSize\":5,\"labelColor\":\"var(--sz-text)\"}]}",
+      "out": {
+        "series": [
+          {
+            "label": true,
+            "labelPosition": "inside",
+            "labelSize": 10,
+            "labelColor": "var(--sz-text)"
+          }
+        ]
+      }
+    },
+    { "in": "{\"series\":[null,null]}", "out": {} }
+  ]
+}

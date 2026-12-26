@@ -1,0 +1,51 @@
+{
+  "id": "bullet",
+  "name": "目标对比子弹图",
+  "description": "每个对象的实际值和目标值放在一起比（条是实际，竖线是目标）。查询每个对象一行，实际和目标各是一个度量",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      2,
+      2
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "name",
+      "type": "field",
+      "required": true,
+      "label": "对象",
+      "description": "被比较的对象（维度）"
+    },
+    {
+      "name": "value",
+      "type": "field",
+      "required": true,
+      "label": "实际",
+      "description": "实际值（度量）"
+    },
+    {
+      "name": "target",
+      "type": "field",
+      "required": true,
+      "label": "目标",
+      "description": "目标值（度量）"
+    }
+  ]
+}

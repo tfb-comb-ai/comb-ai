@@ -1,0 +1,983 @@
+// @ts-nocheck
+import { DepGraph } from 'dependency-graph';
+import {
+    getCategoriesFromResource,
+    getSpotlightConfigurationForResource,
+} from '../compiler/lightdashProjectConfig';
+import assertUnreachable from '../utils/assertUnreachable';
+import { getItemId } from '../utils/item';
+import { type AnyType } from './any';
+import { type ColumnInfo, type CompiledModelNode } from './dbtFromSchema';
+import {
+    type DbtSemanticMetric,
+    type DbtSemanticModel,
+} from './dbtSemanticLayer';
+import { ParseError } from './errors';
+import { type JoinRelationship } from './explore';
+import {
+    FieldType,
+    friendlyName,
+    getMinMaxBaseDimensionMetadata,
+    type CompactOrAlias,
+    type Dimension,
+    type DimensionType,
+    type FieldUrl,
+    type FilterAutocompleteValue,
+    type Format,
+    type Metric,
+    type MetricType,
+    type NumberSeparator,
+    type Source,
+    type TimestampDomain,
+} from './field';
+import { parseFilters, type RequiredFilter } from './filterGrammar';
+import { type LightdashProjectConfig } from './lightdashProjectConfig';
+import { type PreAggregateSort } from './preAggregate';
+import { type OrderFieldsByStrategy, type TableBase } from './table';
+import { type DefaultTimeDimension, type TimeFrames } from './timeFrames';
+import { type WarehouseNestedColumnShape } from './warehouse';
+
+export enum SupportedDbtAdapter {
+    BIGQUERY = 'bigquery',
+    DATABRICKS = 'databricks',
+    SNOWFLAKE = 'snowflake',
+    REDSHIFT = 'redshift',
+    POSTGRES = 'postgres',
+    DUCKDB = 'duckdb',
+    TRINO = 'trino',
+    CLICKHOUSE = 'clickhouse',
+    ATHENA = 'athena',
+    SPARK = 'spark',
+}
+
+export type DbtNodeConfig = {
+    materialized: string;
+    snowflake_warehouse: string;
+};
+export type DbtNode = {
+    unique_id: string;
+    resource_type: string;
+    config?: DbtNodeConfig;
+    lightdash_source_name?: string;
+    lightdash_source_uuid?: string;
+};
+export type DbtRawModelNode = Omit<
+    CompiledModelNode,
+    'resource_type' | 'compiled' | 'language'
+> & {
+    resource_type: 'model' | 'seed';
+    compiled?: boolean;
+    language?: string;
+    columns: { [name: string]: DbtModelColumn };
+    config?: CompiledModelNode['config'] & { meta?: DbtModelMetadata };
+    meta: DbtModelMetadata;
+    lightdash_source_name?: string;
+    lightdash_source_uuid?: string;
+};
+export type DbtModelNode = DbtRawModelNode & {
+    database: string;
+
+    nested_columns_unavailable?: string;
+    unrendered_config?: {
+        meta?: {
+            joins?: Array<{ join: string }>;
+        };
+    };
+};
+export type DbtModelColumn = ColumnInfo & {
+    meta?: DbtColumnMetadata;
+    data_type?: DimensionType;
+
+
+    timestamp_domain?: TimestampDomain;
+
+    nested_shape?: WarehouseNestedColumnShape;
+
+    repeated_ancestors?: string[];
+    config?: {
+        meta?: DbtColumnMetadata;
+    };
+};
+
+type DbtLightdashFieldTags = {
+    tags?: string | string[];
+};
+
+export type DbtModelMetadata = DbtModelLightdashConfig & {};
+
+
+
+
+
+
+
+
+
+export type DbtExploreLightdashAdditionalDimension =
+    DbtColumnLightdashAdditionalDimension & {
+        type: DimensionType;
+        sql: string;
+    };
+
+type ExploreConfig = {
+    label?: string;
+    description?: string;
+
+    group_label?: string;
+
+
+
+
+
+    groups?: string[];
+    joins?: DbtModelJoin[];
+    case_sensitive?: boolean;
+    sql_filter?: string;
+    sql_where?: string;
+
+
+
+
+
+    additional_dimensions?: Record<
+        string,
+        DbtExploreLightdashAdditionalDimension
+    >;
+};
+
+export type DbtPreAggregateDef = {
+    name: string;
+    dimensions: string[];
+    metrics: string[];
+
+    table?: string;
+    sorts?: false | PreAggregateSort[];
+    filters?: Record<string, unknown>[];
+    time_dimension?: string;
+    granularity?: string;
+    max_rows?: number;
+    refresh?: {
+        cron?: string;
+    };
+    materialization_role?: {
+        email: string;
+        attributes: Record<string, string | string[]>;
+    };
+};
+
+export type SharedDbtModelLightdashConfig = {
+    default_filters?: RequiredFilter[];
+
+
+
+    required_filters?: RequiredFilter[];
+};
+
+export type FieldSetDefinition = {
+    fields: string[];
+};
+
+export type DbtModelLightdashConfig = ExploreConfig &
+    SharedDbtModelLightdashConfig & {
+        metrics?: Record<string, DbtModelLightdashMetric>;
+        sets?: Record<string, FieldSetDefinition>;
+        order_fields_by?: OrderFieldsByStrategy;
+        sql_filter?: string;
+        sql_where?: string;
+        sql_from?: string;
+        required_attributes?: Record<string, string | string[]>;
+        any_attributes?: Record<string, string | string[]>;
+        group_details?: Record<string, DbtModelGroup>;
+        default_time_dimension?: {
+            field: string;
+            interval: TimeFrames;
+        };
+        default_show_underlying_values?: string[];
+        spotlight?: {
+            visibility?: NonNullable<
+                LightdashProjectConfig['spotlight']
+            >['default_visibility'];
+            categories?: string[];
+            owner?: string;
+        };
+        explores?: Record<
+            string,
+            ExploreConfig &
+                SharedDbtModelLightdashConfig &
+                DbtLightdashFieldTags
+        >;
+
+
+
+
+
+        hidden?: boolean;
+        ai_hint?: string | string[];
+        parameters?: LightdashProjectConfig['parameters'];
+        primary_key?: string | string[];
+        owner?: string;
+        pre_aggregates?: DbtPreAggregateDef[];
+    };
+
+
+export const RESERVED_MODEL_META_KEYS = [
+    'label',
+    'description',
+    'group_label',
+    'groups',
+    'joins',
+    'case_sensitive',
+    'sql_filter',
+    'sql_where',
+    'additional_dimensions',
+    'default_filters',
+    'required_filters',
+    'metrics',
+    'sets',
+    'order_fields_by',
+    'sql_from',
+    'required_attributes',
+    'any_attributes',
+    'group_details',
+    'default_time_dimension',
+    'default_show_underlying_values',
+    'spotlight',
+    'explores',
+    'hidden',
+    'ai_hint',
+    'parameters',
+    'primary_key',
+    'owner',
+    'pre_aggregates',
+] as const satisfies readonly (keyof DbtModelLightdashConfig)[];
+
+export type DbtModelGroup = {
+    label: string;
+    description?: string;
+    ai_hint?: string | string[];
+};
+
+export type DbtModelJoinType = 'inner' | 'full' | 'left' | 'right';
+
+export type DbtModelJoin = {
+    join: string;
+    sql_on: string;
+    alias?: string;
+    label?: string;
+    type?: DbtModelJoinType;
+    hidden?: boolean;
+    fields?: string[];
+    always?: boolean;
+    relationship?: JoinRelationship;
+    description?: string;
+};
+export type DbtColumnMetadata = DbtColumnLightdashConfig & {};
+type DbtColumnLightdashConfig = {
+    dimension?: DbtColumnLightdashDimension;
+    additional_dimensions?: {
+        [subDimensionName: string]: DbtColumnLightdashAdditionalDimension;
+    };
+    metrics?: { [metricName: string]: DbtColumnLightdashMetric };
+};
+
+export type DbtFilterAutocompleteConfig = {
+    values?: FilterAutocompleteValue[];
+    fetch_from_warehouse?: boolean;
+    label_dimension?: string;
+    options_from_dimension?: {
+        model: string;
+        dimension: string;
+        label_dimension?: string;
+    };
+};
+
+export type DbtColumnLightdashDimension = {
+    name?: string;
+    label?: string;
+    type?: DimensionType;
+    description?: string;
+    sql?: string;
+    time_intervals?: boolean | 'default' | 'OFF' | (TimeFrames | string)[];
+
+    convert_timezone?: boolean;
+
+
+    timestamp_domain?: TimestampDomain;
+    hidden?: boolean;
+
+    round?: number;
+
+    compact?: CompactOrAlias;
+    format?: Format | string;
+
+    separator?: NumberSeparator;
+
+    group_label?: string;
+    groups?: string[] | string;
+    colors?: Record<string, string>;
+    urls?: FieldUrl[];
+    required_attributes?: Record<string, string | string[]>;
+    any_attributes?: Record<string, string | string[]>;
+    ai_hint?: string | string[];
+    case_sensitive?: boolean;
+    filter_autocomplete?: DbtFilterAutocompleteConfig;
+    image?: {
+        url: string;
+        width?: number;
+        height?: number;
+        fit?: string;
+    };
+    richText?: string;
+    spotlight?: {
+        filter_by?: boolean;
+        segment_by?: boolean;
+    };
+} & DbtLightdashFieldTags;
+
+export type DbtColumnLightdashAdditionalDimension = Omit<
+    DbtColumnLightdashDimension,
+    'name'
+>;
+
+export type DbtColumnLightdashMetric = {
+    label?: string;
+    type: MetricType;
+    description?: string;
+    sql?: string;
+    hidden?: boolean;
+
+    compact?: CompactOrAlias;
+
+    round?: number;
+    format?: Format | string;
+
+    separator?: NumberSeparator;
+
+    group_label?: string;
+    groups?: string[];
+    urls?: FieldUrl[];
+    show_underlying_values?: string[];
+    filters?: { [key: string]: AnyType }[];
+    percentile?: number;
+    distinct_keys?: string | string[];
+    default_time_dimension?: DefaultTimeDimension;
+    spotlight?: {
+        visibility?: NonNullable<
+            LightdashProjectConfig['spotlight']
+        >['default_visibility'];
+        categories?: string[];
+        filter_by?: string[];
+        segment_by?: string[];
+        default_segment?: string;
+        default_filter?: Record<string, AnyType>;
+        owner?: string;
+    };
+    drivers?: string[];
+    ai_hint?: string | string[];
+    richText?: string;
+} & DbtLightdashFieldTags;
+
+export type DbtModelLightdashMetric = DbtColumnLightdashMetric &
+    Required<Pick<DbtColumnLightdashMetric, 'sql'>>;
+
+export const normaliseModelDatabase = (
+    model: DbtRawModelNode,
+    targetWarehouse: SupportedDbtAdapter,
+): DbtModelNode => {
+    switch (targetWarehouse) {
+        case SupportedDbtAdapter.POSTGRES:
+        case SupportedDbtAdapter.BIGQUERY:
+        case SupportedDbtAdapter.SNOWFLAKE:
+        case SupportedDbtAdapter.TRINO:
+        case SupportedDbtAdapter.ATHENA:
+        case SupportedDbtAdapter.REDSHIFT:
+        case SupportedDbtAdapter.DUCKDB:
+            if (model.database === null) {
+                throw new ParseError(
+                    `Cannot parse dbt model '${model.unique_id}' because the database field has null value.`,
+                    {},
+                );
+            }
+            return { ...model, database: model.database as string };
+        case SupportedDbtAdapter.CLICKHOUSE:
+            return { ...model, database: '' };
+        case SupportedDbtAdapter.DATABRICKS:
+        case SupportedDbtAdapter.SPARK:
+            return { ...model, database: model.database || 'DEFAULT' };
+        default:
+            return assertUnreachable(
+                targetWarehouse,
+                `Cannot recognise warehouse ${targetWarehouse}`,
+            );
+    }
+};
+export const patchPathParts = (
+    patchPath: string,
+): { project: string | null; path: string } => {
+
+
+    const normalized = patchPath.replace(/\\/g, '/');
+    const separatorIndex = normalized.indexOf('://');
+    if (separatorIndex === -1) {
+        return {
+            project: null,
+            path: normalized,
+        };
+    }
+    return {
+        project: normalized.slice(0, separatorIndex),
+        path: normalized.slice(separatorIndex + '://'.length),
+    };
+};
+
+export type LineageGraph = Record<string, LineageNodeDependency[]>;
+export type LineageNodeDependency = {
+    type: 'model' | 'seed' | 'source';
+    name: string;
+};
+export const buildModelGraph = (
+    allModels: Pick<DbtModelNode, 'unique_id' | 'name' | 'depends_on'>[],
+): DepGraph<LineageNodeDependency> => {
+    const depGraph = new DepGraph<LineageNodeDependency>();
+    const lookup = Object.fromEntries(
+        allModels.map((model) => [model.unique_id, model]),
+    );
+    allModels.forEach((model) => {
+        depGraph.addNode(model.unique_id, { type: 'model', name: model.name });
+
+        model.depends_on?.nodes?.forEach((nodeId) => {
+            const node = lookup[nodeId];
+            if (node) {
+                depGraph.addNode(node.unique_id, {
+                    type: 'model',
+                    name: node.name,
+                });
+                depGraph.addDependency(model.unique_id, node.unique_id);
+            }
+        });
+    });
+    return depGraph;
+};
+
+export interface DbtCatalogNode {
+    metadata: DbtCatalogNodeMetadata;
+    columns: {
+        [k: string]: DbtCatalogNodeColumn;
+    };
+}
+
+export interface DbtCatalogNodeMetadata {
+    type: string;
+    database: string | null;
+    schema: string;
+    name: string;
+    comment?: string;
+    owner?: string;
+}
+
+export interface DbtCatalogNodeColumn {
+    type: string;
+    comment?: string;
+    index: number;
+    name: string;
+}
+
+export interface DbtRpcDocsGenerateResults {
+    nodes: {
+        [k: string]: DbtCatalogNode;
+    };
+}
+
+export const isDbtRpcDocsGenerateResults = (
+    results: Record<string, AnyType>,
+): results is DbtRpcDocsGenerateResults =>
+    'nodes' in results &&
+    typeof results.nodes === 'object' &&
+    results.nodes !== null &&
+    Object.values(results.nodes).every(
+        (node) =>
+            typeof node === 'object' &&
+            node !== null &&
+            'metadata' in node &&
+            'columns' in node,
+    );
+
+export interface DbtPackage {
+    package: string;
+    version: string;
+}
+
+export interface DbtPackages {
+    packages: DbtPackage[];
+}
+
+export const isDbtPackages = (
+    results: Record<string, AnyType>,
+): results is DbtPackages => 'packages' in results;
+
+export type DbtDoc = {
+    unique_id: string;
+    name: string;
+    block_contents: string;
+};
+
+export interface DbtManifest {
+    nodes: Record<string, DbtNode>;
+    metadata: DbtRawManifestMetadata;
+
+
+
+
+    metrics: Record<string, DbtSemanticMetric>;
+    docs: Record<string, DbtDoc>;
+
+
+
+
+
+
+
+    sources?: Record<string, AnyType>;
+    macros?: Record<string, AnyType>;
+    semantic_models?: Record<string, DbtSemanticModel>;
+}
+
+export interface DbtRawManifestMetadata {
+    dbt_schema_version: string;
+    generated_at: string;
+    adapter_type: string;
+}
+
+export interface DbtManifestMetadata extends DbtRawManifestMetadata {
+    adapter_type: SupportedDbtAdapter;
+}
+
+const isDbtRawManifestMetadata = (x: AnyType): x is DbtRawManifestMetadata =>
+    typeof x === 'object' &&
+    x !== null &&
+    'dbt_schema_version' in x &&
+    'generated_at' in x &&
+    'adapter_type' in x;
+export const isSupportedDbtAdapter = (
+    x: DbtRawManifestMetadata,
+): x is DbtManifestMetadata =>
+    isDbtRawManifestMetadata(x) &&
+    Object.values<string>(SupportedDbtAdapter).includes(x.adapter_type);
+
+export const isSupportedDbtAdapterType = (
+    x: string,
+): x is SupportedDbtAdapter =>
+    Object.values<string>(SupportedDbtAdapter).includes(x);
+
+export interface DbtRpcGetManifestResults {
+    manifest: DbtManifest;
+    selectedModelIds?: string[];
+}
+
+export const isDbtRpcManifestResults = (
+    results: Record<string, AnyType>,
+): results is DbtRpcGetManifestResults =>
+    'manifest' in results &&
+    typeof results.manifest === 'object' &&
+    results.manifest !== null &&
+    'nodes' in results.manifest &&
+    'metadata' in results.manifest &&
+    'metrics' in results.manifest &&
+    isDbtRawManifestMetadata(results.manifest.metadata);
+
+export interface DbtRpcCompileResults {
+    results: { node: DbtNode }[];
+}
+
+export const isDbtRpcCompileResults = (
+    results: Record<string, AnyType>,
+): results is DbtRpcCompileResults =>
+    'results' in results &&
+    Array.isArray(results.results) &&
+    results.results.every(
+        (result) =>
+            typeof result === 'object' &&
+            result !== null &&
+            'node' in result &&
+            typeof result.node === 'object' &&
+            result.node !== null &&
+            'unique_id' in result.node &&
+            'resource_type' in result.node,
+    );
+
+export interface DbtRpcRunSqlResults {
+    results: {
+        table: { column_names: string[]; rows: AnyType[][] };
+    }[];
+}
+
+export const convertToGroups = (
+    dbtGroups: string | string[] | undefined,
+    dbtGroupLabel: string | undefined,
+): string[] => {
+    let groups: string[] = [];
+    if (dbtGroups) {
+        if (typeof dbtGroups === 'string') {
+            groups = [dbtGroups];
+        } else {
+            groups = [...dbtGroups];
+        }
+    } else if (dbtGroupLabel) {
+        groups = [dbtGroupLabel];
+    }
+    return groups;
+};
+
+export const convertToAiHints = (aiHint: unknown): string[] | undefined => {
+    if (typeof aiHint === 'string') {
+        return aiHint ? [aiHint] : undefined;
+    }
+    if (!Array.isArray(aiHint)) {
+        return undefined;
+    }
+
+    const hints = aiHint.filter(
+        (hint): hint is string => typeof hint === 'string',
+    );
+    return hints.length > 0 ? hints : undefined;
+};
+
+export const flattenAiHints = (aiHint: unknown): string =>
+    convertToAiHints(aiHint)?.join(' ') ?? '';
+
+export const getEffectiveFieldAiHints = (
+    field: Pick<Dimension | Metric, 'aiHint' | 'groups'>,
+    table: Pick<TableBase, 'groupDetails'> | undefined,
+): string[] | undefined => {
+    const hints = [
+        ...(convertToAiHints(field.aiHint) ?? []),
+        ...(field.groups ?? []).flatMap(
+            (group) =>
+                convertToAiHints(table?.groupDetails?.[group]?.aiHint) ?? [],
+        ),
+    ];
+
+    return hints.length > 0 ? [...new Set(hints)] : undefined;
+};
+
+export const isDbtRpcRunSqlResults = (
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    results: Record<string, any>,
+): results is DbtRpcRunSqlResults =>
+    'results' in results &&
+    Array.isArray(results.results) &&
+    results.results.every(
+        (result) =>
+            typeof result === 'object' &&
+            result !== null &&
+            'table' in result &&
+            typeof result.table === 'object' &&
+            result.table !== null &&
+            'column_names' in result.table &&
+            Array.isArray(result.table.column_names) &&
+            'rows' in result.table &&
+            Array.isArray(result.table.rows),
+    );
+
+type ConvertModelMetricArgs = {
+    modelName: string;
+    name: string;
+    metric: DbtModelLightdashMetric;
+    source?: Source;
+    tableLabel: string;
+    dimensionReference?: string;
+    requiredAttributes?: Record<string, string | string[]>;
+    anyAttributes?: Record<string, string | string[]>;
+    spotlightConfig?: LightdashProjectConfig['spotlight'];
+    modelCategories?: string[];
+    modelOwner?: string;
+    defaultShowUnderlyingValues?: string[];
+    baseDimensionType?: DimensionType;
+    baseDimensionTimeInterval?: TimeFrames;
+};
+export const convertModelMetric = ({
+    modelName,
+    name,
+    metric,
+    source,
+    tableLabel,
+    dimensionReference,
+    requiredAttributes,
+    anyAttributes,
+    spotlightConfig,
+    modelCategories = [],
+    modelOwner,
+    defaultShowUnderlyingValues,
+    baseDimensionType,
+    baseDimensionTimeInterval,
+}: ConvertModelMetricArgs): Metric => {
+    const groups = convertToGroups(metric.groups, metric.group_label);
+    const spotlightVisibility =
+        metric.spotlight?.visibility ?? spotlightConfig?.default_visibility;
+    const metricCategories = Array.from(
+        new Set([...modelCategories, ...(metric.spotlight?.categories || [])]),
+    );
+
+    const spotlightCategories = getCategoriesFromResource(
+        'metric',
+        name,
+        spotlightConfig,
+        metricCategories,
+    );
+
+
+    const owner = metric.spotlight?.owner ?? modelOwner;
+    const [parsedDefaultFilter] = parseFilters(
+        metric.spotlight?.default_filter
+            ? [metric.spotlight.default_filter]
+            : undefined,
+    );
+
+    const defaultFilter = parsedDefaultFilter
+        ? { ...parsedDefaultFilter, required: false }
+        : undefined;
+
+    return {
+        fieldType: FieldType.METRIC,
+        name,
+        label: metric.label || friendlyName(name),
+        sql: metric.sql,
+        table: modelName,
+        tableLabel,
+        type: metric.type,
+        description: metric.description,
+        source,
+        hidden: !!metric.hidden,
+        round: metric.round,
+        compact: metric.compact,
+        format: metric.format,
+        separator: metric.separator,
+        groups,
+        showUnderlyingValues:
+            metric.show_underlying_values ?? defaultShowUnderlyingValues,
+        filters: parseFilters(metric.filters),
+        percentile: metric.percentile,
+        ...(metric.distinct_keys
+            ? {
+                  distinctKeys: Array.isArray(metric.distinct_keys)
+                      ? metric.distinct_keys
+                      : [metric.distinct_keys],
+              }
+            : {}),
+        dimensionReference,
+        ...getMinMaxBaseDimensionMetadata(
+            metric.type,
+            baseDimensionType
+                ? {
+                      type: baseDimensionType,
+                      timeInterval: baseDimensionTimeInterval,
+                  }
+                : undefined,
+        ),
+        requiredAttributes,
+        anyAttributes,
+        ...(metric.urls ? { urls: metric.urls } : null),
+        ...(metric.tags
+            ? {
+                  tags: Array.isArray(metric.tags)
+                      ? metric.tags
+                      : [metric.tags],
+              }
+            : null),
+        ...(metric.default_time_dimension
+            ? {
+                  defaultTimeDimension: {
+                      field: metric.default_time_dimension.field,
+                      interval: metric.default_time_dimension.interval,
+                  },
+              }
+            : null),
+        ...getSpotlightConfigurationForResource({
+            visibility: spotlightVisibility,
+            categories: spotlightCategories,
+            filterBy: metric.spotlight?.filter_by,
+            segmentBy: metric.spotlight?.segment_by,
+            defaultSegment: metric.spotlight?.default_segment,
+            defaultFilter,
+            owner,
+        }),
+        ...(metric.drivers ? { drivers: metric.drivers } : {}),
+        ...(metric.ai_hint ? { aiHint: convertToAiHints(metric.ai_hint) } : {}),
+        ...(metric.richText ? { richText: metric.richText } : {}),
+    };
+};
+
+type ConvertColumnMetricArgs = Omit<
+    ConvertModelMetricArgs,
+    'metric' | 'baseDimensionType' | 'baseDimensionTimeInterval'
+> & {
+    metric: DbtColumnLightdashMetric;
+    dimensionName?: string;
+    dimensionSql: string;
+
+
+
+    dimensionType?: DimensionType;
+    dimensionTimeInterval?: TimeFrames;
+    requiredAttributes?: Record<string, string | string[]>;
+    anyAttributes?: Record<string, string | string[]>;
+    modelCategories?: string[];
+};
+
+export const convertColumnMetric = ({
+    modelName,
+    dimensionName,
+    dimensionSql,
+    dimensionType,
+    dimensionTimeInterval,
+    name,
+    metric,
+    source,
+    tableLabel,
+    requiredAttributes,
+    anyAttributes,
+    spotlightConfig,
+    modelCategories = [],
+    modelOwner,
+    defaultShowUnderlyingValues,
+}: ConvertColumnMetricArgs): Metric => {
+
+
+
+    const aggregatesOwnColumn = !metric.sql || metric.sql === dimensionSql;
+    return convertModelMetric({
+        modelName,
+        name,
+        metric: {
+            ...metric,
+            sql: metric.sql || dimensionSql,
+            description:
+                metric.description ||
+                (dimensionName
+                    ? `${friendlyName(metric.type)} of ${friendlyName(
+                          dimensionName,
+                      )}`
+                    : undefined),
+        },
+        source,
+        tableLabel,
+        dimensionReference: dimensionName
+            ? getItemId({ table: modelName, name: dimensionName })
+            : undefined,
+        baseDimensionType: aggregatesOwnColumn ? dimensionType : undefined,
+        baseDimensionTimeInterval: aggregatesOwnColumn
+            ? dimensionTimeInterval
+            : undefined,
+        requiredAttributes,
+        anyAttributes,
+        ...(metric.default_time_dimension
+            ? {
+                  defaultTimeDimension: {
+                      field: metric.default_time_dimension.field,
+                      interval: metric.default_time_dimension.interval,
+                  },
+              }
+            : null),
+        spotlightConfig,
+        modelCategories,
+        modelOwner,
+        defaultShowUnderlyingValues,
+    });
+};
+
+export enum DbtManifestVersion {
+    V7 = 'v7',
+    V8 = 'v8',
+    V9 = 'v9',
+    V10 = 'v10',
+    V11 = 'v11',
+    V12 = 'v12',
+
+    V20 = 'v20',
+}
+
+export const getDbtManifestVersion = (
+    manifest: DbtManifest,
+): DbtManifestVersion => {
+    const version =
+        manifest.metadata.dbt_schema_version.match(/\/(v\d+).json/)?.[1];
+    if (!version) {
+        throw new Error(
+            `Could not determine dbt manifest version from ${manifest.metadata.dbt_schema_version}`,
+        );
+    }
+    if (
+        Object.values(DbtManifestVersion).includes(
+            version as DbtManifestVersion,
+        )
+    ) {
+        return version as DbtManifestVersion;
+    }
+    throw new Error(`Unsupported dbt manifest version: ${version}`);
+};
+
+export const getLatestSupportedDbtManifestVersion = (): DbtManifestVersion => {
+    const versions = Object.values(DbtManifestVersion);
+    return versions[versions.length - 1];
+};
+
+export enum DbtExposureType {
+    DASHBOARD = 'dashboard',
+    NOTEBOOK = 'notebook',
+    ANALYSIS = 'analysis',
+    ML = 'ml',
+    APPLICATION = 'application',
+}
+
+export type DbtExposure = {
+    name: string;
+    owner: {
+        name: string;
+        email: string;
+    };
+    type: DbtExposureType;
+    dependsOn: string[];
+    label?: string;
+    description?: string;
+    url?: string;
+    tags?: string[];
+};
+
+export const getModelsFromManifest = (
+    manifest: DbtManifest,
+): DbtModelNode[] => {
+    const models = Object.values(manifest.nodes).filter(
+        (node) =>
+            ['model', 'seed'].includes(node.resource_type) &&
+            node.config?.materialized !== 'ephemeral',
+    ) as DbtRawModelNode[];
+
+    if (!isSupportedDbtAdapter(manifest.metadata)) {
+        throw new ParseError(
+            `dbt adapter not supported. Lightdash does not support adapter ${manifest.metadata.adapter_type}`,
+            {},
+        );
+    }
+    const adapterType = manifest.metadata.adapter_type;
+    return models.map((model) => normaliseModelDatabase(model, adapterType));
+};
+
+export function getCompiledModels(
+    manifestModels: DbtModelNode[],
+    compiledModelIds?: string[],
+) {
+    const isAnyModelCompiled = manifestModels.some((model) => model.compiled);
+
+    return manifestModels.filter((model) => {
+
+
+        if (model.resource_type === 'seed') return true;
+
+        if (compiledModelIds) {
+            return compiledModelIds.includes(model.unique_id);
+        }
+
+
+        return isAnyModelCompiled ? model.compiled : true;
+    });
+}

@@ -1,0 +1,47 @@
+# 开发用的业务库（控制平面 PostgreSQL）。
+#
+# **为什么从 pgserver 换成容器。** 原来用 pgserver 起一个用户态 PostgreSQL，
+# 好处是不需要 root/Docker；代价是它跑在 Unix socket 上、版本跟着 Python 包走、
+# 和生产的形态（根 `docker-compose.yml` 里的 postgres 服务）不是同一个东西。
+# 这台机器已经在跑 Docker（Cube 就是），换过来之后**开发和生产用同一个镜像、
+# 同一个连接串形状**，"本地好好的、上生产不对"这类问题少一类。
+#
+# 端口 55432 是刻意的：和根 compose 一致，也避开宿主机可能已有的 5432。
+# 55433 已经被 Cube 的快照库占了，别撞。
+#
+# 数据卷 `shuzi-pgdata` 是命名卷，`docker compose down` 不会删它；
+# 要删得 `down -v`（`make db-reset` 走的就是这条，它本来就叫"会丢数据"）。
+name: ${SHUZI_DB_PROJECT_NAME:-shuzi-db}
+
+services:
+  postgres:
+    # 和 Cube 那套用同一个镜像，机器上已经拉过了，不用再下
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-shuzi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shuzi}
+      POSTGRES_DB: ${POSTGRES_DB:-shuzi}
+      # 测试库（conftest 会把 DATABASE_URL 改写到 <库名>_test）由 alembic 建，
+      # 这里只保证有创建权限——用的就是超级用户，够了
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      # 只绑回环。这台机器上有别人的服务，不该把库暴露到网卡上
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - shuzi-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          CMD-SHELL,
+          "pg_isready -U ${POSTGRES_USER:-shuzi} -d ${POSTGRES_DB:-shuzi}",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    # 开发机上别让它吃太多。共享机器，Cube 和几个 MySQL 也在跑
+    shm_size: 256mb
+
+volumes:
+  shuzi-pgdata:
+    name: ${SHUZI_DB_VOLUME_NAME:-shuzi-db_shuzi-pgdata}

@@ -1,0 +1,413 @@
+// @ts-nocheck
+// SHUZI-I18N:
+import { BiText as ShuziBiText, biTranslate as shuziBiTranslate, useBiLocale as shuziBiUseLocale } from "@/lightdash/adapter/i18n";
+import { subject } from '@casl/ability';
+import {
+    ChartKind,
+    getParameterReferences,
+    isVizBigNumberConfig,
+    isVizCartesianChartConfig,
+    isVizPieChartConfig,
+    isVizTableConfig,
+    type DashboardSqlChartTile,
+} from '@lightdash/common';
+import { Box, Menu } from '@mantine/core';
+import {
+    IconAlertCircle,
+    IconFilePencil,
+    IconTableExport,
+} from '@tabler/icons-react';
+import {
+    memo,
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+    type FC,
+} from 'react';
+import { useSavedSqlChartResults } from '../../features/sqlRunner/hooks/useSavedSqlChartResults';
+import useDashboardFiltersForTile from '../../hooks/dashboard/useDashboardFiltersForTile';
+import { useProjectUuid } from '../../hooks/useProjectUuid';
+import useSearchParams from '../../hooks/useSearchParams';
+import useApp from '../../providers/App/useApp';
+import useDashboardContext from '../../providers/Dashboard/useDashboardContext';
+import useDashboardTileStatusContext from '../../providers/Dashboard/useDashboardTileStatusContext';
+import LinkMenuItem from '../common/LinkMenuItem';
+import MantineIcon from '../common/MantineIcon';
+import SuboptimalState from '../common/SuboptimalState/SuboptimalState';
+import BigNumberView from '../DataViz/visualizations/BigNumberView';
+import ChartView from '../DataViz/visualizations/ChartView';
+import { Table } from '../DataViz/visualizations/Table';
+import ExportDataModal from './ExportDataModal';
+import TileBase from './TileBase';
+
+interface Props extends Pick<
+    React.ComponentProps<typeof TileBase>,
+    'tile' | 'onEdit' | 'onDelete' | 'isEditMode'
+> {
+    tile: DashboardSqlChartTile;
+    minimal?: boolean;
+
+
+
+
+    isEmbed?: boolean;
+    projectUuidOverride?: string;
+    dashboardUuidOverride?: string;
+}
+
+
+
+
+
+
+const DashboardOptions = memo(
+    ({
+        isEditMode,
+        projectUuid,
+        slug,
+    }: {
+        isEditMode: boolean;
+        projectUuid: string;
+        slug: string;
+    }) => (
+        <LinkMenuItem
+            leftSection={<MantineIcon icon={IconFilePencil} />}
+            href={`/projects/${projectUuid}/sql-runner/${slug}/edit`}
+            disabled={isEditMode}
+            target="_blank"
+        > <ShuziBiText i18nKey="lightdash:ui_edit_sql_chart_1b966d4c" /> </LinkMenuItem>
+    ),
+);
+
+const SqlChartTile: FC<Props> = ({
+    tile,
+    isEditMode,
+    isEmbed,
+    projectUuidOverride,
+    dashboardUuidOverride,
+    ...rest
+}) => {
+const shuziBiLocale = shuziBiUseLocale();
+
+    const { user } = useApp();
+    const projectUuid = useProjectUuid();
+    const dashboardUuid = useDashboardContext((c) => c.dashboard?.uuid);
+    const effectiveProjectUuid = projectUuidOverride ?? projectUuid;
+    const effectiveDashboardUuid = dashboardUuidOverride ?? dashboardUuid;
+    const context = useSearchParams('context') || undefined;
+    const savedSqlUuid = tile.properties.savedSqlUuid || undefined;
+    const [isDataExportModalOpen, setIsDataExportModalOpen] = useState(false);
+    const canManageSqlRunner = user.data?.ability?.can(
+        'manage',
+        subject('SqlRunner', {
+            organizationUuid: user.data?.organizationUuid,
+            projectUuid: effectiveProjectUuid,
+        }),
+    );
+    const updateSqlChartTilesMetadata = useDashboardTileStatusContext(
+        (c) => c.updateSqlChartTilesMetadata,
+    );
+    const parameters = useDashboardContext((c) => c.parameterValues);
+    const addParameterReferences = useDashboardContext(
+        (c) => c.addParameterReferences,
+    );
+    const markTileScreenshotReady = useDashboardTileStatusContext(
+        (c) => c.markTileScreenshotReady,
+    );
+    const markTileScreenshotErrored = useDashboardTileStatusContext(
+        (c) => c.markTileScreenshotErrored,
+    );
+    const markEmbedTileComplete = useDashboardTileStatusContext(
+        (c) => c.markEmbedTileComplete,
+    );
+    const dashboardFilters = useDashboardFiltersForTile(tile.uuid);
+
+    const closeDataExportModal = useCallback(
+        () => setIsDataExportModalOpen(false),
+        [],
+    );
+
+    const {
+        chartQuery: {
+            data: chartData,
+            isLoading: isChartLoading,
+            error: chartError,
+        },
+        chartResultsQuery: {
+            data: chartResultsData,
+            isLoading: isChartResultsLoading,
+            error: chartResultsError,
+            isFetching: isChartResultsFetching,
+        },
+        getDownloadQueryUuid,
+    } = useSavedSqlChartResults(
+        isEmbed
+            ? {
+                  projectUuid: effectiveProjectUuid,
+                  savedSqlUuid,
+                  context,
+                  tileUuid: tile.uuid,
+                  dashboardFilters,
+                  dashboardSorts: [],
+                  parameters,
+                  isEmbed: true,
+              }
+            : {
+                  projectUuid: effectiveProjectUuid,
+                  savedSqlUuid,
+                  context,
+                  dashboardUuid: effectiveDashboardUuid!,
+                  tileUuid: tile.uuid,
+                  dashboardFilters,
+                  dashboardSorts: [],
+                  parameters,
+              },
+    );
+
+    const specWithoutAnimation = useMemo(() => {
+        if (!chartResultsData?.chartSpec) return chartResultsData?.chartSpec;
+        return {
+            ...chartResultsData.chartSpec,
+            animation: false,
+        };
+    }, [chartResultsData?.chartSpec]);
+
+
+
+
+    const parameterReferences = useMemo(
+        () => getParameterReferences(chartData?.sql),
+        [chartData?.sql],
+    );
+
+    useEffect(() => {
+        addParameterReferences(tile.uuid, parameterReferences);
+    }, [addParameterReferences, tile.uuid, parameterReferences]);
+
+
+    useEffect(() => {
+        if (chartResultsData?.originalColumns) {
+            updateSqlChartTilesMetadata(tile.uuid, {
+                columns: Object.values(chartResultsData.originalColumns),
+            });
+        }
+    }, [
+        chartResultsData?.originalColumns,
+        tile.uuid,
+        updateSqlChartTilesMetadata,
+    ]);
+
+    useEffect(() => {
+        if (!savedSqlUuid) {
+            markTileScreenshotErrored(tile.uuid);
+            return;
+        }
+        if (chartError || chartResultsError) {
+            markTileScreenshotErrored(tile.uuid);
+            return;
+        }
+        if (!isChartLoading && !isChartResultsLoading && chartResultsData) {
+            markTileScreenshotReady(tile.uuid);
+        }
+    }, [
+        savedSqlUuid,
+        isChartLoading,
+        isChartResultsLoading,
+        chartResultsData,
+        chartError,
+        chartResultsError,
+        tile.uuid,
+        markTileScreenshotReady,
+        markTileScreenshotErrored,
+    ]);
+
+    useEffect(() => {
+        const hasLoadError = !savedSqlUuid || !!chartError;
+        const hasResultsError = !!chartResultsError;
+        const hasResults = !!chartResultsData;
+
+        if (
+            (!isChartLoading && hasLoadError) ||
+            (!isChartResultsFetching && (hasResultsError || hasResults))
+        ) {
+            markEmbedTileComplete(tile.uuid);
+        }
+    }, [
+        chartError,
+        chartResultsData,
+        chartResultsError,
+        isChartLoading,
+        isChartResultsFetching,
+        markEmbedTileComplete,
+        savedSqlUuid,
+        tile.uuid,
+    ]);
+
+    const userCanExportData = user.data?.ability.can(
+        'manage',
+        subject('ExportCsv', {
+            organizationUuid: chartData?.organization.organizationUuid,
+            projectUuid: chartData?.project.projectUuid,
+        }),
+    );
+
+
+    if (chartData === undefined || !savedSqlUuid) {
+        const errorMessage = !savedSqlUuid
+            ? 'This SQL chart has been deleted.'
+            : chartError?.error?.message || 'Error fetching chart';
+
+        const tileTitle =
+            tile.properties.title ||
+            tile.properties.chartName ||
+            'Deleted SQL chart';
+
+        return (
+            <TileBase
+                isEditMode={isEditMode}
+                chartName={tile.properties.chartName ?? ''}
+                tile={tile}
+                isLoading={!!savedSqlUuid && isChartLoading}
+                hasError
+                title={tileTitle}
+                chartKind={null}
+                {...rest}
+            >
+                {(!savedSqlUuid || !isChartLoading) && (
+                    <SuboptimalState
+                        icon={IconAlertCircle}
+                        title={tileTitle}
+                        description={errorMessage}
+                    />
+                )}
+            </TileBase>
+        );
+    }
+
+
+    if (chartResultsData === undefined) {
+        return (
+            <TileBase
+                isEditMode={isEditMode}
+                chartName={tile.properties.chartName ?? ''}
+                tile={tile}
+                title={tile.properties.title || tile.properties.chartName || ''}
+                isLoading={isChartResultsLoading}
+                hasError={!!chartResultsError}
+                chartKind={chartData.config.type}
+                {...rest}
+                titleHref={`/projects/${effectiveProjectUuid}/sql-runner/${chartData.slug}`}
+                extraMenuItems={
+                    effectiveProjectUuid &&
+                    canManageSqlRunner &&
+                    chartData.slug && (
+                        <DashboardOptions
+                            isEditMode={isEditMode}
+                            projectUuid={effectiveProjectUuid}
+                            slug={chartData.slug}
+                        />
+                    )
+                }
+            >
+                {chartResultsError && (
+                    <SuboptimalState
+                        icon={IconAlertCircle}
+                        title={tile.properties.chartName}
+                        description={
+                            chartResultsError?.error?.message ||
+                            shuziBiTranslate("lightdash:ui_error_running_query_34e5f6d1")
+                        }
+                    />
+                )}
+            </TileBase>
+        );
+    }
+
+    const bigNumberConfig = isVizBigNumberConfig(chartData.config)
+        ? chartData.config
+        : undefined;
+
+
+    return (
+        <TileBase
+            isEditMode={isEditMode}
+            chartName={tile.properties.chartName ?? ''}
+            titleHref={`/projects/${effectiveProjectUuid}/sql-runner/${chartData.slug}`}
+            tile={tile}
+            title={tile.properties.title || tile.properties.chartName || ''}
+            chartKind={chartData.config.type}
+            fullWidth={chartData.config.type === ChartKind.TABLE}
+            {...rest}
+            extraMenuItems={
+                effectiveProjectUuid &&
+                (canManageSqlRunner || userCanExportData) && (
+                    <>
+                        {canManageSqlRunner && (
+                            <DashboardOptions
+                                isEditMode={isEditMode}
+                                projectUuid={effectiveProjectUuid}
+                                slug={chartData.slug}
+                            />
+                        )}
+                        <Menu.Item
+                            leftSection={<MantineIcon icon={IconTableExport} />}
+                            disabled={isEditMode}
+                            onClick={() => setIsDataExportModalOpen(true)}
+                        > <ShuziBiText i18nKey="lightdash:native_tileMenu_downloadData" /> </Menu.Item>
+                    </>
+                )
+            }
+        >
+            {chartData.config.type === ChartKind.TABLE &&
+                isVizTableConfig(chartData.config) && (
+
+                    <Box w="100%" h="100%" style={{ overflow: 'auto' }}>
+                        <Table
+                            resultsRunner={chartResultsData.resultsRunner}
+                            columnsConfig={chartData.config.columns}
+                            flexProps={{
+                                mah: '100%',
+                            }}
+                        />
+                    </Box>
+                )}
+            {bigNumberConfig && (
+                <BigNumberView
+                    spec={chartResultsData.chartSpec}
+                    isLoading={isChartResultsFetching}
+                    error={undefined}
+                    hasValueField={!!bigNumberConfig.fieldConfig?.y?.length}
+                />
+            )}
+            {(isVizCartesianChartConfig(chartData.config) ||
+                isVizPieChartConfig(chartData.config)) && (
+                <ChartView
+                    config={chartData.config}
+                    spec={specWithoutAnimation}
+                    isLoading={isChartResultsFetching}
+                    error={undefined}
+                    style={{
+                        minHeight: 'inherit',
+                        height: '100%',
+                        width: '100%',
+                    }}
+                />
+            )}
+            <ExportDataModal
+                isOpen={isDataExportModalOpen}
+                onClose={closeDataExportModal}
+                projectUuid={effectiveProjectUuid!}
+                totalResults={
+                    chartResultsData.chartUnderlyingData?.rows.length ?? 0
+                }
+                getDownloadQueryUuid={getDownloadQueryUuid}
+                showTableNames
+                chartName={tile.properties.title || chartData.name}
+                columnOrder={chartResultsData.chartUnderlyingData?.columns}
+            />
+        </TileBase>
+    );
+};
+
+export default SqlChartTile;

@@ -1,0 +1,552 @@
+// @ts-nocheck
+import { type WeekDay } from '../utils/timeFrames';
+import { type QueryExecutionContext } from './analytics';
+import { type AnyType } from './any';
+import { type SupportedDbtAdapter } from './dbt';
+import { type DimensionType, type Metric, type TimestampDomain } from './field';
+import { type CreateWarehouseCredentials } from './projects';
+import type { WarehouseQueryMetadata } from './queryHistory';
+import { type ResultNumericKind } from './results';
+import { type UserAttributeValueMap } from './userAttributes';
+
+const MAX_USER_ATTRIBUTE_QUERY_TAGS = 20;
+const MAX_QUERY_TAG_KEY_LENGTH = 60;
+const MAX_QUERY_TAG_VALUE_LENGTH = 60;
+const USER_ATTRIBUTE_QUERY_TAG_PREFIX = 'user_attribute_';
+
+export type UserAttributeQueryTag = `user_attribute_${string}`;
+
+export type RunQueryTags = Record<UserAttributeQueryTag, string> & {
+    project_uuid?: string;
+    user_uuid?: string;
+    organization_uuid?: string;
+    app_uuid?: string;
+    chart_uuid?: string;
+    dashboard_uuid?: string;
+    saved_sql_uuid?: string;
+    scheduler_uuid?: string;
+    scheduler_name?: string;
+    job_id?: string;
+    explore_name?: string;
+    query_context: QueryExecutionContext;
+};
+
+const sanitizeQueryTagString = (
+    value: string,
+    fallback: string,
+    maxLength: number,
+) =>
+    value
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '_')
+        .substring(0, maxLength) || fallback;
+
+export const sanitizeQueryTagKey = (key: string): string =>
+    sanitizeQueryTagString(key, 'empty_key', MAX_QUERY_TAG_KEY_LENGTH);
+
+export const sanitizeQueryTagValue = (value: string): string =>
+    sanitizeQueryTagString(value, 'empty_value', MAX_QUERY_TAG_VALUE_LENGTH);
+
+export const getUserAttributeQueryTags = (
+    userAttributes: UserAttributeValueMap,
+): Record<UserAttributeQueryTag, string> =>
+    Object.fromEntries(
+        Object.entries(userAttributes).reduce<
+            [UserAttributeQueryTag, string][]
+        >((acc, [name, values]) => {
+            if (acc.length >= MAX_USER_ATTRIBUTE_QUERY_TAGS) {
+                return acc;
+            }
+
+            const tagName = sanitizeQueryTagKey(
+                `${USER_ATTRIBUTE_QUERY_TAG_PREFIX}${name}`,
+            );
+            const value = values
+                .map((attribute) => attribute.trim())
+                .filter(Boolean)
+                .join(',')
+                .trim();
+            if (value) {
+                acc.push([
+                    tagName as UserAttributeQueryTag,
+                    sanitizeQueryTagValue(value),
+                ]);
+            }
+
+            return acc;
+        }, []),
+    ) as Record<UserAttributeQueryTag, string>;
+
+export type WarehouseTableSchema = {
+    [column: string]: DimensionType;
+};
+
+
+
+
+
+
+
+export const WAREHOUSE_TIMESTAMP_DOMAINS_KEY = '__lightdashTimestampDomains';
+
+export type WarehouseCatalogTimestampDomains = {
+    [database: string]: {
+        [schema: string]: {
+            [table: string]: {
+                [column: string]: TimestampDomain;
+            };
+        };
+    };
+};
+
+
+
+
+
+
+
+export type WarehouseCatalog = {
+    [database: string]: {
+        [schema: string]: {
+            [table: string]: WarehouseTableSchema;
+        };
+    };
+};
+
+export const getCatalogTimestampDomain = (
+    catalog: WarehouseCatalog,
+    database: string,
+    schema: string,
+    table: string,
+    column: string,
+): TimestampDomain | undefined =>
+    (
+        catalog as {
+            [WAREHOUSE_TIMESTAMP_DOMAINS_KEY]?: WarehouseCatalogTimestampDomains;
+        }
+    )[WAREHOUSE_TIMESTAMP_DOMAINS_KEY]?.[database]?.[schema]?.[table]?.[column];
+
+export const setCatalogTimestampDomain = (
+    catalog: WarehouseCatalog,
+    database: string,
+    schema: string,
+    table: string,
+    column: string,
+    timestampDomain: TimestampDomain | undefined,
+): void => {
+    if (timestampDomain === undefined) return;
+    const catalogWithDomains = catalog as {
+        [WAREHOUSE_TIMESTAMP_DOMAINS_KEY]?: WarehouseCatalogTimestampDomains;
+    };
+    const domains = catalogWithDomains[WAREHOUSE_TIMESTAMP_DOMAINS_KEY] ?? {};
+    catalogWithDomains[WAREHOUSE_TIMESTAMP_DOMAINS_KEY] = domains;
+    domains[database] = domains[database] ?? {};
+    domains[database][schema] = domains[database][schema] ?? {};
+    domains[database][schema][table] = domains[database][schema][table] ?? {};
+    domains[database][schema][table][column] = timestampDomain;
+};
+
+
+
+
+
+
+export const catalogHasTimestampDomains = (
+    catalog: WarehouseCatalog,
+): boolean => WAREHOUSE_TIMESTAMP_DOMAINS_KEY in catalog;
+
+
+
+
+
+
+export const ensureCatalogTimestampDomainsKey = (
+    catalog: WarehouseCatalog,
+): void => {
+    const catalogWithDomains = catalog as {
+        [WAREHOUSE_TIMESTAMP_DOMAINS_KEY]?: WarehouseCatalogTimestampDomains;
+    };
+    catalogWithDomains[WAREHOUSE_TIMESTAMP_DOMAINS_KEY] =
+        catalogWithDomains[WAREHOUSE_TIMESTAMP_DOMAINS_KEY] ?? {};
+};
+
+
+
+
+
+
+export type WarehouseNestedColumnShape = {
+    repeated: boolean;
+    record: boolean;
+};
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export const isWarehouseNestedColumnShape = (
+    value: unknown,
+): value is WarehouseNestedColumnShape =>
+    isPlainRecord(value) &&
+    typeof value.repeated === 'boolean' &&
+    typeof value.record === 'boolean';
+
+
+
+
+
+
+
+
+export const WAREHOUSE_NESTED_COLUMNS_KEY = '__lightdashNestedColumns';
+
+const getNestedColumnsSidecar = (
+    catalog: WarehouseCatalog,
+): Record<string, unknown> | undefined => {
+    const sidecar: unknown = catalog[WAREHOUSE_NESTED_COLUMNS_KEY];
+    return isPlainRecord(sidecar) ? sidecar : undefined;
+};
+
+export const getCatalogNestedColumnShape = (
+    catalog: WarehouseCatalog,
+    database: string,
+    schema: string,
+    table: string,
+    columnPath: string,
+): WarehouseNestedColumnShape | undefined => {
+    const shape = [database, schema, table, columnPath].reduce<unknown>(
+        (node, key) => (isPlainRecord(node) ? node[key] : undefined),
+        getNestedColumnsSidecar(catalog),
+    );
+    return isWarehouseNestedColumnShape(shape) ? shape : undefined;
+};
+
+const ensureRecord = (
+    parent: Record<string, unknown>,
+    key: string,
+): Record<string, unknown> => {
+    const existing = parent[key];
+    if (isPlainRecord(existing)) return existing;
+    const created: Record<string, unknown> = {};
+    // eslint-disable-next-line no-param-reassign
+    parent[key] = created;
+    return created;
+};
+
+const getSidecar = (
+    catalog: WarehouseCatalog,
+    key: string,
+): Record<string, unknown> => {
+    const existing: unknown = catalog[key];
+    if (isPlainRecord(existing)) return existing;
+    const created: Record<string, unknown> = {};
+    Object.assign(catalog, { [key]: created });
+    return created;
+};
+
+export const setCatalogNestedColumnShape = (
+    catalog: WarehouseCatalog,
+    database: string,
+    schema: string,
+    table: string,
+    columnPath: string,
+    shape: WarehouseNestedColumnShape | undefined,
+): void => {
+    if (shape === undefined) return;
+    const sidecar = getSidecar(catalog, WAREHOUSE_NESTED_COLUMNS_KEY);
+    ensureRecord(ensureRecord(ensureRecord(sidecar, database), schema), table)[
+        columnPath
+    ] = shape;
+};
+
+
+
+
+
+
+export const WAREHOUSE_NESTED_COLUMNS_UNAVAILABLE_KEY =
+    '__lightdashNestedColumnsUnavailable';
+
+export const getCatalogNestedColumnsUnavailableReason = (
+    catalog: WarehouseCatalog,
+    database: string,
+    schema: string,
+    table: string,
+): string | undefined => {
+    const reason = [database, schema, table].reduce<unknown>(
+        (node, key) => (isPlainRecord(node) ? node[key] : undefined),
+        catalog[WAREHOUSE_NESTED_COLUMNS_UNAVAILABLE_KEY],
+    );
+    return typeof reason === 'string' ? reason : undefined;
+};
+
+export const setCatalogNestedColumnsUnavailable = (
+    catalog: WarehouseCatalog,
+    database: string,
+    schema: string,
+    table: string,
+    reason: string,
+): void => {
+    const sidecar = getSidecar(
+        catalog,
+        WAREHOUSE_NESTED_COLUMNS_UNAVAILABLE_KEY,
+    );
+    ensureRecord(ensureRecord(sidecar, database), schema)[table] = reason;
+};
+
+export enum WarehouseTableType {
+    TABLE = 'table',
+    VIEW = 'view',
+    MATERIALIZED_VIEW = 'materialized_view',
+    EXTERNAL = 'external',
+}
+
+export const isWarehouseTableType = (
+    value: unknown,
+): value is WarehouseTableType =>
+    typeof value === 'string' &&
+    Object.values<string>(WarehouseTableType).includes(value);
+
+
+export const getWarehouseTableType = (rawType: unknown): WarehouseTableType => {
+    const normalized =
+        typeof rawType === 'string'
+            ? rawType
+                  .trim()
+                  .toUpperCase()
+                  .replace(/[\s_]+/g, ' ')
+            : '';
+    switch (normalized) {
+        case 'VIEW':
+        case 'VIRTUAL VIEW':
+            return WarehouseTableType.VIEW;
+        case 'MATERIALIZED VIEW':
+        case 'MATERIALIZEDVIEW':
+            return WarehouseTableType.MATERIALIZED_VIEW;
+        case 'EXTERNAL':
+        case 'EXTERNAL TABLE':
+        case 'FOREIGN':
+        case 'FOREIGN TABLE':
+            return WarehouseTableType.EXTERNAL;
+        default:
+            return WarehouseTableType.TABLE;
+    }
+};
+
+export type WarehouseTablesCatalog = {
+    [database: string]: {
+        [schema: string]: {
+            [table: string]: {
+                partitionColumn?: PartitionColumn;
+                tableType?: WarehouseTableType;
+            };
+        };
+    };
+};
+
+export type WarehouseTables = {
+    database: string;
+    schema: string;
+    table: string;
+    tableType: WarehouseTableType;
+    partitionColumn?: PartitionColumn;
+}[];
+
+export type WarehouseResultField = {
+    type: DimensionType;
+    numericKind?: ResultNumericKind;
+};
+
+export type WarehouseResults = {
+    fields: Record<string, WarehouseResultField>;
+    rows: Record<string, AnyType>[];
+};
+
+export type WarehouseExecuteAsyncQueryArgs = {
+    tags: Record<string, string>;
+    timezone?: string;
+    values?: AnyType[];
+    queryParams?: Record<string, AnyType>;
+    sql: string;
+};
+
+
+export type WarehouseQueryPhase =
+    | 'ssh_tunnel'
+    | 'connect'
+    | 'session'
+    | 'query'
+    | 'fetch';
+
+export type WarehousePhaseTimings = Partial<
+    Record<WarehouseQueryPhase, number>
+>;
+
+export type WarehouseExecuteAsyncQuery = {
+    queryId: string | null;
+    queryMetadata: WarehouseQueryMetadata | null;
+    totalRows: number;
+    durationMs: number;
+    phaseTimings: WarehousePhaseTimings;
+};
+
+export enum TimeIntervalUnit {
+    SECOND = 'SECOND',
+    MINUTE = 'MINUTE',
+    HOUR = 'HOUR',
+    DAY = 'DAY',
+    WEEK = 'WEEK',
+    MONTH = 'MONTH',
+    YEAR = 'YEAR',
+}
+
+
+export type UnnestSql = {
+
+    fromSql: string;
+
+    elementSql: string;
+    offsetSql: string;
+
+    joinCondition: string | null;
+};
+
+export type UnnestSqlArgs = {
+
+    parentElementSql: string;
+    columnSegment: string;
+    alias: string;
+};
+
+export interface WarehouseSqlBuilder {
+    getStartOfWeek: () => WeekDay | null | undefined;
+    getAdapterType: () => SupportedDbtAdapter;
+    supportsCteMaterialization: () => boolean;
+    getStringQuoteChar: () => string;
+    getEscapeStringQuoteChar: () => string;
+    getFieldQuoteChar: () => string;
+    getFloatingType: () => string;
+    getNullSafeEqualSql: (left: string, right: string) => string;
+    getNullSafeEqualJoinSql: (left: string, right: string) => string;
+    getMetricSql: (sql: string, metric: Metric) => string;
+    concatString: (...args: string[]) => string;
+    escapeString: (value: string) => string;
+
+    castToTimestamp: (date: Date) => string;
+    castToDate: (date: Date) => string;
+
+    castToNaiveTimestamp: (date: Date) => string;
+    getIntervalSql: (value: number, unit: TimeIntervalUnit) => string;
+    getTimestampDiffSeconds: (
+        startTimestampSql: string,
+        endTimestampSql: string,
+    ) => string;
+    getMedianSql: (valueSql: string) => string;
+
+    buildArray: (elements: string[]) => string;
+    buildArrayAgg: (expression: string, orderBy?: string) => string;
+
+    getUnnestSql: (args: UnnestSqlArgs) => UnnestSql | null;
+}
+
+export interface WarehouseClient extends WarehouseSqlBuilder {
+    credentials: CreateWarehouseCredentials;
+    getCatalog: (
+        config: {
+            database: string;
+            schema: string;
+            table: string;
+        }[],
+    ) => Promise<WarehouseCatalog>;
+
+    streamQuery(
+        query: string,
+        streamCallback: (data: WarehouseResults) => void | Promise<void>,
+        options: {
+            values?: AnyType[];
+            tags: Record<string, string>;
+            timezone?: string;
+        },
+    ): Promise<void>;
+
+    executeAsyncQuery(
+        args: WarehouseExecuteAsyncQueryArgs,
+        resultsStreamCallback?: (
+            rows: WarehouseResults['rows'],
+            fields: WarehouseResults['fields'],
+        ) => void | Promise<void>,
+    ): Promise<WarehouseExecuteAsyncQuery>;
+
+
+
+
+
+
+
+
+
+    runQuery(
+        sql: string,
+        tags: Record<string, string>,
+        timezone?: string,
+        values?: AnyType[],
+    ): Promise<WarehouseResults>;
+
+    test(): Promise<void>;
+
+
+
+
+
+
+
+
+    getSessionTimezone(): Promise<string | null>;
+
+    getAllTables(
+        schema?: string,
+        tags?: Record<string, string>,
+    ): Promise<WarehouseTables>;
+
+    getFields(
+        tableName: string,
+        schema?: string,
+        database?: string,
+        tags?: Record<string, string>,
+    ): Promise<WarehouseCatalog>;
+
+    parseWarehouseCatalog(
+        rows: Record<string, AnyType>[],
+        mapFieldType: (type: string) => DimensionType,
+        mapTimestampDomain?: (type: string) => TimestampDomain | undefined,
+    ): WarehouseCatalog;
+
+    parseError(error: Error): Error;
+
+    escapeString(value: string): string;
+}
+
+export type ApiWarehouseCatalog = {
+    status: 'ok';
+    results: WarehouseCatalog;
+};
+
+export type ApiWarehouseTablesCatalog = {
+    status: 'ok';
+    results: WarehouseTablesCatalog;
+};
+
+export type ApiWarehouseTableFields = {
+    status: 'ok';
+    results: WarehouseTableSchema;
+};
+
+export enum PartitionType {
+    DATE = 'DATE',
+    RANGE = 'RANGE',
+}
+
+export type PartitionColumn = {
+    partitionType: PartitionType;
+    field: string;
+};

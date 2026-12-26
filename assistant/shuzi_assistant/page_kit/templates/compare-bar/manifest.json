@@ -1,0 +1,21 @@
+{
+  "id": "compare-bar",
+  "kind": "card",
+  "name": "对比柱图",
+  "description": "按一个维度比较一到三个度量的柱状图",
+  "libs": [
+    "echarts"
+  ],
+  "styles": "all",
+  "query": {
+    "measures": [
+      1,
+      3
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  }
+}

@@ -1,0 +1,290 @@
+# 单机部署拓扑（对应 13-技术框架设计.md §9）
+#
+# 关键约束：
+#   - scheduler 必须单副本（全局唯一写者）
+#   - api 无状态、只读挂载数据卷，可水平扩展
+#   - pgdata 必须备份；data 是派生数据，可从上游重建
+
+services:
+  cube-runtime-init:
+    image: ${CUBE_IMAGE:-cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380}
+    user: "0:0"
+    entrypoint: ["sh", "/shuzi-runtime/init.sh"]
+    network_mode: none
+    restart: "no"
+    volumes:
+      - ./cube/runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-shuzi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shuzi}
+      POSTGRES_DB: ${POSTGRES_DB:-shuzi}
+      TZ: UTC
+    ports:
+      # 映射到 55432，避免和宿主机已有的 5432 冲突；只绑回环，默认口令的库不该暴露到网卡上
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-shuzi} -d ${POSTGRES_DB:-shuzi}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # 后端镜像以非 root 运行：先用 root 把卷交给 uid 10001（见 docker-compose.prod.yml 的同名服务）
+  backend-init:
+    build:
+      context: ./backend
+    user: "0:0"
+    entrypoint: ["sh", "/app/scripts/volume_owner.sh"]
+    command: ["/data", "/exports", "/code"]
+    network_mode: none
+    restart: "no"
+    volumes:
+      - data:/data
+      - exports:/exports
+      - code:/code
+
+  api:
+    build:
+      context: ./backend
+    command: uvicorn apps.api.main:app --host 0.0.0.0 --port 8000
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-shuzi}:${POSTGRES_PASSWORD:-shuzi}@postgres:5432/${POSTGRES_DB:-shuzi}}
+      DATA_ROOT: /data
+      EXPORT_ROOT: /exports
+      CODE_STORE_ROOT: /code
+      CUBE_URL: http://cube:4000
+      # 和助手同一把（空 = 两边都退回 SECRET_ENCRYPTION_KEY）：核对助手调大模型网关带的凭证
+      ASSISTANT_SECRET_KEY: ${ASSISTANT_SECRET_KEY:-}
+      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET:?set CUBEJS_API_SECRET}
+      # The web nginx is the trusted proxy for the API. Keep this aligned with
+      # the Docker network subnet so request.url_for() retains the public https scheme.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12}
+      # 全程存传 UTC，容器时区只影响日志可读性，不影响业务时间正确性——
+      # 显式钉住而不是继承基础镜像默认
+      TZ: UTC
+      # 多进程：单进程时一个页面的十几个并发请求挤在一个 Python 里（GIL），16 个并发
+      # 取数能把 Cube 行权限回调排到超时、整批 502。uvicorn 直接读这个变量当 --workers。
+      # 每个进程最多占 37 条库连接（请求 5+10、Cube 回调 5+10、短事务 5、调用日志 2），调大前看库的 max_connections。
+      WEB_CONCURRENCY: ${API_WORKERS:-4}
+    env_file:
+      - ./backend/.env
+    ports:
+      # 页面和接口都经 web 进来；8024 只给本机排障用（同 docker-compose.prod.yml）
+      - "127.0.0.1:8024:8000"
+    volumes:
+      # 只读：api 进程永远不写数据平面
+      - data:/data:ro
+      # 导出产物也只读——api 只负责把文件流出去，生成在 scheduler 里
+      - exports:/exports:ro
+      # 内置代码仓库的 Git 对象：控制平面、api 唯一写者，和 PostgreSQL 一起备份
+      - code:/code
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend-init:
+        condition: service_completed_successfully
+
+  scheduler:
+    build:
+      context: ./backend
+    command: python -m apps.scheduler.main
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-shuzi}:${POSTGRES_PASSWORD:-shuzi}@postgres:5432/${POSTGRES_DB:-shuzi}}
+      DATA_ROOT: /data
+      EXPORT_ROOT: /exports
+      # 代码部署、外部 Git 镜像推送、对象回收在 scheduler 里跑：和 api 用同一个代码卷
+      CODE_STORE_ROOT: /code
+      CUBE_SNAPSHOT_DATABASE_URL: postgresql+psycopg://cube_writer:${CUBE_WRITER_PASSWORD:?missing writer password}@cube-postgres:5432/cube_snapshots
+      CUBE_SNAPSHOT_READER: cube_reader
+      CUBE_URL: http://cube:4000
+      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET:?set CUBEJS_API_SECRET}
+      TZ: UTC
+    env_file:
+      - ./backend/.env
+    volumes:
+      # 读写：唯一的写者
+      - data:/data
+      # 导出任务在这里执行，所以是读写
+      - exports:/exports
+      - code:/code
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend-init:
+        condition: service_completed_successfully
+    deploy:
+      replicas: 1
+
+  assistant:
+    build:
+      context: ./assistant
+    environment:
+      ASSISTANT_PLATFORM_URL: http://api:8000
+      # 生产请换成只授权 assistant schema 的角色（见 assistant/README.md）
+      ASSISTANT_DATABASE_URL: ${ASSISTANT_DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-shuzi}:${POSTGRES_PASSWORD:-shuzi}@postgres:5432/${POSTGRES_DB:-shuzi}}
+      # 加密「独立数据库地址」用；没单独配就沿用平台的密钥
+      ASSISTANT_SECRET_KEY: ${ASSISTANT_SECRET_KEY:-${SECRET_ENCRYPTION_KEY:-}}
+      TZ: UTC
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./frontend
+    ports:
+      - "5175:80"
+    depends_on:
+      - api
+      - assistant
+
+  cube-postgres:
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    environment:
+      POSTGRES_USER: cube_admin
+      POSTGRES_PASSWORD: ${CUBE_ADMIN_PASSWORD:?missing admin password}
+      POSTGRES_DB: cube_snapshots
+      CUBE_WRITER_PASSWORD: ${CUBE_WRITER_PASSWORD:?missing writer password}
+      CUBE_READER_PASSWORD: ${CUBE_READER_PASSWORD:?missing reader password}
+    volumes:
+      - cube-pgdata:/var/lib/postgresql/data
+      - ./cube/init-snapshots.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    # Docker 默认 /dev/shm 只有 64MB：百万行事实表并行哈希关联时 PG 报
+    # "could not resize shared memory segment ... No space left on device"，查询全失败（2026-10-09）
+    shm_size: 1gb
+    # 查询副本是"大事实表 + 小维度"的星型关联：组合键关联被少估 10 倍时规划器会选整表排序的
+    # 归并关联，168 万行排序溢出磁盘，14.6 秒；哈希关联 7.3 秒（2026-10-09 实测）
+    command: ["postgres", "-c", "enable_mergejoin=off"]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U cube_admin -d cube_snapshots"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  cube:
+    restart: unless-stopped
+    image: ${CUBE_IMAGE:-cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380}
+    entrypoint: ["sh", "/shuzi-runtime/start.sh", "cube", "--", "docker-entrypoint.sh"]
+    command: ["cubejs", "server"]
+    environment:
+      SHUZI_CUBE_VERSION: ${CUBE_VERSION:-1.8.31}
+      NODE_ENV: production
+      CUBEJS_DEV_MODE: "false"
+      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET:?missing Cube secret}
+      CUBEJS_DB_TYPE: postgres
+      CUBEJS_DB_HOST: cube-postgres
+      CUBEJS_DB_NAME: cube_snapshots
+      CUBEJS_DB_USER: cube_reader
+      CUBEJS_DB_PASS: ${CUBE_READER_PASSWORD:?missing reader password}
+      CUBEJS_TESSERACT_SQL_PLANNER: "true"
+      # 编排器按模型分，默认每个只跑 2 条，同一模型两条慢查询就全堵住；见 cube/compose.yml
+      CUBEJS_CONCURRENCY: "8"
+      CUBEJS_CUBESTORE_HOST: cubestore
+      CUBEJS_CACHE_AND_QUEUE_DRIVER: cubestore
+      CUBEJS_SCHEDULED_REFRESH_DEFAULT: "false"
+      CUBEJS_TELEMETRY: "false"
+      CUBEJS_DB_QUERY_LIMIT: "500001"
+      SHUZI_MODEL_API_URL: http://api:8000/api/v1
+      # PG 端口（Cube SQL API）：用户名=语义模型 ID，密码=个人访问令牌。不支持 SSL，只在内网开放
+      CUBEJS_PG_SQL_PORT: "15432"
+    ports:
+      - "127.0.0.1:${CUBE_SQL_PORT:-15432}:15432"
+    volumes:
+      - ./cube/cube.js:/cube/conf/cube.js:ro
+      - ./cube/runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+    depends_on:
+      cube-postgres:
+        condition: service_healthy
+      cubestore:
+        condition: service_started
+      cube-runtime-init:
+        condition: service_completed_successfully
+
+  cube-refresh-worker:
+    restart: unless-stopped
+    image: ${CUBE_REFRESH_IMAGE:-${CUBE_IMAGE:-cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380}}
+    entrypoint:
+      ["sh", "/shuzi-runtime/start.sh", "cube-refresh-worker", "--", "docker-entrypoint.sh"]
+    command: ["cubejs", "server"]
+    environment:
+      SHUZI_CUBE_VERSION: ${CUBE_REFRESH_VERSION:-${CUBESTORE_VERSION:-${CUBE_VERSION:-1.8.31}}}
+      NODE_ENV: production
+      CUBEJS_DEV_MODE: "false"
+      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET:?missing Cube secret}
+      CUBEJS_DB_TYPE: postgres
+      CUBEJS_DB_HOST: cube-postgres
+      CUBEJS_DB_NAME: cube_snapshots
+      CUBEJS_DB_USER: cube_reader
+      CUBEJS_DB_PASS: ${CUBE_READER_PASSWORD:?missing reader password}
+      CUBEJS_TESSERACT_SQL_PLANNER: "true"
+      CUBEJS_CUBESTORE_HOST: cubestore
+      CUBEJS_CACHE_AND_QUEUE_DRIVER: cubestore
+      CUBEJS_REFRESH_WORKER: "true"
+      CUBEJS_SCHEDULED_REFRESH_DEFAULT: "true"
+      CUBEJS_TELEMETRY: "false"
+      CUBEJS_DB_QUERY_LIMIT: "500001"
+      SHUZI_MODEL_API_URL: http://api:8000/api/v1
+    volumes:
+      - ./cube/cube.js:/cube/conf/cube.js:ro
+      - ./cube/runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+    depends_on:
+      cube-postgres:
+        condition: service_healthy
+      cubestore:
+        condition: service_started
+      cube-runtime-init:
+        condition: service_completed_successfully
+
+  cubestore:
+    platform: linux/amd64
+    image: ${CUBESTORE_IMAGE:-cubejs/cubestore:v1.8.31@sha256:50e91dc9fb75178424a0d116d47a40143d49bcf5ce1c10bc087389ec805a049e}
+    entrypoint: ["sh", "/shuzi-runtime/start.sh", "cubestore", "--"]
+    command: ["./cubestored"]
+    environment:
+      CUBESTORE_REMOTE_DIR: /cube/data
+      # 配置代理按它回报这台 Cube Store 的版本（同 docker-compose.prod.yml）；不写，平台里这个实例的版本一直是空的
+      SHUZI_CUBE_VERSION: ${CUBESTORE_VERSION:-${CUBE_VERSION:-1.8.31}}
+    volumes:
+      - cubestore:/cube/data
+      - ./cube/runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+    restart: unless-stopped
+    depends_on:
+      cube-runtime-init:
+        condition: service_completed_successfully
+
+  # 配置代理（语义服务器管理设计 §4.2）：每 5 秒向后端拉运行参数写进共享卷，回报各服务运行状态
+  cube-agent:
+    image: ${CUBE_IMAGE:-cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380}
+    restart: unless-stopped
+    entrypoint: ["node", "/shuzi-runtime/agent.mjs"]
+    environment:
+      SHUZI_AGENT_SECRET: ${CUBE_AGENT_SECRET:-}
+      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET:?missing Cube secret}
+      SHUZI_MODEL_API_URL: http://api:8000/api/v1
+      # 本机实例要带地址登记，后端才能按实例的版本处理查询（同 docker-compose.prod.yml）
+      SHUZI_NODE_SERVICES: cube=http://cube:4000,cube-refresh-worker,cubestore=${CUBESTORE_NODE_ADDRESS:-cubestore:3030}
+    volumes:
+      - ./cube/runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+    depends_on:
+      cube-runtime-init:
+        condition: service_completed_successfully
+
+volumes:
+  cube-runtime:
+  cube-pgdata:
+  cubestore:
+  pgdata:
+  data:
+  # 导出产物。一次性派生文件、按 TTL 自动清理，不需要备份
+  exports:
+  # 内置代码仓库的 Git 对象（分支指针在 PostgreSQL）。要和数据库一起备份
+  code:

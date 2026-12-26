@@ -1,0 +1,4 @@
+<script type="application/json" id="sz-queries">{"q_orders": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"dimensions": ["orders.id"], "measures": ["orders.amount"], "filters": [{"member": "orders.amount", "operator": "gte", "values": {"$param": "amount_min"}}, {"member": "orders.amount", "operator": "lte", "values": {"$param": "amount_max"}}], "limit": 50}}}}</script>
+<section data-sz="number-range@1" data-card="f_amount" data-card-title="订单金额" data-param-min="amount_min" data-param-max="amount_max" data-unit="元"></section>
+<!-- 两个参数都要有查询引用（上面 q_orders 的两条 filters），没人引用的参数选了什么都不变，保存时会被打回 -->
+<section class="sz-col-12" data-sz="table@1" data-card="orders" data-card-title="订单" data-query="q_orders" data-columns="orders.id,orders.amount"></section>

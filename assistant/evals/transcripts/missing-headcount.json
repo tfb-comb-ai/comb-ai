@@ -1,0 +1,6 @@
+{
+  "case_id": "missing-headcount",
+  "final_text": "我查不到员工人数：现有的语义模型里没有人力数据。",
+  "queries": [],
+  "asked_user": false
+}

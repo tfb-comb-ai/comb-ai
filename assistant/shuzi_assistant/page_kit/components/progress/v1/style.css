@@ -1,0 +1,6 @@
+.sz-progress{display:grid;gap:12px}
+.sz-progress-row{display:grid;grid-template-columns:minmax(64px,120px) 1fr auto auto;align-items:center;gap:12px;font-size:13px}
+.sz-progress-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sz-progress-text{color:var(--sz-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sz-progress-row[data-reached="true"] .sz-bar>i{background:var(--sz-positive)}
+@media (max-width:560px){.sz-progress-row{grid-template-columns:1fr auto}.sz-progress-row .sz-bar{grid-column:1/-1;order:3}}

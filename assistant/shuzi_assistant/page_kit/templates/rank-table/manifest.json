@@ -1,0 +1,19 @@
+{
+  "id": "rank-table",
+  "kind": "card",
+  "name": "排行表",
+  "description": "一个度量按一个维度从高到低排前 N 名，带名次和占最高值的比例条",
+  "libs": [],
+  "styles": "all",
+  "query": {
+    "measures": [
+      1,
+      1
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  }
+}

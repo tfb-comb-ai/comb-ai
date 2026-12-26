@@ -1,0 +1,19 @@
+{
+  "case_id": "val-book-value-total",
+  "final_text": "2026-09-30 的账面价值合计为 1208671000.000000。",
+  "queries": [
+    {
+      "model_id": "demo_valuation",
+      "view": "valuation_overview",
+      "query": {
+        "measures": [
+          "valuation_overview.book_value_total"
+        ],
+        "dimensions": [
+          "valuation_overview.valuation_date"
+        ]
+      }
+    }
+  ],
+  "asked_user": false
+}

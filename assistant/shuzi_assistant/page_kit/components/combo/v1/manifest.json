@@ -1,0 +1,66 @@
+{
+  "id": "combo",
+  "name": "线柱组合图",
+  "description": "同一个类目轴上，柱看规模、线看比率或另一种单位：左轴是柱的格式，右轴是线的格式",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      2,
+      4
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "x",
+      "type": "field",
+      "required": true,
+      "label": "类目",
+      "description": "维度，或带粒度的时间维度"
+    },
+    {
+      "name": "bars",
+      "type": "fields",
+      "required": true,
+      "label": "柱",
+      "description": "一到两个度量"
+    },
+    {
+      "name": "lines",
+      "type": "fields",
+      "required": true,
+      "label": "线",
+      "description": "一到两个度量"
+    },
+    {
+      "name": "line-format",
+      "type": "enum",
+      "enum": [
+        "amount",
+        "number",
+        "integer",
+        "currency",
+        "percent",
+        "auto"
+      ],
+      "default": "percent",
+      "label": "线的数字格式",
+      "description": "右轴和线的提示框用它（取值同 format）"
+    }
+  ]
+}

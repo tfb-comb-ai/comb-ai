@@ -1,0 +1,176 @@
+// @ts-nocheck
+// SHUZI-I18N:
+import { BiText as ShuziBiText, biTranslate as shuziBiTranslate, useBiLocale as shuziBiUseLocale } from "@/lightdash/adapter/i18n";
+import { formatDate, TimeFrames } from '@lightdash/common';
+import { TextInput, Stack, Text, Popover } from '@mantine/core';
+import { MonthPicker } from '@mantine/dates';
+import { useDisclosure } from '@mantine/hooks';
+import dayjs from 'dayjs';
+import quarterOfYear from 'dayjs/plugin/quarterOfYear';
+import { useCallback, useEffect, useState, type FC } from 'react';
+import { useUiStrings } from '../../../../ee/providers/Embed/useUiStrings';
+import { type FilterPopoverProps } from '../context';
+import styles from './FilterQuarterPicker.module.css';
+import { formatMantineDate, parseMantineDate } from './mantineDateAdapter';
+
+dayjs.extend(quarterOfYear);
+
+type Props = {
+    value: Date | null;
+    onChange: (value: Date) => void;
+    placeholder?: string;
+    disabled?: boolean;
+    popoverProps?: FilterPopoverProps;
+    autoFocus?: boolean;
+    invalidValue?: string;
+};
+
+const QUARTERS = [
+    { value: '1', months: [0, 1, 2], get label() { return shuziBiTranslate("lightdash:ui_q1_b3a77ed0"); }, range: 'Jan - Mar' },
+    { value: '2', months: [3, 4, 5], get label() { return shuziBiTranslate("lightdash:ui_q2_2aae2f6a"); }, range: 'Apr - Jun' },
+    { value: '3', months: [6, 7, 8], get label() { return shuziBiTranslate("lightdash:ui_q3_5da91ffc"); }, range: 'Jul - Sep' },
+    { value: '4', months: [9, 10, 11], get label() { return shuziBiTranslate("lightdash:ui_q4_c3cd8a5f"); }, range: 'Oct - Dec' },
+];
+
+const FilterQuarterPicker: FC<Props> = ({
+    value,
+    onChange,
+    placeholder,
+    disabled,
+    popoverProps,
+    autoFocus,
+    invalidValue,
+}) => {
+const shuziBiLocale = shuziBiUseLocale();
+
+    const getUiString = useUiStrings();
+    const [opened, { open, close }] = useDisclosure(false);
+
+
+    const parsedDate = value ? dayjs(value) : null;
+    const yearValue = parsedDate ? parsedDate.year() : new Date().getFullYear();
+
+
+    const monthValue = parsedDate ? parsedDate.month() : 0;
+    const getQuarterFromMonth = useCallback((month: number): string => {
+        const quarter = QUARTERS.find((q) => q.months.includes(month));
+        return quarter ? quarter.value : '1';
+    }, [shuziBiLocale]);
+
+    const [selectedYear, setSelectedYear] = useState<number>(yearValue);
+    const [hoveredMonth, setHoveredMonth] = useState<number | null>(null);
+
+
+    const getQuarterMonths = (month: number): number[] => {
+        const quarter = QUARTERS.find((q) => q.months.includes(month));
+        return quarter ? quarter.months : [0, 1, 2];
+    };
+
+    const getStartOfQuarter = useCallback(
+        (date: Date): Date => dayjs(date).startOf('quarter').toDate(),
+        [shuziBiLocale],
+    );
+
+    const handleMonthSelect = useCallback(
+        (mantineValue: string | null) => {
+            const date = parseMantineDate(mantineValue);
+            if (!date) return;
+
+            const startOfQuarter = getStartOfQuarter(date);
+            setSelectedYear(dayjs(startOfQuarter).year());
+            onChange(startOfQuarter);
+            close();
+        },
+        [close, onChange, getStartOfQuarter, shuziBiLocale],
+    );
+
+    useEffect(() => {
+        setSelectedYear(yearValue);
+    }, [yearValue]);
+
+    const getMonthControlProps = useCallback(
+        (mantineValue: string) => {
+            const date = parseMantineDate(mantineValue);
+            if (!date) return {};
+
+            const month = date.getMonth();
+            const year = date.getFullYear();
+            const isSelected =
+                Boolean(parsedDate) &&
+                year === yearValue &&
+                getQuarterMonths(monthValue).includes(month);
+            const isHovered =
+                !isSelected &&
+                hoveredMonth !== null &&
+                getQuarterMonths(hoveredMonth).includes(month);
+
+            return {
+                className: styles.monthControl,
+                'data-quarter-selected': isSelected || undefined,
+                'data-quarter-hovered': isHovered || undefined,
+                onMouseEnter: () => setHoveredMonth(month),
+                onMouseLeave: () => setHoveredMonth(null),
+            };
+        },
+        [hoveredMonth, monthValue, parsedDate, yearValue, shuziBiLocale],
+    );
+
+    return (
+        <Popover
+            opened={opened}
+            onClose={close}
+            position="bottom"
+            {...popoverProps}
+        >
+            <Popover.Target>
+                <TextInput
+                    size="xs"
+                    data-autofocus={autoFocus || undefined}
+                    onClick={disabled ? undefined : open}
+                    placeholder={
+                        placeholder ??
+                        getUiString('filters.inputs.selectQuarter')
+                    }
+                    value={
+                        invalidValue ??
+                        (value
+                            ? formatDate(value, TimeFrames.QUARTER)
+                            : undefined)
+                    }
+                    error={invalidValue ? 'Invalid date' : undefined}
+                    readOnly
+                    styles={{
+                        input: {
+                            cursor: 'pointer',
+                        },
+                    }}
+                />
+            </Popover.Target>
+            <Popover.Dropdown>
+                <Stack gap="xs">
+                    <MonthPicker
+                        date={
+                            formatMantineDate(new Date(selectedYear, 0)) ??
+                            undefined
+                        }
+                        onDateChange={(mantineValue) => {
+                            const date = parseMantineDate(mantineValue);
+                            if (date) setSelectedYear(date.getFullYear());
+                        }}
+                        value={null}
+                        onChange={handleMonthSelect}
+                        getMonthControlProps={getMonthControlProps}
+                        onMouseLeave={() => setHoveredMonth(null)}
+                    />
+                    {hoveredMonth !== null && (
+                        <Text size="xs" ta="center">
+                            {selectedYear}<ShuziBiText i18nKey="lightdash:ui_q_7d9f2972" />{getQuarterFromMonth(hoveredMonth)}
+                        </Text>
+                    )}
+                </Stack>
+            </Popover.Dropdown>
+        </Popover>
+    );
+};
+
+export default FilterQuarterPicker;

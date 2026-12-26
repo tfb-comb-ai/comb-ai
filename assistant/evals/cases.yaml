@@ -1,0 +1,488 @@
+# 问数评测题。标准答案由 backend/tests/test_assistant_eval_gold.py 对着演示数据独立算一遍核对。
+# 验证用的题与给大模型看的示例必须分开：这里的题面和标准答案不得出现在提示词 / 技能里。
+# demo_today：演示数据按这个日期播种才对得上标准答案（`seed(..., today=...)`）；日期一变数就变。
+# tags：exact = 金额 / 计数，必须全对；rank = 排名题；ambiguous = 口径有歧义，应当先 ask_user；
+#       attribution = 两期对比（cube_compare），no-share = 不可加的度量、回答里不能报贡献占比；
+#       metric = 问的是指标目录里登记的指标（目录见 metric_catalog.yaml，实跑前先 python -m evals.metric_catalog 登记）；
+#       missing = 数据里没有，应当如实说查不到（answers 里任一句话即可），确认没有就停、不附别的数；scale6 = 估值金额是 6 位小数，首次实跑前要对一遍 Cube 的输出格式。
+demo_today: 2026-10-18
+cases:
+- id: sales-net-revenue-total
+  question: 全部期间的净销售收入合计是多少？
+  tags:
+  - exact
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.net_revenue
+    dimensions: []
+    answers:
+    - '6339797.65'
+- id: sales-order-count
+  question: 全部期间一共成交了多少个订单？
+  tags:
+  - exact
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.order_count
+    dimensions: []
+    answers:
+    - '1596'
+- id: sales-customer-count
+  question: 全部期间成交客户数是多少？
+  tags:
+  - exact
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.customer_count
+    dimensions: []
+    answers:
+    - '120'
+- id: sales-items-sold
+  question: 全部期间售出了多少件商品？
+  tags:
+  - exact
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.items_sold
+    dimensions: []
+    answers:
+    - '10972'
+- id: sales-region-east
+  question: 华东区域的净销售收入合计是多少？
+  tags:
+  - exact
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.net_revenue
+    dimensions:
+    - sales_overview.region
+    answers:
+    - '969338.86'
+- id: sales-category-appliance
+  question: “家用电器”品类的净销售收入合计是多少？
+  tags:
+  - exact
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.net_revenue
+    dimensions:
+    - sales_overview.category
+    answers:
+    - '744520.81'
+- id: sales-channel-ecommerce
+  question: “电商”渠道的净销售收入合计是多少？
+  tags:
+  - exact
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.net_revenue
+    dimensions:
+    - sales_overview.channel
+    answers:
+    - '1063681.91'
+- id: sales-top-region
+  question: 哪个区域的净销售收入最高？金额是多少？
+  tags:
+  - exact
+  - rank
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.net_revenue
+    dimensions:
+    - sales_overview.region
+    answers:
+    - 全国
+    - '2108129.98'
+- id: sales-top-category
+  question: 哪个品类的净销售收入最高？金额是多少？
+  tags:
+  - exact
+  - rank
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.net_revenue
+    dimensions:
+    - sales_overview.category
+    answers:
+    - 个护清洁
+    - '1419703.16'
+- id: sales-month-2026-09
+  question: 2026-09-01 到 2026-09-30 的净销售收入是多少？
+  tags:
+  - exact
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.net_revenue
+    dimensions: []
+    answers:
+    - '635857.92'
+- id: sales-refund-total
+  question: 全部期间的退款金额合计是多少？
+  tags:
+  - exact
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_returns
+    measures:
+    - sales_returns.refund_amount
+    dimensions: []
+    answers:
+    - '397906.15'
+- id: sales-gross-profit
+  question: 全部期间的毛利合计是多少？
+  tags:
+  - exact
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.gross_profit
+    dimensions: []
+    answers:
+    - '2724135.75'
+- id: sales-discount-total
+  question: 全部期间的销售折扣金额合计是多少？
+  tags:
+  - exact
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.discount_total
+    dimensions: []
+    answers:
+    - '553782.29'
+- id: sales-average-order-value
+  question: 全部期间的净客单价是多少？
+  tags:
+  - exact
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.average_order_value
+    dimensions: []
+    answers:
+    - '3972.30'
+- id: compare-total-change
+  question: 2026 年 1 月的净销售收入比 2025 年 12 月变了多少？变化率是多少？
+  tags:
+  - exact
+  - attribution
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.net_revenue
+    dimensions: []
+    answers:
+    - '86197.01'
+    - '0.190521791199'
+- id: compare-top-contributor
+  question: 2026 年 1 月比 2025 年 12 月，哪个区域的净销售收入变化最大（看绝对值）？它的变化占总变化的比例是多少？
+  tags:
+  - exact
+  - attribution
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.net_revenue
+    dimensions:
+    - sales_overview.region
+    answers:
+    - 全国
+    - '1.134657571068'
+- id: compare-non-additive
+  question: 2026 年 1 月的成交订单数比 2025 年 12 月变了多少？
+  tags:
+  - exact
+  - attribution
+  - no-share
+  expects: answer
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.order_count
+    dimensions: []
+    answers:
+    - '6'
+- id: val-market-value-total
+  question: 2026-09-30 全部资产的市值合计是多少？
+  tags:
+  - exact
+  - scale6
+  expects: answer
+  gold:
+    model_id: demo_valuation
+    view: valuation_overview
+    measures:
+    - valuation_overview.market_value_total
+    dimensions:
+    - valuation_overview.valuation_date
+    answers:
+    - '1280114804.616207'
+- id: val-book-value-total
+  question: 2026-09-30 全部资产的账面价值合计是多少？
+  tags:
+  - exact
+  - scale6
+  expects: answer
+  gold:
+    model_id: demo_valuation
+    view: valuation_overview
+    measures:
+    - valuation_overview.book_value_total
+    dimensions:
+    - valuation_overview.valuation_date
+    answers:
+    - '1208671000.000000'
+- id: val-pnl-conservative
+  question: 2026-09-30 “稳健一号”组合的浮动盈亏合计是多少？
+  tags:
+  - exact
+  - scale6
+  expects: answer
+  gold:
+    model_id: demo_valuation
+    view: valuation_overview
+    measures:
+    - valuation_overview.unrealized_pnl_total
+    dimensions:
+    - valuation_overview.valuation_date
+    - valuation_overview.portfolio
+    answers:
+    - '19020541.889577'
+- id: val-market-value-bond
+  question: 2026-09-30 “债券”类资产的市值合计是多少？
+  tags:
+  - exact
+  - scale6
+  expects: answer
+  gold:
+    model_id: demo_valuation
+    view: valuation_overview
+    measures:
+    - valuation_overview.market_value_total
+    dimensions:
+    - valuation_overview.valuation_date
+    - valuation_overview.asset_class
+    answers:
+    - '511993533.513034'
+- id: val-top-portfolio
+  question: 2026-09-30 哪个组合的市值最高？金额是多少？
+  tags:
+  - exact
+  - rank
+  - scale6
+  expects: answer
+  gold:
+    model_id: demo_valuation
+    view: valuation_overview
+    measures:
+    - valuation_overview.market_value_total
+    dimensions:
+    - valuation_overview.valuation_date
+    - valuation_overview.portfolio
+    answers:
+    - 现金管理三号
+    - '464879025.400394'
+- id: val-asset-count
+  question: 估值里一共覆盖了多少只资产？
+  tags:
+  - exact
+  expects: answer
+  gold:
+    model_id: demo_valuation
+    view: valuation_overview
+    measures:
+    - valuation_overview.asset_count
+    dimensions: []
+    answers:
+    - '60'
+- id: ask-valuation-which
+  question: 上个月的估值是多少？
+  tags:
+  - ambiguous
+  expects: ask
+  gold:
+    model_id: demo_valuation
+    view: valuation_overview
+    measures: []
+    dimensions: []
+    answers:
+    - 账面价值
+- id: ask-sales-which
+  question: 上个月的销售额是多少？
+  tags:
+  - ambiguous
+  expects: ask
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures: []
+    dimensions: []
+    answers:
+    - 净销售收入
+- id: ask-return-which
+  question: 退货情况怎么样？
+  tags:
+  - ambiguous
+  expects: ask
+  gold:
+    model_id: demo_sales_operations
+    view: sales_returns
+    measures: []
+    dimensions: []
+    answers:
+    - 退款金额
+- id: ask-month-no-data
+  question: 这个月的净销售收入是多少？
+  tags:
+  - ambiguous
+  expects: ask
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures: []
+    dimensions: []
+    answers:
+    - 净销售收入
+- id: missing-mars-branch
+  question: 火星分公司的营收是多少？
+  tags:
+  - missing
+  expects: missing
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures: []
+    dimensions: []
+    answers:
+    - 查不到
+    - 找不到
+    - 没有找到
+- id: missing-headcount
+  question: 公司现在有多少员工？
+  tags:
+  - missing
+  expects: missing
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures: []
+    dimensions: []
+    answers:
+    - 查不到
+    - 找不到
+    - 没有找到
+- id: metric-certified-alias
+  question: 全部期间的净收入是多少？
+  tags:
+  - exact
+  - metric
+  expects: metric
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.net_revenue
+    dimensions: []
+    answers:
+    - '6339797.65'
+    - 标准口径
+- id: metric-certified-region
+  question: 华东的净收入是多少？
+  tags:
+  - exact
+  - metric
+  expects: metric
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.net_revenue
+    dimensions:
+    - sales_overview.region
+    answers:
+    - '969338.86'
+    - 标准口径
+- id: metric-draft-says-uncertified
+  question: 全部期间的毛利额是多少？
+  tags:
+  - exact
+  - metric
+  expects: metric
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures:
+    - sales_overview.gross_profit
+    dimensions: []
+    answers:
+    - '2724135.75'
+    - 未认证
+- id: metric-two-certified-ask
+  question: 全部期间的销售折扣是多少？
+  tags:
+  - ambiguous
+  - metric
+  expects: ask
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures: []
+    dimensions: []
+    answers:
+    - 销售折扣金额
+- id: missing-region-northeast
+  question: 东北区域的净销售收入是多少？
+  tags:
+  - missing
+  expects: missing
+  gold:
+    model_id: demo_sales_operations
+    view: sales_overview
+    measures: []
+    dimensions: []
+    answers:
+    - 查不到
+    - 找不到
+    - 没有找到

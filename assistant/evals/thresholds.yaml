@@ -1,0 +1,17 @@
+# 评测的及格线（和打分逻辑分开存）。
+#
+# 上线门槛的具体数值**不先编**：等第一次用真实大模型、真实的题实跑之后，用实测结果来定。
+# 在那之前只定结构：
+#   exact: all          带 `exact` 标签的题（金额 / 计数）必须所有打分器全过——这一条没有商量余地
+#   min_pass_rate: null 其余题的最低通过率；null = 不设门槛，只在报告里给出通过率
+exact: all
+min_pass_rate: null
+#   edit: all           写变更题（evals/edit_cases.yaml）所有打分器全过——回放的转录是真实大模型实跑存下来的，
+#                       提示词 / 工具说明 / 容错读入改坏了，这里先红
+edit: all
+#   tool_failures: all  工具调用失败语料（evals/tool_failures.yaml，开发库实测失败过的调用）回放全过——第零部分
+tool_failures: all
+#   实跑时的工具调用门槛（第零部分，“要保证不会出错”）：一次“尝试”= 第一次调用加紧跟着的重试
+tool_first_try: 0.95
+tool_final: 0.99
+tool_failed_turns: 0

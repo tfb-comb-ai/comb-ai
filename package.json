@@ -1,0 +1,7 @@
+{
+  "name": "shuzi",
+  "private": true,
+  "devDependencies": {
+    "shadcn": "^4.24.1"
+  }
+}

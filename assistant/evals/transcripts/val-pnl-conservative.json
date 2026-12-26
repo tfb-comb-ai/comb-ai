@@ -1,0 +1,20 @@
+{
+  "case_id": "val-pnl-conservative",
+  "final_text": "稳健一号在 2026-09-30 的浮动盈亏为 19020541.889577。",
+  "queries": [
+    {
+      "model_id": "demo_valuation",
+      "view": "valuation_overview",
+      "query": {
+        "measures": [
+          "valuation_overview.unrealized_pnl_total"
+        ],
+        "dimensions": [
+          "valuation_overview.valuation_date",
+          "valuation_overview.portfolio"
+        ]
+      }
+    }
+  ],
+  "asked_user": false
+}

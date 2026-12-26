@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="zh-CN" data-style="ink-copper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>财务三表摘要</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_companies": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_finance_balance",
+      "view": "finance_balance_overview",
+      "query": {
+        "measures": [
+          "finance_balance_overview.assets_total"
+        ],
+        "dimensions": [
+          "finance_balance_overview.company_name"
+        ],
+        "order": [
+          [
+            "finance_balance_overview.company_name",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_balance": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_finance_balance",
+      "view": "finance_balance_overview",
+      "query": {
+        "measures": [
+          "finance_balance_overview.cash_total",
+          "finance_balance_overview.assets_total",
+          "finance_balance_overview.debt_ratio"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "finance_balance_overview.report_date",
+            "dateRange": {
+              "$param": "month"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "finance_balance_overview.company_name",
+            "operator": "equals",
+            "values": {
+              "$param": "company"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "q_assets": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_finance_balance",
+      "view": "finance_balance_overview",
+      "query": {
+        "measures": [
+          "finance_balance_overview.balance_total"
+        ],
+        "dimensions": [
+          "finance_balance_overview.line_name"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "finance_balance_overview.report_date",
+            "dateRange": {
+              "$param": "month"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "finance_balance_overview.section",
+            "operator": "equals",
+            "values": [
+              "资产"
+            ]
+          },
+          {
+            "member": "finance_balance_overview.company_name",
+            "operator": "equals",
+            "values": {
+              "$param": "company"
+            }
+          }
+        ],
+        "order": [
+          [
+            "finance_balance_overview.balance_total",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_funding": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_finance_balance",
+      "view": "finance_balance_overview",
+      "query": {
+        "measures": [
+          "finance_balance_overview.balance_total"
+        ],
+        "dimensions": [
+          "finance_balance_overview.line_name",
+          "finance_balance_overview.section"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "finance_balance_overview.report_date",
+            "dateRange": {
+              "$param": "month"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "finance_balance_overview.section",
+            "operator": "notEquals",
+            "values": [
+              "资产"
+            ]
+          },
+          {
+            "member": "finance_balance_overview.company_name",
+            "operator": "equals",
+            "values": {
+              "$param": "company"
+            }
+          }
+        ],
+        "order": [
+          [
+            "finance_balance_overview.balance_total",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_cashflow": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_finance_cashflow",
+      "view": "finance_cashflow_overview",
+      "query": {
+        "measures": [
+          "finance_cashflow_overview.operating_cashflow",
+          "finance_cashflow_overview.investing_cashflow",
+          "finance_cashflow_overview.financing_cashflow"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "finance_cashflow_overview.report_date",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "finance_cashflow_overview.company_name",
+            "operator": "equals",
+            "values": {
+              "$param": "company"
+            }
+          }
+        ],
+        "order": [
+          [
+            "finance_cashflow_overview.report_date",
+            "asc"
+          ]
+        ]
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">财务三表摘要</h1><div class="sz-subtitle">截至 {{最新月}} · 资产负债表、现金流量表与损益表自动勾稽：资产 = 负债 + 权益，现金变动对得上现金流量表 · 余额是止月月末，现金流看区间</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="月份" data-label="月份" data-param="period" data-precision="month" data-range="{{最新月-11}}~{{最新月}}" data-min="{{最新月-11}}" data-max="{{最新月}}" data-presets="none" data-end-param="month"></section>
+    <section data-sz="filter@1" data-card="f_company" data-card-title="公司" data-label="公司" data-param="company" data-mode="chips" data-query="q_companies" data-field="finance_balance_overview.company_name"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_cash" data-card-title="期末货币资金" data-query="q_balance" data-value="finance_balance_overview.cash_total" data-units="wan" data-unit="元"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_assets" data-card-title="资产总额" data-query="q_balance" data-value="finance_balance_overview.assets_total" data-units="wan" data-unit="元"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_debt" data-card-title="资产负债率" data-query="q_balance" data-value="finance_balance_overview.debt_ratio" data-format="percent" data-good="down"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_operating" data-card-title="当月经营活动现金流" data-query="q_cashflow" data-x="finance_cashflow_overview.report_date" data-y="finance_cashflow_overview.operating_cashflow" data-units="wan" data-unit="元" data-kind="bar" data-compare-label="较上月"></section>
+    <section class="sz-col-6" data-sz="breakdown@1" data-card="br_assets" data-card-title="期末资产结构" data-query="q_assets" data-name="finance_balance_overview.line_name" data-value="finance_balance_overview.balance_total" data-units="wan" data-total-label="资产合计"></section>
+    <section class="sz-col-6" data-sz="breakdown@1" data-card="br_funding" data-card-title="期末负债与权益结构" data-query="q_funding" data-name="finance_balance_overview.line_name" data-value="finance_balance_overview.balance_total" data-note="finance_balance_overview.section" data-units="wan" data-total-label="负债与权益合计"></section>
+    <section class="sz-col-12" data-sz="bar@1" data-card="b_cashflow" data-card-title="各月三类现金流" data-query="q_cashflow" data-x="finance_cashflow_overview.report_date" data-y="finance_cashflow_overview.operating_cashflow,finance_cashflow_overview.investing_cashflow,finance_cashflow_overview.financing_cashflow" data-units="wan" data-y-title="元"></section>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "id": "kpi",
+  "kind": "card",
+  "name": "指标卡",
+  "description": "一个大数字加一行说明；要同比 / 环比角标就再查上一期",
+  "libs": [],
+  "styles": "all",
+  "query": {
+    "measures": [
+      1,
+      1
+    ],
+    "time": false,
+    "dimensions": [
+      0,
+      0
+    ]
+  }
+}

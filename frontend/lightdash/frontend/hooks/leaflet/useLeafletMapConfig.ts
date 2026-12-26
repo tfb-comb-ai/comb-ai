@@ -1,0 +1,639 @@
+// @ts-nocheck
+import {
+    getItemLabelWithoutTableName,
+    isNumericItem,
+    MapChartLocation,
+    MapChartType,
+    MapHexbinAggregation,
+    MapHexbinSizingMode,
+    MapHexbinValueBasis,
+    MapTileBackground,
+    type MapFieldConfig,
+} from '@lightdash/common';
+import { builtinGeoJsonUrl } from '@/lightdash/adapter/map-basemap'; // SHUZI-PATCH
+import { useComputedColorScheme, useMantineTheme } from '@mantine/core';
+import { useMemo } from 'react';
+import { isMapVisualizationConfig } from '../../components/LightdashVisualization/types';
+import { useVisualizationContext } from '../../components/LightdashVisualization/useVisualizationContext';
+import { type MapExtent } from '../../providers/Explorer/types';
+
+type Args = {
+    isInDashboard: boolean;
+};
+
+export type ScatterPoint = {
+    lat: number;
+    lon: number;
+    value: number | null;
+    stringValue: string | null;
+    displayValue: string | number;
+    sizeValue: number;
+    rowData: Record<string, any>;
+};
+
+export type RegionData = {
+    name: string;
+    value: number;
+    stringValue: string | null;
+    rowData: Record<string, any>;
+};
+
+
+export type TooltipFieldInfo = {
+    fieldId: string;
+    label: string;
+    visible: boolean;
+};
+
+export type TileConfig = {
+    url: string | null;
+    attribution: string;
+    isProxied?: boolean;
+};
+
+export type LeafletMapConfig = {
+    scatterData: ScatterPoint[] | null;
+    regionData: RegionData[] | null;
+    isLatLong: boolean;
+    locationType: MapChartType;
+    mapType: MapChartLocation;
+    geoJsonUrl: string | null;
+
+    geoJsonPropertyKey: string;
+
+    extent: MapExtent;
+
+    hasSavedExtent: boolean;
+    colors: {
+        primary: string;
+        scale: string[];
+    };
+    minBubbleSize: number;
+    maxBubbleSize: number;
+    sizeRange: {
+        min: number;
+        max: number;
+        formattedMin: string;
+        formattedMax: string;
+    } | null;
+    sizeFieldLabel: string | null;
+    heatmapConfig: {
+        radius: number;
+        blur: number;
+        opacity: number;
+    };
+    hexbinConfig: {
+        opacity: number;
+        sizingMode: MapHexbinSizingMode;
+
+        fixedResolution: number;
+        valueBasis: MapHexbinValueBasis;
+        aggregation: MapHexbinAggregation;
+        showEmptyBins: boolean;
+
+        emptyBinColor: string | null;
+    };
+    tile: TileConfig;
+    tileBackground: MapTileBackground;
+    backgroundColor: string | null;
+
+    noDataColor: string;
+
+    dataLayerOpacity: number;
+    showLegend: boolean;
+    valueRange: {
+        min: number;
+        max: number;
+
+        formattedMin: string;
+        formattedMax: string;
+    } | null;
+    valueFieldLabel: string | null;
+
+    locationFieldId: string | null;
+
+    tooltipFields: TooltipFieldInfo[];
+
+    isCategoricalColor: boolean;
+    uniqueStringValues: string[] | null;
+    colorOverrides: Record<string, string>;
+};
+
+const getGeoJsonUrl = (
+    mapType: MapChartLocation,
+    customUrl?: string,
+): string | null => {
+    if (mapType === MapChartLocation.CUSTOM) {
+        if (!customUrl) {
+
+            return null;
+        }
+        const isExternalUrl =
+            customUrl.startsWith('http://') || customUrl.startsWith('https://');
+        if (isExternalUrl) {
+            return `/api/v1/geojson-proxy?url=${encodeURIComponent(customUrl)}`;
+        }
+        return customUrl;
+    }
+
+    return builtinGeoJsonUrl(mapType); // SHUZI-PATCH
+};
+
+const getMapCenter = (mapType: MapChartLocation): [number, number] => {
+    switch (mapType) {
+        case MapChartLocation.USA:
+            return [39.8283, -98.5795];
+        case MapChartLocation.EUROPE:
+            return [54.526, 15.2551];
+        case MapChartLocation.WORLD:
+        default:
+            return [20, 0];
+    }
+};
+
+const getMapZoom = (mapType: MapChartLocation): number => {
+    switch (mapType) {
+        case MapChartLocation.USA:
+            return 4;
+        case MapChartLocation.EUROPE:
+            return 4;
+        case MapChartLocation.WORLD:
+        default:
+            return 2;
+    }
+};
+
+const CARTO_ATTRIBUTION =
+    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+
+export const getTileConfig = (
+    background: MapTileBackground | undefined,
+): TileConfig => {
+    switch (background) {
+        case MapTileBackground.NONE:
+            return {
+                url: null,
+                attribution: '',
+            };
+
+
+
+        case MapTileBackground.SATELLITE:
+            return {
+                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                attribution:
+                    'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+            };
+
+        case MapTileBackground.LIGHT:
+            return {
+                url: '/map-tiles/light/{z}/{x}/{y}.png',
+                isProxied: true,
+                attribution: CARTO_ATTRIBUTION,
+            };
+
+        case MapTileBackground.DARK:
+            return {
+                url: '/map-tiles/dark/{z}/{x}/{y}.png',
+                isProxied: true,
+                attribution: CARTO_ATTRIBUTION,
+            };
+
+        case MapTileBackground.VOYAGER:
+            return {
+                url: '/map-tiles/voyager/{z}/{x}/{y}.png',
+                isProxied: true,
+                attribution: CARTO_ATTRIBUTION,
+            };
+
+        case MapTileBackground.OPENSTREETMAP:
+        default:
+            return {
+                url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                attribution:
+                    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            };
+    }
+};
+
+const useLeafletMapConfig = ({
+    isInDashboard: _isInDashboard,
+}: Args): LeafletMapConfig | null => {
+    const { visualizationConfig, resultsData, itemsMap } =
+        useVisualizationContext();
+    const theme = useMantineTheme();
+    const colorScheme = useComputedColorScheme();
+
+    const chartConfig = useMemo(() => {
+        if (!isMapVisualizationConfig(visualizationConfig)) return null;
+        return visualizationConfig.chartConfig;
+    }, [visualizationConfig]);
+
+    return useMemo(() => {
+        if (!chartConfig) return null;
+
+        const {
+            mapType: configMapType,
+            customGeoJsonUrl,
+            locationType,
+            latitudeFieldId,
+            longitudeFieldId,
+            locationFieldId,
+            geoJsonPropertyKey: configGeoJsonPropertyKey,
+            valueFieldId,
+            colorRange,
+            defaultZoom,
+            defaultCenterLat,
+            defaultCenterLon,
+            minBubbleSize,
+            maxBubbleSize,
+            sizeFieldId,
+            heatmapConfig,
+            hexbinConfig,
+            tileBackground,
+            darkModeTileBackground,
+            backgroundColor,
+            noDataColor,
+            dataLayerOpacity,
+            showLegend,
+            colorOverrides: configColorOverrides,
+            fieldConfig,
+        } = chartConfig.validConfig || {};
+
+
+        const isLatLonField = (fieldId: string): boolean => {
+
+            if (fieldId === latitudeFieldId || fieldId === longitudeFieldId) {
+                return true;
+            }
+
+            const item = itemsMap?.[fieldId];
+            if (!item) return false;
+            const label = getItemLabelWithoutTableName(item).toLowerCase();
+            return (
+                label === 'lat' ||
+                label === 'latitude' ||
+                label === 'lon' ||
+                label === 'long' ||
+                label === 'longitude'
+            );
+        };
+
+
+        const tooltipFields: TooltipFieldInfo[] = itemsMap
+            ? Object.entries(itemsMap)
+                  .filter(([fieldId]) => !isLatLonField(fieldId))
+                  .map(([fieldId, item]) => {
+                      const config: MapFieldConfig | undefined =
+                          fieldConfig?.[fieldId];
+
+                      const defaultLabel = getItemLabelWithoutTableName(item);
+                      const label = config?.label || defaultLabel;
+
+                      const visible = config?.visible !== false;
+                      return { fieldId, label, visible };
+                  })
+            : [];
+
+        const mapType = configMapType || MapChartLocation.WORLD;
+        const isLatLong =
+            !locationType ||
+            locationType === MapChartType.SCATTER ||
+            locationType === MapChartType.HEATMAP ||
+            locationType === MapChartType.HEXBIN;
+
+        let scatterData: ScatterPoint[] | null = null;
+        let regionData: RegionData[] | null = null;
+
+        if (resultsData?.rows && resultsData.rows.length > 0) {
+            if (isLatLong) {
+
+                const mappedData = resultsData.rows
+                    .map((row) => {
+                        if (!latitudeFieldId || !longitudeFieldId) return null;
+
+                        const lat = Number(row[latitudeFieldId]?.value.raw);
+                        const lon = Number(row[longitudeFieldId]?.value.raw);
+
+
+                        const rawValue = valueFieldId
+                            ? row[valueFieldId]?.value.raw
+                            : 1;
+                        const numericValue = Number(rawValue);
+
+                        const isNumeric =
+                            rawValue !== null &&
+                            rawValue !== undefined &&
+                            rawValue !== '' &&
+                            !isNaN(numericValue);
+                        const value = isNumeric ? numericValue : null;
+                        const displayValue = valueFieldId
+                            ? (row[valueFieldId]?.value.formatted ??
+                              row[valueFieldId]?.value.raw ??
+                              rawValue)
+                            : 1;
+
+
+                        const sizeValue = sizeFieldId
+                            ? Number(row[sizeFieldId]?.value.raw)
+                            : 1;
+
+                        if (isNaN(lat) || isNaN(lon)) return null;
+
+                        return {
+                            lat,
+                            lon,
+                            value,
+                            stringValue:
+                                !isNumeric &&
+                                rawValue !== null &&
+                                rawValue !== undefined &&
+                                rawValue !== ''
+                                    ? String(rawValue)
+                                    : null,
+                            displayValue,
+                            sizeValue: isNaN(sizeValue) ? 1 : sizeValue,
+                            rowData: row as Record<string, any>,
+                        };
+                    })
+                    .filter((d): d is NonNullable<typeof d> => d !== null);
+                scatterData = mappedData;
+            } else {
+
+                regionData = resultsData.rows
+                    .map((row) => {
+                        if (!locationFieldId) return null;
+
+                        const locationName = String(
+                            row[locationFieldId]?.value.raw || '',
+                        );
+                        const rawRegionValue = valueFieldId
+                            ? row[valueFieldId]?.value.raw
+                            : 1;
+                        const numericRegionValue = Number(rawRegionValue);
+                        const isRegionValueNumeric =
+                            rawRegionValue !== null &&
+                            rawRegionValue !== undefined &&
+                            rawRegionValue !== '' &&
+                            !isNaN(numericRegionValue);
+
+                        if (!locationName) return null;
+
+                        return {
+                            name: locationName,
+                            value: isRegionValueNumeric
+                                ? numericRegionValue
+                                : 0,
+                            stringValue:
+                                !isRegionValueNumeric &&
+                                rawRegionValue !== null &&
+                                rawRegionValue !== undefined &&
+                                rawRegionValue !== ''
+                                    ? String(rawRegionValue)
+                                    : null,
+                            rowData: row as Record<string, any>,
+                        };
+                    })
+                    .filter((d): d is RegionData => d !== null);
+            }
+        }
+
+
+        const hasSavedExtent =
+            defaultCenterLat !== undefined && defaultCenterLon !== undefined;
+        const defaultCenter = getMapCenter(mapType);
+        const extent: MapExtent = {
+            lat: hasSavedExtent ? defaultCenterLat : defaultCenter[0],
+            lng: hasSavedExtent ? defaultCenterLon : defaultCenter[1],
+            zoom: defaultZoom ?? getMapZoom(mapType),
+        };
+
+
+        let valueRange: {
+            min: number;
+            max: number;
+            formattedMin: string;
+            formattedMax: string;
+        } | null = null;
+        let sizeRange: {
+            min: number;
+            max: number;
+            formattedMin: string;
+            formattedMax: string;
+        } | null = null;
+        if (scatterData && scatterData.length > 0) {
+
+            let minPoint: (ScatterPoint & { value: number }) | null = null;
+            let maxPoint: (ScatterPoint & { value: number }) | null = null;
+            let minSizePoint = scatterData[0];
+            let maxSizePoint = scatterData[0];
+
+            for (const point of scatterData) {
+
+                if (point.sizeValue < minSizePoint.sizeValue)
+                    minSizePoint = point;
+                if (point.sizeValue > maxSizePoint.sizeValue)
+                    maxSizePoint = point;
+
+
+                if (point.value !== null) {
+                    if (!minPoint || point.value < minPoint.value) {
+                        minPoint = point as ScatterPoint & { value: number };
+                    }
+                    if (!maxPoint || point.value > maxPoint.value) {
+                        maxPoint = point as ScatterPoint & { value: number };
+                    }
+                }
+            }
+
+
+
+            if (minPoint && maxPoint && valueFieldId) {
+                valueRange = {
+                    min: Math.min(minPoint.value, 0),
+                    max: Math.max(maxPoint.value, 1),
+                    formattedMin: String(minPoint.displayValue),
+                    formattedMax: String(maxPoint.displayValue),
+                };
+            }
+
+
+            if (sizeFieldId) {
+                const formattedMinSize =
+                    minSizePoint.rowData[sizeFieldId]?.value?.formatted ??
+                    String(minSizePoint.sizeValue);
+                const formattedMaxSize =
+                    maxSizePoint.rowData[sizeFieldId]?.value?.formatted ??
+                    String(maxSizePoint.sizeValue);
+                sizeRange = {
+                    min: Math.min(minSizePoint.sizeValue, 0),
+                    max: Math.max(maxSizePoint.sizeValue, 1),
+                    formattedMin: formattedMinSize,
+                    formattedMax: formattedMaxSize,
+                };
+            }
+        } else if (regionData && regionData.length > 0 && valueFieldId) {
+
+            let minRegion = regionData[0];
+            let maxRegion = regionData[0];
+            for (const region of regionData) {
+                if (region.value < minRegion.value) minRegion = region;
+                if (region.value > maxRegion.value) maxRegion = region;
+            }
+            valueRange = {
+                min: minRegion.value,
+                max: maxRegion.value,
+                formattedMin:
+                    minRegion.rowData[valueFieldId]?.value?.formatted ??
+                    String(minRegion.value),
+                formattedMax:
+                    maxRegion.rowData[valueFieldId]?.value?.formatted ??
+                    String(maxRegion.value),
+            };
+        }
+
+
+        let valueFieldLabel: string | null = null;
+        if (valueFieldId && itemsMap?.[valueFieldId]) {
+            const customLabel = fieldConfig?.[valueFieldId]?.label;
+            if (customLabel) {
+                valueFieldLabel = customLabel;
+            } else {
+                valueFieldLabel = getItemLabelWithoutTableName(
+                    itemsMap[valueFieldId],
+                );
+            }
+        }
+
+
+        let sizeFieldLabel: string | null = null;
+        if (sizeFieldId && itemsMap?.[sizeFieldId]) {
+            const customLabel = fieldConfig?.[sizeFieldId]?.label;
+            if (customLabel) {
+                sizeFieldLabel = customLabel;
+            } else {
+                sizeFieldLabel = getItemLabelWithoutTableName(
+                    itemsMap[sizeFieldId],
+                );
+            }
+        }
+
+
+        const valueItem = valueFieldId ? itemsMap?.[valueFieldId] : undefined;
+        const isCategoricalColor = !!valueItem && !isNumericItem(valueItem);
+
+
+        let uniqueStringValues: string[] | null = null;
+        if (isCategoricalColor) {
+            const seen = new Set<string>();
+            const data = scatterData ?? regionData ?? [];
+            for (const point of data) {
+                if (point.stringValue && !seen.has(point.stringValue)) {
+                    seen.add(point.stringValue);
+                }
+            }
+            uniqueStringValues = Array.from(seen).sort();
+        }
+
+        const colorOverrides = configColorOverrides ?? {};
+
+        return {
+            scatterData,
+            regionData,
+            isLatLong,
+            locationType: locationType || MapChartType.SCATTER,
+            mapType,
+            geoJsonUrl: getGeoJsonUrl(mapType, customGeoJsonUrl),
+
+
+
+            geoJsonPropertyKey: (() => {
+
+                if (mapType === MapChartLocation.CUSTOM) {
+                    return configGeoJsonPropertyKey || 'name';
+                }
+
+
+                const usaValidKeys = ['code', 'name'];
+                const worldValidKeys = [
+                    'ISO3166-1-Alpha-3',
+                    'ISO3166-1-Alpha-2',
+                    'name',
+                ];
+
+                if (mapType === MapChartLocation.USA) {
+                    if (
+                        configGeoJsonPropertyKey &&
+                        usaValidKeys.includes(configGeoJsonPropertyKey)
+                    ) {
+                        return configGeoJsonPropertyKey;
+                    }
+                    return 'code';
+                }
+
+                if (
+                    configGeoJsonPropertyKey &&
+                    worldValidKeys.includes(configGeoJsonPropertyKey)
+                ) {
+                    return configGeoJsonPropertyKey;
+                }
+                return 'ISO3166-1-Alpha-3';
+            })(),
+            extent,
+            hasSavedExtent,
+            colors: {
+                primary: colorRange?.[0] || theme.colors.blue[6],
+                scale: colorRange || [
+                    theme.colors.blue[1],
+                    theme.colors.blue[3],
+                    theme.colors.blue[5],
+                    theme.colors.blue[7],
+                    theme.colors.blue[9],
+                ],
+            },
+            minBubbleSize: minBubbleSize ?? 2,
+            maxBubbleSize: maxBubbleSize ?? 8,
+            sizeRange,
+            sizeFieldLabel,
+            heatmapConfig: {
+                radius: heatmapConfig?.radius ?? 25,
+                blur: heatmapConfig?.blur ?? 15,
+                opacity: heatmapConfig?.opacity ?? 0.6,
+            },
+            hexbinConfig: {
+                opacity: hexbinConfig?.opacity ?? 0.7,
+                sizingMode:
+                    hexbinConfig?.sizingMode ?? MapHexbinSizingMode.DYNAMIC,
+                fixedResolution: hexbinConfig?.fixedResolution ?? 4,
+                valueBasis:
+                    hexbinConfig?.valueBasis ?? MapHexbinValueBasis.COUNT,
+                aggregation:
+                    hexbinConfig?.aggregation ?? MapHexbinAggregation.SUM,
+                showEmptyBins: hexbinConfig?.showEmptyBins ?? false,
+                emptyBinColor: hexbinConfig?.emptyBinColor ?? null,
+            },
+            tile: getTileConfig(
+                colorScheme === 'dark'
+                    ? (darkModeTileBackground ?? MapTileBackground.DARK)
+                    : tileBackground,
+            ),
+            tileBackground:
+                colorScheme === 'dark'
+                    ? (darkModeTileBackground ?? MapTileBackground.DARK)
+                    : (tileBackground ?? MapTileBackground.OPENSTREETMAP),
+            backgroundColor: backgroundColor ?? null,
+            noDataColor: noDataColor ?? '#f3f3f3',
+            dataLayerOpacity: dataLayerOpacity ?? 0.7,
+            showLegend: showLegend ?? false,
+            valueRange,
+            valueFieldLabel,
+            locationFieldId: locationFieldId ?? null,
+            tooltipFields,
+            isCategoricalColor,
+            uniqueStringValues,
+            colorOverrides,
+        };
+    }, [chartConfig, resultsData, theme, itemsMap, colorScheme]);
+};
+
+export default useLeafletMapConfig;

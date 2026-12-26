@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN" data-style="dark-board">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>项目进度总览</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_regions": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_develop_projects",
+      "view": "project_overview",
+      "query": {
+        "measures": [
+          "project_overview.project_count"
+        ],
+        "dimensions": [
+          "project_overview.region"
+        ],
+        "order": [
+          [
+            "project_overview.region",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_building": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_develop_projects",
+      "view": "project_overview",
+      "query": {
+        "measures": [
+          "project_overview.project_count"
+        ],
+        "filters": [
+          {
+            "member": "project_overview.stage",
+            "operator": "notEquals",
+            "values": [
+              "竣工招商"
+            ]
+          },
+          {
+            "member": "project_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "q_monthly": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_develop_progress",
+      "view": "progress_overview",
+      "query": {
+        "measures": [
+          "progress_overview.actual_progress",
+          "progress_overview.planned_progress",
+          "progress_overview.progress_gap",
+          "progress_overview.pre_lease_rate"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "progress_overview.month_end",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "progress_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "progress_overview.month_end",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_stages": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_develop_projects",
+      "view": "project_overview",
+      "query": {
+        "measures": [
+          "project_overview.project_count",
+          "project_overview.investment_total"
+        ],
+        "dimensions": [
+          "project_overview.stage"
+        ],
+        "filters": [
+          {
+            "member": "project_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "project_overview.project_count",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_projects": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_develop_progress",
+      "view": "progress_overview",
+      "query": {
+        "measures": [
+          "progress_overview.planned_progress",
+          "progress_overview.actual_progress",
+          "progress_overview.progress_gap",
+          "progress_overview.pre_lease_rate"
+        ],
+        "dimensions": [
+          "progress_overview.project_name",
+          "progress_overview.region",
+          "progress_overview.stage"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "progress_overview.month_end",
+            "dateRange": {
+              "$param": "month"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "progress_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "progress_overview.progress_gap",
+            "asc"
+          ]
+        ]
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">项目进度总览</h1><div class="sz-subtitle">截至 {{最新月}} 月末 · 组合进度按预算总投资加权，口径定义在语义模型里，按你能看的区域显示 · 进度和预租率看区间最后一个月，项目阶段是当前状态</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="月份" data-label="月份" data-param="period" data-precision="month" data-range="{{最新月-11}}~{{最新月}}" data-min="{{最新月-23}}" data-max="{{最新月}}" data-presets="none" data-end-param="month"></section>
+    <section data-sz="filter@1" data-card="f_region" data-card-title="区域" data-label="区域" data-param="region" data-mode="chips" data-query="q_regions" data-field="project_overview.region"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_building" data-card-title="在建项目" data-query="q_building" data-value="project_overview.project_count" data-format="number" data-unit="个" data-description="拿地、设计、施工阶段（不含竣工招商）"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_actual" data-card-title="加权实际进度" data-query="q_monthly" data-x="progress_overview.month_end" data-y="progress_overview.actual_progress" data-format="percent" data-kind="line" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_gap" data-card-title="进度偏差（实际 − 计划）" data-query="q_monthly" data-x="progress_overview.month_end" data-y="progress_overview.progress_gap" data-format="percent" data-kind="line" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_prelease" data-card-title="预租率" data-query="q_monthly" data-x="progress_overview.month_end" data-y="progress_overview.pre_lease_rate" data-format="percent" data-kind="line" data-compare-label="较上月"></section>
+    <section class="sz-col-8" data-sz="trend@1" data-card="t_progress" data-card-title="各月计划与实际进度" data-query="q_monthly" data-x="progress_overview.month_end" data-y="progress_overview.planned_progress,progress_overview.actual_progress" data-area="false" data-format="percent"></section>
+    <section class="sz-col-4" data-sz="bar@1" data-card="b_stages" data-card-title="各阶段项目（当前）" data-query="q_stages" data-x="project_overview.stage" data-y="project_overview.project_count" data-format="number" data-highlight="max"></section>
+    <section class="sz-col-12" data-sz="table@1" data-card="t_projects" data-card-title="止月各项目进度（偏差从落后最多排起）" data-query="q_projects" data-columns="progress_overview.project_name,progress_overview.region,progress_overview.stage,progress_overview.planned_progress,progress_overview.actual_progress,progress_overview.progress_gap,progress_overview.pre_lease_rate" data-percents="progress_overview.planned_progress,progress_overview.actual_progress,progress_overview.progress_gap,progress_overview.pre_lease_rate" data-badges="progress_overview.stage" data-page-size="12"></section>
+  </div>
+</main>
+</body>
+</html>

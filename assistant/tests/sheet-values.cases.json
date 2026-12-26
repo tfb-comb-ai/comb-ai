@@ -1,0 +1,85 @@
+{
+  "_doc": "查询结果写进表格的一格（前端 sources.ts 的 cellOf、助手 craft_catalog.cell_of 共用）：金额等十进制字符串写成数，时间维度的时间戳按粒度写成看得懂的文字，别的照原样（文字）。",
+  "cases": [
+    {
+      "column": "v.amount",
+      "value": "2108129.980000",
+      "out": 2108129.98
+    },
+    {
+      "column": "v.count",
+      "value": "107",
+      "out": 107
+    },
+    {
+      "column": "v.code",
+      "value": "00123",
+      "out": "00123"
+    },
+    {
+      "column": "v.rate",
+      "value": "-0.0560",
+      "out": -0.056
+    },
+    {
+      "column": "v.region",
+      "value": "华东",
+      "out": "华东"
+    },
+    {
+      "column": "v.day.month",
+      "value": "2025-10-01T00:00:00.000",
+      "out": "2025-10"
+    },
+    {
+      "column": "v.day.quarter",
+      "value": "2025-10-01T00:00:00.000",
+      "out": "2025Q4"
+    },
+    {
+      "column": "v.day.year",
+      "value": "2025-01-01T00:00:00.000",
+      "out": "2025"
+    },
+    {
+      "column": "v.day.day",
+      "value": "2025-10-07T00:00:00.000",
+      "out": "2025-10-07"
+    },
+    {
+      "column": "v.day.week",
+      "value": "2025-10-06T00:00:00.000",
+      "out": "2025-10-06"
+    },
+    {
+      "column": "v.day.hour",
+      "value": "2025-10-06T13:00:00.000",
+      "out": "2025-10-06T13:00:00.000"
+    },
+    {
+      "column": "v.day.hour",
+      "value": "2025-10-06T00:00:00.000",
+      "out": "2025-10-06T00:00:00.000"
+    },
+    {
+      "column": "v.created",
+      "value": "2025-10-06T00:00:00.000",
+      "out": "2025-10-06"
+    },
+    {
+      "column": "v.amount",
+      "value": null,
+      "out": null
+    },
+    {
+      "column": "v.flag",
+      "value": true,
+      "out": "true"
+    },
+    {
+      "column": "v.amount",
+      "value": 12.5,
+      "out": 12.5
+    }
+  ]
+}

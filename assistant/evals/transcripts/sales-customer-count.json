@@ -1,0 +1,17 @@
+{
+  "case_id": "sales-customer-count",
+  "final_text": "成交客户数为 120。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.customer_count"
+        ],
+        "dimensions": []
+      }
+    }
+  ],
+  "asked_user": false
+}

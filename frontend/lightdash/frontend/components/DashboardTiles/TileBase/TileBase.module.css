@@ -1,0 +1,210 @@
+.tileWrapper {
+    position: relative;
+    height: 100%;
+}
+
+.tileCard {
+    overflow: unset;
+    box-shadow: unset;
+
+    border: 1px solid
+        light-dark(var(--mantine-color-ldGray-2), var(--mantine-color-ldDark-2)) !important;
+
+    &[data-with-transparent-border='true'] {
+        border: 1px solid transparent !important;
+    }
+
+    &[data-with-edit-mode='true'] {
+        border: 1px dashed var(--mantine-color-blue-5) !important;
+    }
+
+    &[data-has-error='true'] {
+        border-style: dashed !important;
+        background: transparent !important;
+    }
+
+    &[data-with-shadow='true'] {
+        box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.03);
+    }
+}
+
+.dragHandleIcon {
+    cursor: grab;
+    &:active {
+        cursor: grabbing;
+    }
+}
+
+.tileTitle {
+    font-weight: inherit;
+    font-size: inherit;
+    line-height: inherit;
+
+    color: var(--mantine-color-foreground-0);
+    text-decoration: none;
+
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+
+    &[data-hidden='true'] {
+        display: none;
+    }
+
+    &:hover,
+    &[data-hovered='true'] {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 10;
+        white-space: normal;
+        overflow: visible;
+        outline: 4px solid var(--ld-color-tile);
+        background-color: var(--ld-color-tile);
+        color: var(--mantine-color-foreground-0);
+
+        &:is(a) {
+            color: var(--mantine-color-foreground-0) !important;
+            text-decoration: underline;
+        }
+    }
+
+    &:is(a) {
+        &:not([href]) {
+            cursor: default;
+            text-decoration: none;
+
+            &:hover {
+                text-decoration: none;
+            }
+        }
+    }
+}
+
+.headerContainer {
+    position: static;
+    /* SHUZI-PATCH */
+    margin-bottom: 6px;
+    line-height: 1.4;
+    min-height: 1lh;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: var(--mantine-radius-sm);
+
+    &[data-is-edit-mode='true'] {
+        &:hover {
+            cursor: grab;
+        }
+        &:active,
+        &:focus {
+            cursor: grabbing;
+        }
+    }
+
+    &[data-is-empty='true'] {
+        min-height: 0;
+        height: 0;
+        margin-bottom: 0;
+    }
+}
+
+.titleContainer {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 1lh;
+}
+
+.headerContainer[data-is-empty='true'] .titleContainer {
+    min-height: 0;
+}
+
+.tileTooltip[data-visible='false'] {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.tileTooltip:has(:focus-visible) {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+@media (hover: none), (width < $mantine-breakpoint-sm) {
+    .headerContainer {
+        flex-wrap: wrap;
+    }
+
+    .headerContainer[data-is-empty='true'][data-has-actions='true'] {
+        height: auto;
+        margin-bottom: 6px;
+    }
+
+    .titleContainer {
+        flex-basis: 140px;
+    }
+
+    .tileTooltip.tileTooltip {
+        position: static !important;
+        flex-shrink: 0;
+        padding: 0 !important;
+        border: 0;
+        max-width: 100%;
+        margin-left: auto;
+        opacity: 1;
+        pointer-events: auto;
+        box-shadow: none !important;
+    }
+
+    .tileTooltip > :global(.mantine-Group-root) {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 2px;
+    }
+
+    .tileTooltip :global(.mantine-ActionIcon-root) {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .tileTooltip :global(.mantine-ActionIcon-root svg) {
+        width: 20px !important;
+        height: 20px !important;
+    }
+}
+
+.chartContainer {
+    overflow: hidden;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 300px;
+
+    &[data-full-width='true'] {
+        /* SHUZI-PATCH */
+        margin: 0 -12px -12px -12px;
+    }
+}
+
+.tileCard[data-with-transparent-border='true'] .chartContainer[data-full-width='true'] {
+    margin: 0;
+}
+
+@media (width < $navigation-compact) {
+    .tileCard:not([data-with-transparent-border='true']):not(
+            :has(.chartContainer[data-full-width='true'])
+        ) {
+        padding: var(--mantine-spacing-xs) !important;
+    }
+}
+
+.tileTooltip,
+.dragHandleIcon {
+
+
+    z-index: calc(
+        var(--dashboard-tabs-zindex) + 1 - (var(--tabs-stuck, 0) * 2)
+    );
+}

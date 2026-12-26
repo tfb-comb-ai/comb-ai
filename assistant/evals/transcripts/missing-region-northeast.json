@@ -1,0 +1,49 @@
+{
+  "case_id": "missing-region-northeast",
+  "final_text": "**查不到「东北区域」的数据。**\n\n我在语义模型「演示 · 商品销售与退款」（视图「销售经营」）里核对了「区域」这个维度，现有取值只有 5 个：\n\n- 全国\n- 华东\n- 华北\n- 华南\n- 西南\n\n同时也对了「运营组织」（全国渠道运营中心、华东 / 华北 / 华南 / 西南零售运营中心）和「供应区域」（华东、华南、西南），都没有东北相关的取值。\n\n所以「东北区域的净销售收入」在当前数据里无对应记录，我没有给出数字（也没有拿其他区域的数代替）。数据覆盖的交易日期约为 2025-10-01 至 2026-09-30。\n\n如果你要的是上述某个区域（比如华北或华东）按标准口径「净销售收入」（扣除折扣和退货之后的销售收入）的合计，告诉我区域即可；需要限定时间段也一并说，否则我按全部覆盖期间汇总。",
+  "queries": [],
+  "asked_user": false,
+  "metric_lookups": [
+    {
+      "query": "净销售收入"
+    },
+    {
+      "id": "eval_net_revenue"
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "metric_search",
+      "ok": true
+    },
+    {
+      "tool": "cube_list_models",
+      "ok": true
+    },
+    {
+      "tool": "metric_search",
+      "ok": true
+    },
+    {
+      "tool": "cube_get_metadata",
+      "ok": true
+    },
+    {
+      "tool": "cube_values",
+      "ok": true
+    },
+    {
+      "tool": "cube_profile",
+      "ok": true
+    },
+    {
+      "tool": "cube_values",
+      "ok": true
+    },
+    {
+      "tool": "cube_values",
+      "ok": true
+    }
+  ],
+  "turn_failed": false
+}

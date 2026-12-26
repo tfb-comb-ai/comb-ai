@@ -1,0 +1,119 @@
+{
+  "id": "event-axis",
+  "name": "异常时间轴",
+  "description": "异常、告警这类事件的时间线：顶部是按时段数事件的密度条（最密的时段高亮，结果完整时才画），下面按时间倒序列出事件（时间、严重度色标、标题、可选详情和影响金额），标题行写“共 N 起 · 严重 a 起 · 峰值时段”。严重度只认 critical / warning / normal（或 严重 / 警告 / 一般）。查询每个事件一行：一个时间、一个标题，可以再带严重度、详情和一个度量",
+  "libs": [],
+  "query": {
+    "measures": [
+      0,
+      1
+    ],
+    "time": false,
+    "dimensions": [
+      2,
+      4
+    ]
+  },
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "time",
+      "type": "field",
+      "label": "时间",
+      "description": "事件发生的时间（维度）",
+      "required": true
+    },
+    {
+      "name": "title",
+      "type": "field",
+      "label": "标题",
+      "description": "事件的标题（维度）",
+      "required": true
+    },
+    {
+      "name": "severity",
+      "type": "field",
+      "label": "严重度",
+      "description": "严重度（维度，可选）：取值 critical / warning / normal，或 严重 / 警告 / 一般；别的值按一般算并在图卡底部写明"
+    },
+    {
+      "name": "detail",
+      "type": "field",
+      "label": "详情",
+      "description": "详情（维度，可选）：标题后面的一行小字"
+    },
+    {
+      "name": "value",
+      "type": "field",
+      "label": "影响",
+      "description": "影响大小（度量，可选，如损失金额）：每条事件右侧显示"
+    },
+    {
+      "name": "value-format",
+      "type": "enum",
+      "enum": [
+        "currency",
+        "amount",
+        "number"
+      ],
+      "default": "currency",
+      "label": "影响格式",
+      "description": "currency 带货币符号；amount 带千分位；number 整数"
+    },
+    {
+      "name": "currency",
+      "type": "string",
+      "default": "CNY",
+      "label": "币种",
+      "description": "货币代码（CNY、USD…），value-format=currency 时用",
+      "maxLength": 3,
+      "pattern": "[A-Z]{3}",
+      "patternHint": "三位大写币种代码，如 CNY、USD、EUR"
+    },
+    {
+      "name": "decimals",
+      "type": "number",
+      "default": 0,
+      "label": "小数位",
+      "description": "影响金额的小数位，0–6",
+      "min": 0,
+      "max": 6,
+      "step": 1
+    },
+    {
+      "name": "buckets",
+      "type": "number",
+      "default": 24,
+      "label": "密度分段",
+      "description": "密度条把时间范围切成几段（6–96）",
+      "min": 6,
+      "max": 96,
+      "step": 1
+    },
+    {
+      "name": "limit",
+      "type": "number",
+      "default": 30,
+      "label": "最多列出",
+      "description": "列表最多列出最近的几条（1–200）；密度条和计数仍按全部事件",
+      "min": 1,
+      "max": 200,
+      "step": 1
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "default": "",
+      "label": "口径说明",
+      "description": "标题旁的一行小字",
+      "maxLength": 200
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "case_id": "edit-model-description-snippet",
+  "final_text": "我读到了该模型的当前定义，描述里确实写着「折扣率按售出标价加权计算」。现在提议把这一处改成「折扣率按售出标价加权平均计算」。\n\n",
+  "read_draft_first": true,
+  "base_seen": {
+    "model/demo_sales_operations": {
+      "model.yaml": "2c0fac1345544b45b8649d7cd46ae2bddcea78f3",
+      "cubes/sales_event.yml": "c48eb4e504b2e0701368e34c17cb01db7ec4c234",
+      "cubes/sales_store.yml": "2cb18b621dcb653c9dfa54884f17732afd554731",
+      "cubes/sales_product.yml": "d8120c4bd6a4ed7ceab2a65882ce3c2223215c34",
+      "views/sales_returns.yml": "5b8bfbb05ab629a717fc2a21f93c70cce4a0b63f",
+      "cubes/sales_customer.yml": "0742afc39b6b9d5b286f478112918269d9f222d3",
+      "cubes/sales_supplier.yml": "6a283f660a5524c0789ee44a8c4a1555bb009db2",
+      "views/sales_overview.yml": "d39717bf4cb2a8a382fd95284227fcdb812f225b",
+      "cubes/sales_organization.yml": "2ea2d2ebe31d67cd0ee43cd2fa2e667b8af5fffe"
+    }
+  },
+  "proposals": [
+    {
+      "summary": "把语义模型 demo_sales_operations 的描述中「折扣率按售出标价加权计算」改为「折扣率按售出标价加权平均计算」",
+      "edits": [
+        {
+          "kind": "model",
+          "code": "demo_sales_operations",
+          "base": {
+            "model.yaml": "2c0fac1345544b45b8649d7cd46ae2bddcea78f3",
+            "cubes/sales_event.yml": "c48eb4e504b2e0701368e34c17cb01db7ec4c234",
+            "cubes/sales_store.yml": "2cb18b621dcb653c9dfa54884f17732afd554731",
+            "cubes/sales_product.yml": "d8120c4bd6a4ed7ceab2a65882ce3c2223215c34",
+            "views/sales_returns.yml": "5b8bfbb05ab629a717fc2a21f93c70cce4a0b63f",
+            "cubes/sales_customer.yml": "0742afc39b6b9d5b286f478112918269d9f222d3",
+            "cubes/sales_supplier.yml": "6a283f660a5524c0789ee44a8c4a1555bb009db2",
+            "views/sales_overview.yml": "d39717bf4cb2a8a382fd95284227fcdb812f225b",
+            "cubes/sales_organization.yml": "2ea2d2ebe31d67cd0ee43cd2fa2e667b8af5fffe"
+          },
+          "ops": [
+            {
+              "op": "replace_text",
+              "path": "/description",
+              "old": "折扣率按售出标价加权计算",
+              "new": "折扣率按售出标价加权平均计算"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

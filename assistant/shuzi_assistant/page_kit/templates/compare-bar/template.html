@@ -1,0 +1,27 @@
+<!-- 把 MODEL_ID / VIEW / VIEW.度量 / VIEW.维度 / VIEW.时间 换成 cube_get_metadata 里的真实名字；日期范围写绝对日期 -->
+<section class="sz-card sz-col-6" data-card="compare" data-card-title="对比标题">
+  <div class="sz-card-head"><h3 class="sz-card-title">对比标题</h3><span class="sz-card-sub">口径或时间范围</span></div>
+  <div class="sz-chart" data-chart></div>
+  <script>
+  (async function () {
+    var el = document.querySelector('[data-card="compare"] [data-chart]');
+    try {
+      var M = ["VIEW.度量"];
+      var D = "VIEW.维度";
+      var res = await shuzi.query({ model_id: "MODEL_ID", view: "VIEW", query: { measures: M, dimensions: [D], order: [[M[0], "desc"]], limit: 12 } }, { card: "compare" });
+      var rows = res.data;
+      if (!rows.length) { el.className = "sz-empty"; el.textContent = "这个范围内没有数据"; return; }
+      shuzi.chart(el).setOption({
+        tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: function (v) { return shuzi.format.amount(String(v), 2); } },
+        legend: { show: M.length > 1 },
+        xAxis: { type: "category", data: rows.map(function (r) { return r[D]; }), axisLabel: { interval: 0, hideOverlap: true } },
+        yAxis: { type: "value" },
+        series: M.map(function (m) { return { name: m.split(".").pop(), type: "bar", data: rows.map(function (r) { return Number(r[m]); }) }; })
+      });
+    } catch (error) {
+      el.className = "sz-error";
+      el.textContent = error.message;
+    }
+  })();
+  </script>
+</section>

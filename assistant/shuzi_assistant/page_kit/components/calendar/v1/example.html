@@ -1,0 +1,2 @@
+<script type="application/json" id="sz-queries">{"q_daily": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"], "timeDimensions": [{"dimension": "orders.day", "granularity": "day", "dateRange": "last 6 months"}], "limit": 1000}}}}</script>
+<section class="sz-col-12" data-sz="calendar@1" data-card="daily" data-card-title="每天的销售额" data-query="q_daily" data-date="orders.day" data-value="orders.gmv"></section>

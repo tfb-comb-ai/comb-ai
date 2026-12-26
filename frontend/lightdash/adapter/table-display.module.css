@@ -1,0 +1,29 @@
+.scope table {
+  font-size: var(--shuzi-table-font-size);
+  line-height: var(--shuzi-table-line-height);
+}
+
+.scope table th,
+.scope table thead td {
+  white-space: pre;
+}
+
+
+.scope table th,
+.scope table thead td,
+.scope table tbody tr[data-index] > td,
+.scope table tfoot td {
+  font-size: var(--shuzi-table-font-size) !important;
+  line-height: var(--shuzi-table-line-height) !important;
+  padding: var(--shuzi-table-padding-y) var(--shuzi-table-padding-x) !important;
+  height: var(--shuzi-table-row-height) !important;
+  box-sizing: border-box;
+}
+
+.scope table th :is(div, span),
+.scope table thead td :is(div, span),
+.scope table tbody tr[data-index] > td :is(div, span),
+.scope table tfoot td :is(div, span) {
+  font-size: inherit !important;
+  line-height: inherit !important;
+}

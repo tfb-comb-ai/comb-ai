@@ -1,0 +1,293 @@
+.table {
+    --lt-border-color: var(--mantine-color-ldGray-3);
+
+    --lt-shadow-color: rgba(17, 20, 24, 0.075);
+    --lt-selected-bg: var(--mantine-color-blue-2);
+    --lt-selected-border: var(--mantine-color-blue-4);
+    --lt-copying-bg: var(--mantine-color-blue-3);
+
+    border-collapse: initial;
+    border-spacing: 0;
+
+    border-radius: 4px;
+
+    margin: 0;
+    padding: 0;
+}
+
+:global([data-mantine-color-scheme='dark']) .table {
+    --lt-selected-bg: var(--mantine-color-blue-9);
+    --lt-selected-border: var(--mantine-color-blue-5);
+    --lt-copying-bg: var(--mantine-color-blue-8);
+}
+
+
+.table th,
+.table td {
+    transition-duration: 200ms;
+    transition-property: box-shadow, background-color;
+    transition-timing-function: ease-out;
+
+    box-shadow: inset -1px -1px 0 0 var(--lt-border-color);
+}
+
+.table th:hover,
+.table td:hover {
+    box-shadow: inset -1px -1px 0 0 var(--lt-border-color) !important;
+    background-color: var(--mantine-color-ldGray-1);
+    transition: background-color 200ms ease-in-out;
+}
+
+
+.table > *:first-child > *:first-child > * {
+    box-shadow: inset -1px -1px 0 0 var(--lt-border-color);
+}
+
+
+.table > *:first-child > *:first-child > *:first-child {
+    box-shadow: inset -1px -1px 0 0 var(--lt-border-color);
+}
+
+
+.table > *:first-child > *:first-child > *:last-child {
+    box-shadow: inset 0 -1px 0 0 var(--lt-border-color);
+}
+
+.table > *:first-child > *:first-child > *:last-child:hover {
+    box-shadow: inset 0 -1px 0 0 var(--lt-border-color) !important;
+}
+
+
+.table > * > tr > *:first-child {
+    box-shadow: inset -1px -1px 0 0 var(--lt-border-color);
+}
+
+
+.table > * > tr > *:last-child {
+    box-shadow: inset 0 -1px 0 0 var(--lt-border-color);
+}
+
+.table > * > tr > *:last-child:hover {
+    box-shadow: inset 0 -1px 0 0 var(--lt-border-color) !important;
+}
+
+
+.table > tbody:last-child > *:last-child > * {
+    box-shadow: inset -1px 0 0 0 var(--lt-border-color);
+}
+
+.table > tbody:last-child > *:last-child > *:hover {
+    box-shadow: inset -1px 0 0 0 var(--lt-border-color) !important;
+}
+
+
+.table > tbody:last-child > *:last-child > *:last-child {
+    box-shadow: none;
+}
+
+.table > tbody:last-child > *:last-child > *:last-child:hover {
+    box-shadow: none !important;
+}
+
+
+.table > tfoot:last-child > *:last-child > * {
+    box-shadow: inset -1px 0 0 0 var(--lt-border-color);
+}
+
+.table > tfoot:last-child > *:last-child > *:hover {
+    box-shadow: inset -1px 0 0 0 var(--lt-border-color) !important;
+}
+
+
+.table > tfoot:last-child > *:last-child > *:last-child {
+    box-shadow: none;
+}
+
+.table > tfoot:last-child > *:last-child > *:last-child:hover {
+    box-shadow: none !important;
+}
+
+
+
+.section[data-section-type='head'][data-sticky='true'] tr:last-child {
+    transition: box-shadow 500ms ease;
+    box-shadow: none;
+}
+
+.section[data-section-type='head'][data-sticky='true'][data-shadow='true']
+    tr:last-child {
+    box-shadow: 0 4px 4px 0 var(--lt-shadow-color);
+}
+
+.section[data-section-type='footer'][data-sticky='true'] tr:first-child {
+    transition: box-shadow 500ms ease;
+    box-shadow: none;
+}
+
+.section[data-section-type='footer'][data-sticky='true'][data-shadow='true']
+    tr:first-child {
+    box-shadow:
+        0 -4px 4px 0 var(--lt-shadow-color),
+        0 -1px 0 0 var(--lt-border-color);
+}
+
+.sectionSticky[data-section-type='head'] {
+    top: 0;
+    position: sticky;
+    z-index: 110;
+}
+
+.sectionSticky[data-section-type='footer'] {
+    bottom: 0;
+    position: sticky;
+    z-index: 110;
+}
+
+
+
+.row {
+    background-color: var(--mantine-color-background-0);
+}
+
+.section[data-section-type='body'] .row:hover {
+
+    background-color: color-mix(
+        in srgb,
+        var(--mantine-color-ldGray-0) 50%,
+        transparent
+    );
+}
+
+.rowSticky {
+    position: sticky;
+    z-index: 1;
+}
+
+.section[data-section-type='head'] .rowSticky {
+    top: var(--lt-sticky-offset);
+}
+
+.section[data-section-type='footer'] .rowSticky {
+    bottom: var(--lt-sticky-offset);
+}
+
+
+
+.cell {
+    position: relative;
+
+    padding-left: var(--mantine-spacing-sm);
+    padding-right: var(--mantine-spacing-sm);
+
+    height: var(--lt-cell-height);
+
+    text-align: left;
+    white-space: pre;
+
+    font-family: var(--lightdash-table-font);
+    font-feature-settings: 'tnum';
+    font-weight: 400;
+    font-size: 13px;
+
+    color: var(--mantine-color-ldGray-9);
+}
+
+.cellHead {
+    font-weight: 500;
+    background-color: var(--mantine-color-ldGray-0);
+}
+
+.withMinimalWidth {
+    width: 1%;
+}
+
+.withLargeContent {
+    text-overflow: ellipsis;
+    overflow: hidden;
+    max-width: 300px;
+    white-space: pre;
+}
+
+.withLargeContent:hover,
+.withLargeContent[data-is-selected='true'] {
+    overflow: visible;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    min-width: 300px;
+}
+
+.withAlignRight {
+    text-align: right;
+}
+
+.withBoldFont {
+    font-weight: 600;
+}
+
+.cfBold {
+    font-weight: 700;
+}
+
+.cfItalic {
+    font-style: italic;
+}
+
+
+.withUrls {
+    text-decoration: underline dotted;
+}
+
+.cfUnderline {
+    text-decoration: underline;
+}
+
+.withCopying {
+    background-color: var(--lt-copying-bg);
+    box-shadow:
+        inset 0 0 0 1px var(--lt-selected-border),
+        inset 0 0 1px 0 var(--lt-selected-border) !important;
+}
+
+.withColor {
+    color: var(--lt-cell-color);
+}
+
+.withInteractions {
+    cursor: pointer;
+}
+
+.withInteractions:hover,
+.withInteractions[data-is-selected='true'] {
+    background-color: var(--lt-selected-bg);
+    box-shadow:
+        inset 0 0 0 1px var(--lt-selected-border),
+        inset 0 0 1px 0 var(--lt-selected-border) !important;
+}
+
+.withBackground {
+    background-color: var(--lt-cell-bg);
+    box-shadow:
+        inset 0 0 0 1px var(--lt-cell-bg-border),
+        inset 0 0 1px 0 var(--lt-cell-bg-border-selected) !important;
+}
+
+.withBackground:hover,
+.withBackground[data-is-selected='true'] {
+    background-color: var(--lt-cell-bg-selected);
+    box-shadow:
+        inset 0 0 0 1px var(--lt-cell-bg-border-selected),
+        inset 0 0 1px 0 var(--lt-cell-bg-border-selected) !important;
+}
+
+.cellSticky {
+    position: sticky;
+    z-index: 1;
+}
+
+.section[data-section-type='head'] .cellSticky {
+    top: var(--lt-sticky-offset);
+}
+
+.section[data-section-type='footer'] .cellSticky {
+    bottom: var(--lt-sticky-offset);
+}

@@ -1,0 +1,7 @@
+
+[data-layout="strip"]>[data-sz-body]{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+[data-layout="strip"] .sz-card-head{margin:0}
+[data-layout="strip"] .sz-kpi-group{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px 18px}
+[data-layout="strip"] .sz-kpi-group>div{display:flex;align-items:baseline;gap:6px}
+[data-layout="strip"] .sz-kpi-group .sz-kpi-label{margin:0;font-size:12px}
+[data-layout="strip"] .sz-kpi-group .sz-kpi-value{font-size:14px;font-weight:600}

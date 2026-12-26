@@ -1,0 +1,7 @@
+# 构建上下文是仓库根（docker build -f docker/cube-agent/Dockerfile .）：只放进镜像里要的四个文件。
+# 不写的话整个仓库（node_modules、.venv、数据目录）都会被送进构建上下文。
+*
+!cube/cube.js
+!cube/runtime/agent.mjs
+!cube/runtime/start.sh
+!cube/runtime/init.sh

@@ -1,0 +1,30 @@
+<!-- 把 MODEL_ID / VIEW / VIEW.度量 / VIEW.维度 / VIEW.时间 换成 cube_get_metadata 里的真实名字；日期范围写绝对日期 -->
+<section class="sz-card sz-col-12" data-card="detail" data-card-title="明细标题">
+  <div class="sz-card-head"><h3 class="sz-card-title">明细标题</h3><span class="sz-card-sub">口径或时间范围</span></div>
+  <table class="sz-table"><thead><tr><th>维度一</th><th class="sz-num">度量一</th></tr></thead><tbody data-rows></tbody></table>
+  <script>
+  (async function () {
+    var body = document.querySelector('[data-card="detail"] [data-rows]');
+    var cell = function (text, cls) { var td = document.createElement("td"); if (cls) td.className = cls; td.textContent = text; return td; };
+    try {
+      var D = ["VIEW.维度"];
+      var M = ["VIEW.度量"];
+      var res = await shuzi.query({ model_id: "MODEL_ID", view: "VIEW", query: { measures: M, dimensions: D, order: [[M[0], "desc"]], limit: 200 } }, { card: "detail" });
+      res.data.forEach(function (r) {
+        var tr = document.createElement("tr");
+        D.forEach(function (d) { tr.append(cell(r[d] == null ? "（空）" : r[d])); });
+        M.forEach(function (m) {
+          // annotation 里 format 是 percent 的度量显示成百分比，其余按金额 / 数量
+          var meta = (res.annotation.measures || {})[m] || {};
+          tr.append(cell(r[m] == null ? "—" : meta.format === "percent" ? shuzi.format.percent(r[m]) : shuzi.format.amount(r[m], 2), "sz-num"));
+        });
+        body.append(tr);
+      });
+      if (!res.data.length) body.innerHTML = '<tr><td class="sz-empty" colspan="9">这个范围内没有数据</td></tr>';
+    } catch (error) {
+      body.innerHTML = '<tr><td class="sz-error" colspan="9"></td></tr>';
+      body.querySelector("td").textContent = error.message;
+    }
+  })();
+  </script>
+</section>

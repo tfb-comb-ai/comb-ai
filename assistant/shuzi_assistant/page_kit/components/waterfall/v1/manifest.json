@@ -1,0 +1,84 @@
+{
+  "id": "waterfall",
+  "name": "增减贡献瀑布图",
+  "description": "一串增减项怎样一步步累加成合计（利润构成、变化归因）。查询每个增减项一行、一个可正可负的度量，按查询返回的顺序画；每一项的数在查询里算好",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      1,
+      1
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "name",
+      "type": "field",
+      "required": true,
+      "label": "增减项",
+      "description": "每一项的名字（维度）"
+    },
+    {
+      "name": "value",
+      "type": "field",
+      "required": true,
+      "label": "数值",
+      "description": "每一项的增减额（度量，可正可负）"
+    },
+    {
+      "name": "total-label",
+      "type": "string",
+      "default": "合计",
+      "label": "合计的名字",
+      "description": "最后那根合计柱的名字；写空就不画合计",
+      "maxLength": 20
+    },
+    {
+      "name": "start",
+      "type": "number",
+      "default": 0,
+      "label": "起点值",
+      "description": "第一根从多少起（期初值）；0 = 从零累计。不是 0 时最前面多一根期初柱，合计 = 起点值 + 各项"
+    },
+    {
+      "name": "start-field",
+      "type": "field",
+      "label": "起点值字段",
+      "description": "起点值从查询里取：这个度量在返回各行上的合计或第一行（见 start-pick；期初值和增减项在同一个查询里时用它，不用把数抄进页面）；写了就不看 start。只在查询结果完整时出数。期初度量不按增减项拆、每行都是总数时配 start-pick=first，否则会被加行数次"
+    },
+    {
+      "name": "start-pick",
+      "type": "enum",
+      "enum": [
+        "sum",
+        "first"
+      ],
+      "default": "sum",
+      "label": "起点值怎么取",
+      "description": "sum = start-field 在各行上相加（每行是那一项自己的期初）；first = 取第一行（期初度量不按增减项拆、每行都是同一个总数时用）"
+    },
+    {
+      "name": "start-label",
+      "type": "string",
+      "default": "期初",
+      "maxLength": 20,
+      "label": "期初的名字",
+      "description": "期初那根柱的名字"
+    }
+  ]
+}

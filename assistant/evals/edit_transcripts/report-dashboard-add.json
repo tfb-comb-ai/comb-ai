@@ -1,0 +1,56 @@
+{
+  "case_id": "report-dashboard-add",
+  "final_text": "图表已生成。现在提议：把这张图存成平台图表（编码 `evalx_区域净销售收入`），并加进看板「销售经营总览」。\n\n",
+  "read_draft_first": true,
+  "base_seen": {
+    "dashboard/销售经营总览": {
+      "dashboard.yaml": "1bf9c8a99712929cfeab9f328bfce8cdc1fd6ae6"
+    }
+  },
+  "proposals": [
+    {
+      "summary": "新建按区域净销售收入柱状图并加入看板「销售经营总览」",
+      "edits": [
+        {
+          "kind": "chart",
+          "code": "evalx_区域净销售收入",
+          "name": "按区域净销售收入",
+          "chart_id": "chart_3729947e"
+        },
+        {
+          "kind": "dashboard",
+          "code": "销售经营总览",
+          "base": {
+            "dashboard.yaml": "1bf9c8a99712929cfeab9f328bfce8cdc1fd6ae6"
+          },
+          "tiles": [
+            {
+              "chart": "evalx_区域净销售收入"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "codes_seen": [
+    "售后退款分析",
+    "销售经营总览",
+    "月度退款趋势",
+    "退款金额",
+    "退货件数率",
+    "退货商品排名",
+    "净销售收入",
+    "商品类别贡献",
+    "客户分层表现",
+    "成交订单",
+    "收入与毛利趋势",
+    "销售毛利",
+    "销售毛利率",
+    "门店与渠道表现"
+  ],
+  "validated": false,
+  "charts_made": [
+    "chart_3729947e"
+  ],
+  "artifacts_made": []
+}

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN" data-style="business-blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>资本性支出跟踪</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_regions": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_budget_capex",
+      "view": "capex_overview",
+      "query": {
+        "measures": [
+          "capex_overview.capex_budget"
+        ],
+        "dimensions": [
+          "capex_overview.region"
+        ],
+        "order": [
+          [
+            "capex_overview.region",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_categories": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_budget_capex",
+      "view": "capex_overview",
+      "query": {
+        "measures": [
+          "capex_overview.capex_budget"
+        ],
+        "dimensions": [
+          "capex_overview.category"
+        ],
+        "order": [
+          [
+            "capex_overview.category",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_totals": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_budget_capex",
+      "view": "capex_overview",
+      "query": {
+        "measures": [
+          "capex_overview.capex_budget",
+          "capex_overview.capex_committed",
+          "capex_overview.capex_actual",
+          "capex_overview.execution_rate",
+          "capex_overview.commitment_rate"
+        ],
+        "filters": [
+          {
+            "member": "capex_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          },
+          {
+            "member": "capex_overview.category",
+            "operator": "equals",
+            "values": {
+              "$param": "category"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "q_by_category": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_budget_capex",
+      "view": "capex_overview",
+      "query": {
+        "measures": [
+          "capex_overview.capex_budget",
+          "capex_overview.capex_committed",
+          "capex_overview.capex_actual"
+        ],
+        "dimensions": [
+          "capex_overview.category"
+        ],
+        "filters": [
+          {
+            "member": "capex_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "capex_overview.capex_budget",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_by_region": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_budget_capex",
+      "view": "capex_overview",
+      "query": {
+        "measures": [
+          "capex_overview.capex_actual",
+          "capex_overview.capex_budget"
+        ],
+        "dimensions": [
+          "capex_overview.region"
+        ],
+        "filters": [
+          {
+            "member": "capex_overview.category",
+            "operator": "equals",
+            "values": {
+              "$param": "category"
+            }
+          }
+        ],
+        "order": [
+          [
+            "capex_overview.capex_budget",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_projects": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_budget_capex",
+      "view": "capex_overview",
+      "query": {
+        "measures": [
+          "capex_overview.capex_budget",
+          "capex_overview.capex_committed",
+          "capex_overview.capex_actual",
+          "capex_overview.execution_rate"
+        ],
+        "dimensions": [
+          "capex_overview.project_name",
+          "capex_overview.category",
+          "capex_overview.region"
+        ],
+        "filters": [
+          {
+            "member": "capex_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          },
+          {
+            "member": "capex_overview.category",
+            "operator": "equals",
+            "values": {
+              "$param": "category"
+            }
+          }
+        ],
+        "order": [
+          [
+            "capex_overview.capex_budget",
+            "desc"
+          ]
+        ],
+        "limit": 20
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">资本性支出跟踪</h1><div class="sz-subtitle">园区改造、屋顶光伏、冷链设备、消防安全项目 · 执行率 = 已发生 / 预算，承诺率 = 已承诺 / 预算，按你能看的区域显示</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="filter@1" data-card="f_region" data-card-title="区域" data-label="区域" data-param="region" data-mode="chips" data-query="q_regions" data-field="capex_overview.region"></section>
+    <section data-sz="filter@1" data-card="f_category" data-card-title="类别" data-label="类别" data-param="category" data-mode="chips" data-query="q_categories" data-field="capex_overview.category"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_budget" data-card-title="项目预算" data-query="q_totals" data-value="capex_overview.capex_budget" data-units="wan" data-unit="元"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_committed" data-card-title="已承诺" data-query="q_totals" data-value="capex_overview.capex_committed" data-units="wan" data-unit="元" data-description="承诺率见各区域"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_actual" data-card-title="已发生" data-query="q_totals" data-value="capex_overview.capex_actual" data-units="wan" data-unit="元"></section>
+    <section class="sz-col-3" data-sz="gauge@1" data-card="g_rate" data-card-title="执行率" data-query="q_totals" data-value="capex_overview.capex_actual" data-target="capex_overview.capex_budget" data-label="已发生 / 预算" data-units="wan"></section>
+    <section class="sz-col-7" data-sz="bar@1" data-card="b_category" data-card-title="按类别的预算、承诺与发生" data-query="q_by_category" data-x="capex_overview.category" data-y="capex_overview.capex_budget,capex_overview.capex_committed,capex_overview.capex_actual" data-units="wan" data-y-title="元" data-filter-param="category"></section>
+    <section class="sz-col-5" data-sz="bullet@1" data-card="b_region" data-card-title="各区域执行（已发生 vs 预算）" data-query="q_by_region" data-name="capex_overview.region" data-value="capex_overview.capex_actual" data-target="capex_overview.capex_budget" data-units="wan"></section>
+    <section class="sz-col-12" data-sz="table@1" data-card="t_projects" data-card-title="项目进度" data-query="q_projects" data-columns="capex_overview.project_name,capex_overview.category,capex_overview.region,capex_overview.capex_budget,capex_overview.capex_committed,capex_overview.capex_actual,capex_overview.execution_rate" data-percents="capex_overview.execution_rate" data-badges="capex_overview.category" data-page-size="10"></section>
+  </div>
+</main>
+</body>
+</html>

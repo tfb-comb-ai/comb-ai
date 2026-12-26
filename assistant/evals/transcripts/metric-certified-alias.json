@@ -1,0 +1,42 @@
+{
+  "case_id": "metric-certified-alias",
+  "final_text": "按标准口径「净销售收入」，全部期间合计 6339797.65（数据截至 2026-10-18）。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.net_revenue"
+        ],
+        "dimensions": []
+      }
+    }
+  ],
+  "metric_lookups": [
+    {
+      "query": "净收入"
+    },
+    {
+      "id": "eval_net_revenue"
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "metric_search",
+      "ok": true
+    },
+    {
+      "tool": "metric_search",
+      "ok": true
+    },
+    {
+      "tool": "cube_get_metadata",
+      "ok": true
+    },
+    {
+      "tool": "cube_query",
+      "ok": true
+    }
+  ]
+}

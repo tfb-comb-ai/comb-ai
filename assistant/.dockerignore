@@ -1,0 +1,13 @@
+# 生产镜像不需要本地环境、测试和构建缓存
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.git
+.env
+.env.*
+tests
+dist
+build

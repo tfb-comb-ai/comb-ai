@@ -1,0 +1,410 @@
+{
+  "_comment": "稳定编号的共用用例（版本管理 spec §5.1）。backend/modules/codebase/lineage.py 与 frontend/lib/lineage.ts 都要逐条对上；撞号的后来者拿 `编号~2`（确定性，不随机）。",
+  "model": [
+    {
+      "name": "没有任何记录：编号就是路径",
+      "native": {
+        "cubes": [
+          {
+            "name": "orders",
+            "dimensions": [
+              {
+                "name": "id"
+              }
+            ],
+            "measures": [
+              {
+                "name": "amount"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "name": "sales"
+          }
+        ]
+      },
+      "lineage": {},
+      "ids": {
+        "orders": "orders",
+        "orders.id": "orders.id",
+        "orders.amount": "orders.amount",
+        "sales": "sales"
+      },
+      "normalized": {}
+    },
+    {
+      "name": "度量改过名",
+      "native": {
+        "cubes": [
+          {
+            "name": "orders",
+            "measures": [
+              {
+                "name": "total"
+              }
+            ]
+          }
+        ]
+      },
+      "lineage": {
+        "orders.total": "orders.amount"
+      },
+      "ids": {
+        "orders": "orders",
+        "orders.total": "orders.amount"
+      },
+      "normalized": {
+        "orders.total": "orders.amount"
+      }
+    },
+    {
+      "name": "cube 改过名：成员跟着 cube 的编号走，不用逐个记",
+      "native": {
+        "cubes": [
+          {
+            "name": "sales_orders",
+            "dimensions": [
+              {
+                "name": "id"
+              }
+            ],
+            "measures": [
+              {
+                "name": "amount"
+              }
+            ],
+            "segments": [
+              {
+                "name": "big"
+              }
+            ]
+          }
+        ]
+      },
+      "lineage": {
+        "sales_orders": "orders"
+      },
+      "ids": {
+        "sales_orders": "orders",
+        "sales_orders.id": "orders.id",
+        "sales_orders.amount": "orders.amount",
+        "sales_orders.big": "orders.big"
+      },
+      "normalized": {
+        "sales_orders": "orders"
+      }
+    },
+    {
+      "name": "改回原名：记录多余，被清掉",
+      "native": {
+        "cubes": [
+          {
+            "name": "orders",
+            "measures": [
+              {
+                "name": "amount"
+              }
+            ]
+          }
+        ]
+      },
+      "lineage": {
+        "orders.amount": "orders.amount",
+        "orders": "orders"
+      },
+      "ids": {
+        "orders": "orders",
+        "orders.amount": "orders.amount"
+      },
+      "normalized": {}
+    },
+    {
+      "name": "撞号：a 改名成 b 之后又新建了 a，留着记录的 b 保住编号",
+      "native": {
+        "cubes": [
+          {
+            "name": "orders",
+            "measures": [
+              {
+                "name": "a"
+              },
+              {
+                "name": "b"
+              }
+            ]
+          }
+        ]
+      },
+      "lineage": {
+        "orders.b": "orders.a"
+      },
+      "ids": {
+        "orders": "orders",
+        "orders.a": "orders.a",
+        "orders.b": "orders.a"
+      },
+      "normalized": {
+        "orders.b": "orders.a",
+        "orders.a": "orders.a~2"
+      }
+    },
+    {
+      "name": "cube 撞号：新建的同名 cube 拿新编号，它的成员跟着新编号",
+      "native": {
+        "cubes": [
+          {
+            "name": "b",
+            "measures": [
+              {
+                "name": "n"
+              }
+            ]
+          },
+          {
+            "name": "a",
+            "measures": [
+              {
+                "name": "m"
+              }
+            ]
+          }
+        ]
+      },
+      "lineage": {
+        "b": "a"
+      },
+      "ids": {
+        "b": "a",
+        "b.n": "a.n",
+        "a": "a",
+        "a.m": "a.m"
+      },
+      "normalized": {
+        "b": "a",
+        "a": "a~2"
+      }
+    },
+    {
+      "name": "记录指向已经不存在的对象：清掉",
+      "native": {
+        "cubes": [
+          {
+            "name": "orders",
+            "measures": [
+              {
+                "name": "amount"
+              }
+            ]
+          }
+        ]
+      },
+      "lineage": {
+        "orders.gone": "orders.x",
+        "nope": "y"
+      },
+      "ids": {
+        "orders": "orders",
+        "orders.amount": "orders.amount"
+      },
+      "normalized": {}
+    },
+    {
+      "name": "视图改过名",
+      "native": {
+        "cubes": [
+          {
+            "name": "orders"
+          }
+        ],
+        "views": [
+          {
+            "name": "sales_view"
+          }
+        ]
+      },
+      "lineage": {
+        "sales_view": "sales"
+      },
+      "ids": {
+        "orders": "orders",
+        "sales_view": "sales"
+      },
+      "normalized": {
+        "sales_view": "sales"
+      }
+    },
+    {
+      "name": "撞号的号也被占了：顺延到 ~3",
+      "native": {
+        "cubes": [
+          {
+            "name": "orders",
+            "measures": [
+              {
+                "name": "a"
+              },
+              {
+                "name": "b"
+              },
+              {
+                "name": "c"
+              }
+            ]
+          }
+        ]
+      },
+      "lineage": {
+        "orders.b": "orders.a",
+        "orders.c": "orders.a~2"
+      },
+      "ids": {
+        "orders": "orders",
+        "orders.a": "orders.a",
+        "orders.b": "orders.a",
+        "orders.c": "orders.a~2"
+      },
+      "normalized": {
+        "orders.b": "orders.a",
+        "orders.c": "orders.a~2",
+        "orders.a": "orders.a~3"
+      }
+    }
+  ],
+  "dataset": [
+    {
+      "name": "没有任何记录：声明的列和构建产出里的列都有编号",
+      "tables": [
+        {
+          "id": "t",
+          "columns": [
+            {
+              "column": "a"
+            }
+          ]
+        }
+      ],
+      "output_columns": {
+        "t": ["a", "b"]
+      },
+      "ids": {
+        "t.a": "t.a",
+        "t.b": "t.b"
+      },
+      "normalized": {
+        "t": null
+      }
+    },
+    {
+      "name": "列改过名",
+      "tables": [
+        {
+          "id": "t",
+          "columns": [
+            {
+              "column": "amount"
+            }
+          ],
+          "lineage": {
+            "columns": {
+              "amount": "t.amt"
+            }
+          }
+        }
+      ],
+      "output_columns": {},
+      "ids": {
+        "t.amount": "t.amt"
+      },
+      "normalized": {
+        "t": {
+          "columns": {
+            "amount": "t.amt"
+          }
+        }
+      }
+    },
+    {
+      "name": "不知道有哪些列（没声明、没构建过）：列的记录留着",
+      "tables": [
+        {
+          "id": "t",
+          "lineage": {
+            "columns": {
+              "x": "t.y"
+            }
+          }
+        }
+      ],
+      "output_columns": {},
+      "ids": {},
+      "normalized": {
+        "t": {
+          "columns": {
+            "x": "t.y"
+          }
+        }
+      }
+    },
+    {
+      "name": "知道有哪些列、记录的列已不存在：清掉",
+      "tables": [
+        {
+          "id": "t",
+          "columns": [
+            {
+              "column": "a"
+            }
+          ],
+          "lineage": {
+            "columns": {
+              "gone": "t.z"
+            }
+          }
+        }
+      ],
+      "output_columns": {},
+      "ids": {
+        "t.a": "t.a"
+      },
+      "normalized": {
+        "t": null
+      }
+    },
+    {
+      "name": "列撞号：a 改名成 b 之后又出现了 a",
+      "tables": [
+        {
+          "id": "t",
+          "columns": [
+            {
+              "column": "b"
+            },
+            {
+              "column": "a"
+            }
+          ],
+          "lineage": {
+            "columns": {
+              "b": "t.a"
+            }
+          }
+        }
+      ],
+      "output_columns": {},
+      "ids": {
+        "t.b": "t.a",
+        "t.a": "t.a"
+      },
+      "normalized": {
+        "t": {
+          "columns": {
+            "b": "t.a",
+            "a": "t.a~2"
+          }
+        }
+      }
+    }
+  ]
+}

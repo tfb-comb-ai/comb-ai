@@ -1,0 +1,5 @@
+.sz-collapse>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}
+.sz-collapse>summary::-webkit-details-marker{display:none}
+.sz-collapse>summary::before{content:"";width:6px;height:6px;border-right:1.5px solid var(--sz-muted);border-bottom:1.5px solid var(--sz-muted);transform:rotate(-45deg);transition:transform .15s}
+.sz-collapse[open]>summary::before{transform:rotate(45deg)}
+.sz-collapse-body{margin-top:12px;color:var(--sz-muted);font-size:13px;line-height:1.6}

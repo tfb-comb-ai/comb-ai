@@ -1,0 +1,10 @@
+
+
+
+
+.lightdash-export-tab-page {
+    break-inside: avoid;
+}
+.lightdash-export-tab-page:not(:first-child) {
+    break-before: page;
+}

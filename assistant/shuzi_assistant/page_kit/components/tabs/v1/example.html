@@ -1,0 +1,5 @@
+<script type="application/json" id="sz-queries">{"q_region": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"], "dimensions": ["orders.region"], "order": {"orders.gmv": "desc"}, "limit": 10}}}}</script>
+<section class="sz-col-12" data-sz="tabs@1" data-card="views" data-card-title="区域销售">
+  <div data-tab="图"><section data-sz="bar@1" data-card="region_bar" data-card-title="各区域销售额" data-query="q_region" data-x="orders.region" data-y="orders.gmv"></section></div>
+  <div data-tab="表"><section data-sz="table@1" data-card="region_table" data-card-title="各区域销售额" data-query="q_region" data-columns="orders.region,orders.gmv"></section></div>
+</section>

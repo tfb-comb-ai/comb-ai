@@ -1,0 +1,5 @@
+<script type="application/json" id="sz-queries">{"q_regions": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"dimensions": ["orders.region"], "limit": 50}}}, "q_by_city": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"], "dimensions": ["orders.city"], "filters": [{"member": "orders.region", "operator": "equals", "values": {"$param": "region"}}, {"member": "orders.city", "operator": "equals", "values": {"$param": "city"}}]}}}}</script>
+<section data-sz="filter@1" data-card="f_region" data-card-title="区域" data-param="region" data-mode="chips" data-query="q_regions" data-field="orders.region"></section>
+<section data-sz="filter@1" data-card="f_city" data-card-title="城市" data-param="city" data-multi="true" data-options="上海,杭州,南京,苏州"></section>
+<!-- 筛选只写参数：要跟着筛的查询必须引用它（上面 q_by_city 的 filters），没人引用的筛选点了什么都不变，保存时会被打回 -->
+<section class="sz-col-12" data-sz="bar@1" data-card="by_city" data-card-title="各城市销售额" data-query="q_by_city" data-x="orders.city" data-y="orders.gmv"></section>

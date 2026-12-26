@@ -1,0 +1,312 @@
+# 一键体验（Quickstart）：一条命令在本机起完整的一套，带演示数据，免登录。
+#
+#   docker compose -f docker-compose.quickstart.yml up -d --build
+#   然后打开 http://localhost:8080
+#
+# 只给本机试用：
+#   - 免登录（DEV_SKIP_AUTH=true），打开页面就是管理员；所有端口只绑 127.0.0.1。
+#   - 密钥和口令都是下面写死的演示值（可用同名环境变量覆盖），不要在这里填真实的数据库凭据。
+#   - 演示模式（DEMO_MODE=true）：scheduler 起来后自动建 10 个演示空间（数据集、语义模型、图表、看板），
+#     第一次要几分钟。
+# 正式部署用 docker-compose.prod.yml + production.env.example。
+#
+# 和根 docker-compose.yml 的区别：不需要 backend/.env；多一个 migrate 一次性任务先建表；
+# 不起 Office 执行器（craft-exec），助手里改 Office 文件的卡片会写明“执行器不可用”，别的不受影响。
+#
+# 停止：docker compose -f docker-compose.quickstart.yml down
+# 连数据一起删：docker compose -f docker-compose.quickstart.yml down -v
+
+name: comb-ai-quickstart
+
+# 构建参数：默认走官方源；国内网络可在命令前设 PIP_INDEX_URL / NPM_REGISTRY / *_IMAGE 换镜像站（见 README）。
+# 体验用的镜像跳过“升级系统包”那一层（APT_MIRROR / APK_MIRROR=none），构建更快、少一处联网失败；正式部署别跳。
+x-build-args: &build-args
+  PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim}
+  PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+  APT_MIRROR: ${APT_MIRROR:-none}
+
+x-backend-image: &backend-image
+  image: comb-ai-backend:quickstart
+  build:
+    context: ./backend
+    args: *build-args
+
+x-cube-image: &cube-image
+  image: ${CUBE_IMAGE:-cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380}
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql+psycopg://shuzi:${POSTGRES_PASSWORD:-shuzi}@postgres:5432/shuzi
+  DATA_ROOT: /data
+  EXPORT_ROOT: /exports
+  CODE_STORE_ROOT: /code
+  CUBE_URL: http://cube:4000
+  CUBEJS_API_SECRET: ${CUBEJS_API_SECRET:-quickstart-cube-secret-change-me-0123456789}
+  CUBESTORE_URL: mysql://cubestore:3306
+  # 演示用的固定 Fernet 密钥：加密页面上填的数据源口令。正式部署必须自己生成
+  SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY:-0l4Nkf_hqVvvexqsKtKt0MKlfIA-l00ETr_Zu7iWu1w=}
+  DEV_SKIP_AUTH: "true"
+  DEMO_MODE: "true"
+  ASSISTANT_URL: http://assistant:8001
+  CONSOLE_BASE_URL: ${CONSOLE_BASE_URL:-http://localhost:8080}
+  FORWARDED_ALLOW_IPS: "*"
+  TZ: UTC
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    environment:
+      POSTGRES_USER: shuzi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shuzi}
+      POSTGRES_DB: shuzi
+      TZ: UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shuzi -d shuzi"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # 查询副本库：scheduler 用写入账号发布，Cube 用只读账号查
+  cube-postgres:
+    image: ${POSTGRES_IMAGE:-postgres:16-alpine}
+    environment:
+      POSTGRES_USER: cube_admin
+      POSTGRES_PASSWORD: ${CUBE_ADMIN_PASSWORD:-quickstart-admin}
+      POSTGRES_DB: cube_snapshots
+      CUBE_WRITER_PASSWORD: ${CUBE_WRITER_PASSWORD:-quickstart-writer}
+      CUBE_READER_PASSWORD: ${CUBE_READER_PASSWORD:-quickstart-reader}
+    volumes:
+      - cube-pgdata:/var/lib/postgresql/data
+      - ./cube/init-snapshots.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    shm_size: 512mb
+    command: ["postgres", "-c", "enable_mergejoin=off"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cube_admin -d cube_snapshots"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # 以 root 把后端要写的卷交给 uid 10001（后端镜像以非 root 运行）；
+  # 顺带第一次起时生成 JWT 签名密钥存进 secrets 卷（后端拒绝缺失 / 占位 / 短于 32 字节的密钥），之后沿用
+  backend-init:
+    <<: *backend-image
+    user: "0:0"
+    entrypoint: ["sh", "-c", "[ -s /secrets/jwt ] || python -c 'import secrets; print(secrets.token_hex(32))' > /secrets/jwt; chmod 644 /secrets/jwt && exec sh /app/scripts/volume_owner.sh \"$$@\"", "volume_owner"]
+    command: ["/data", "/exports", "/code"]
+    network_mode: none
+    restart: "no"
+    volumes:
+      - data:/data
+      - exports:/exports
+      - code:/code
+      - secrets:/secrets
+
+  # 建表 / 升级表结构（幂等），跑完就退出
+  migrate:
+    <<: *backend-image
+    command: ["sh", "-c", "JWT_SIGNING_KEYS=$${JWT_SIGNING_KEYS:-$$(cat /secrets/jwt)} exec alembic upgrade head"]
+    environment: *backend-env
+    volumes:
+      - secrets:/secrets:ro
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend-init:
+        condition: service_completed_successfully
+
+  api:
+    <<: *backend-image
+    command: ["sh", "-c", "JWT_SIGNING_KEYS=$${JWT_SIGNING_KEYS:-$$(cat /secrets/jwt)} exec uvicorn apps.api.main:app --host 0.0.0.0 --port 8000"]
+    environment:
+      <<: *backend-env
+      WEB_CONCURRENCY: ${API_WORKERS:-2}
+    volumes:
+      - data:/data:ro
+      - exports:/exports:ro
+      - code:/code
+      - secrets:/secrets:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    depends_on:
+      backend-init:
+        condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # 数据平面唯一的写者：必须单副本
+  scheduler:
+    <<: *backend-image
+    command: ["sh", "-c", "JWT_SIGNING_KEYS=$${JWT_SIGNING_KEYS:-$$(cat /secrets/jwt)} exec python -m apps.scheduler.main"]
+    environment:
+      <<: *backend-env
+      CUBE_SNAPSHOT_DATABASE_URL: postgresql+psycopg://cube_writer:${CUBE_WRITER_PASSWORD:-quickstart-writer}@cube-postgres:5432/cube_snapshots
+      CUBE_SNAPSHOT_READER: cube_reader
+    volumes:
+      - data:/data
+      - exports:/exports
+      - code:/code
+      - secrets:/secrets:ro
+    depends_on:
+      backend-init:
+        condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
+      cube-postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # AI 助手：大模型在页面上配置（设置 → AI 服务商），没配之前助手不能回答，别的功能照常
+  assistant:
+    image: comb-ai-assistant:quickstart
+    build:
+      context: ./assistant
+      args: *build-args
+    environment:
+      ASSISTANT_PLATFORM_URL: http://api:8000
+      ASSISTANT_DATABASE_URL: postgresql+psycopg://shuzi:${POSTGRES_PASSWORD:-shuzi}@postgres:5432/shuzi
+      ASSISTANT_SECRET_KEY: ${SECRET_ENCRYPTION_KEY:-0l4Nkf_hqVvvexqsKtKt0MKlfIA-l00ETr_Zu7iWu1w=}
+      ASSISTANT_CONSOLE_BASE_URL: ${CONSOLE_BASE_URL:-http://localhost:8080}
+      TZ: UTC
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    image: comb-ai-web:quickstart
+    build:
+      context: ./frontend
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:22-alpine}
+        NGINX_IMAGE: ${NGINX_IMAGE:-nginx:1.30-alpine}
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+        APK_MIRROR: ${APK_MIRROR:-none}
+        # 下载 Craft 网页包要连 GitHub；连不上时设成国内代理前缀（如 https://ghfast.top/），照样核对 sha256
+        CRAFT_GITHUB_PROXY: ${CRAFT_GITHUB_PROXY:-}
+    ports:
+      - "${COMB_BIND:-127.0.0.1}:${COMB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+      assistant:
+        condition: service_started
+    restart: unless-stopped
+
+  cube-runtime-init:
+    <<: *cube-image
+    user: "0:0"
+    entrypoint: ["sh", "/shuzi-runtime/init.sh"]
+    network_mode: none
+    restart: "no"
+    volumes:
+      - ./cube/runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+
+  cube:
+    <<: *cube-image
+    entrypoint: ["sh", "/shuzi-runtime/start.sh", "cube", "--", "docker-entrypoint.sh"]
+    command: ["cubejs", "server"]
+    environment:
+      <<: &cube-env
+        SHUZI_CUBE_VERSION: ${CUBE_VERSION:-1.8.31}
+        NODE_ENV: production
+        CUBEJS_DEV_MODE: "false"
+        CUBEJS_API_SECRET: ${CUBEJS_API_SECRET:-quickstart-cube-secret-change-me-0123456789}
+        CUBEJS_DB_TYPE: postgres
+        CUBEJS_DB_HOST: cube-postgres
+        CUBEJS_DB_NAME: cube_snapshots
+        CUBEJS_DB_USER: cube_reader
+        CUBEJS_DB_PASS: ${CUBE_READER_PASSWORD:-quickstart-reader}
+        CUBEJS_TESSERACT_SQL_PLANNER: "true"
+        CUBEJS_CONCURRENCY: "8"
+        CUBEJS_CUBESTORE_HOST: cubestore
+        CUBEJS_CACHE_AND_QUEUE_DRIVER: cubestore
+        CUBEJS_SCHEDULED_REFRESH_DEFAULT: "false"
+        CUBEJS_TELEMETRY: "false"
+        CUBEJS_DB_QUERY_LIMIT: "500001"
+        SHUZI_MODEL_API_URL: http://api:8000/api/v1
+      # PG 端口（Cube SQL API）：用户名 = 语义模型 ID，密码 = 个人访问令牌
+      CUBEJS_PG_SQL_PORT: "15432"
+    ports:
+      - "127.0.0.1:${CUBE_SQL_PORT:-15432}:15432"
+    volumes: &cube-volumes
+      - ./cube/cube.js:/cube/conf/cube.js:ro
+      - ./cube/runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+    depends_on: &cube-deps
+      cube-postgres:
+        condition: service_healthy
+      cubestore:
+        condition: service_started
+      cube-runtime-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  cube-refresh-worker:
+    <<: *cube-image
+    entrypoint: ["sh", "/shuzi-runtime/start.sh", "cube-refresh-worker", "--", "docker-entrypoint.sh"]
+    command: ["cubejs", "server"]
+    environment:
+      <<: *cube-env
+      CUBEJS_REFRESH_WORKER: "true"
+      CUBEJS_SCHEDULED_REFRESH_DEFAULT: "true"
+    volumes: *cube-volumes
+    depends_on: *cube-deps
+    restart: unless-stopped
+
+  cubestore:
+    platform: linux/amd64
+    image: ${CUBESTORE_IMAGE:-cubejs/cubestore:v1.8.31@sha256:50e91dc9fb75178424a0d116d47a40143d49bcf5ce1c10bc087389ec805a049e}
+    entrypoint: ["sh", "/shuzi-runtime/start.sh", "cubestore", "--"]
+    command: ["./cubestored"]
+    environment:
+      CUBESTORE_REMOTE_DIR: /cube/data
+      # 配置代理按它回报这台 Cube Store 的版本（同 docker-compose.yml）；不写，平台里这个实例的版本一直是空的
+      SHUZI_CUBE_VERSION: ${CUBESTORE_VERSION:-${CUBE_VERSION:-1.8.31}}
+    volumes:
+      - cubestore:/cube/data
+      - ./cube/runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+    depends_on:
+      cube-runtime-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # 配置代理：页面上改语义服务器参数、重启 Cube、看运行状态靠它
+  cube-agent:
+    <<: *cube-image
+    entrypoint: ["node", "/shuzi-runtime/agent.mjs"]
+    environment:
+      SHUZI_AGENT_SECRET: ""
+      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET:-quickstart-cube-secret-change-me-0123456789}
+      SHUZI_MODEL_API_URL: http://api:8000/api/v1
+      # 本机实例要带地址登记，后端才能按实例的版本处理查询（同 docker-compose.yml）
+      SHUZI_NODE_SERVICES: cube=http://cube:4000,cube-refresh-worker,cubestore=${CUBESTORE_NODE_ADDRESS:-cubestore:3030}
+    volumes:
+      - ./cube/runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+    depends_on:
+      cube-runtime-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  cube-pgdata:
+  cube-runtime:
+  cubestore:
+  data:
+  exports:
+  code:
+  secrets:

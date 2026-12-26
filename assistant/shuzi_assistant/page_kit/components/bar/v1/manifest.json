@@ -1,0 +1,71 @@
+{
+  "id": "bar",
+  "name": "柱状图",
+  "description": "按一个维度比较一到四个度量；可以堆叠、可以横放（类目名长或类目多时横放）。查询每个类目一行，排序在查询里定",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      1,
+      4
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "x",
+      "type": "field",
+      "required": true,
+      "label": "类目",
+      "description": "维度"
+    },
+    {
+      "name": "y",
+      "type": "fields",
+      "required": true,
+      "label": "度量",
+      "description": "一到四个度量，逗号分隔；单位要相同（不同单位用线柱组合）"
+    },
+    {
+      "name": "stacked",
+      "type": "boolean",
+      "default": false,
+      "label": "堆叠",
+      "description": "多个度量叠成一根柱"
+    },
+    {
+      "name": "horizontal",
+      "type": "boolean",
+      "default": false,
+      "label": "横向",
+      "description": "类目在纵轴"
+    },
+    {
+      "name": "highlight",
+      "type": "enum",
+      "enum": [
+        "none",
+        "max",
+        "min",
+        "last"
+      ],
+      "default": "none",
+      "label": "突出一根",
+      "description": "把一根柱子用主色突出、其余变淡，并在它上方写类目和数：max 最大的、min 最小的、last 最后一根（按第一个度量）；none 不突出"
+    }
+  ]
+}

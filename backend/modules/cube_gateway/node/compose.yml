@@ -1,0 +1,160 @@
+# 远程 Cube 机器（「Cube集群与版本管理」设计 §3.2、§9）。
+#
+# 平台"语义服务器 → 添加机器"给出的加入命令会下载本文件并执行，形如：
+#   SHUZI_PLATFORM_URL=http://平台:8000/api/v1 SHUZI_JOIN_TOKEN=sjt_… SHUZI_NODE_ADDRESS=本机内网地址 \
+#   docker compose -f compose.yml --profile extension up -d
+#
+# 这里不含任何密钥：配置代理用令牌向平台换回内部密钥、快照库只读连接、主节点 Cube Store 地址，
+# 写进共享卷里只有 Cube 能读的 secrets.env，启动脚本先读它，没有就等。
+# Cube 与 Cube Store 用版本清单里按摘要固定的官方镜像；cube.js、启动脚本由代理镜像铺进 cube-files 卷，
+# 直连驱动由代理按平台清单拉进 cube-runtime 卷的 jars/（驱动管理设计 §3.4）。
+# 升级由代理按平台下发的期望镜像执行 docker compose up -d --no-deps。
+#
+# 两个 profile：
+#   primary   —— 主节点：Cube API + 刷新进程 + Cube Store（扩展节点连它的 3030 端口，只在内网开放）
+#   extension —— 扩展节点：只跑 Cube API
+# 本文件由平台下发（backend/modules/cube_gateway/node/compose.yml），改了要随平台一起发版。
+name: shuzi-cube-node
+
+x-cube-env: &cube-env
+  NODE_ENV: production
+  CUBEJS_DEV_MODE: "false"
+  CUBEJS_DB_TYPE: postgres
+  CUBEJS_TESSERACT_SQL_PLANNER: "true"
+  CUBEJS_CACHE_AND_QUEUE_DRIVER: cubestore
+  CUBEJS_TELEMETRY: "false"
+  CUBEJS_DB_QUERY_DEFAULT_LIMIT: "500001"
+  CUBEJS_DB_QUERY_LIMIT: "500001"
+  CUBEJS_CONCURRENCY: "8"
+  # 平台挂了时重启：有旧 secrets.env 照常起，没有就等，不带空密钥起 Cube
+  SHUZI_REQUIRE_SECRETS: "1"
+
+x-cube-volumes: &cube-volumes
+  - cube-files:/shuzi-runtime:ro
+  - cube-files:/cube/conf:ro
+  - cube-runtime:/runtime
+
+x-agent: &agent
+  image: ${SHUZI_AGENT_IMAGE:?加入命令里要带 SHUZI_AGENT_IMAGE（配置代理镜像，平台的 CUBE_AGENT_IMAGE）}
+  restart: unless-stopped
+  depends_on:
+    cube-runtime-init:
+      condition: service_completed_successfully
+  volumes:
+    - cube-files:/seed
+    - cube-runtime:/runtime
+    # 换镜像用：只执行 docker compose up -d --no-deps <本机三个服务之一>
+    - /var/run/docker.sock:/var/run/docker.sock
+    - ./compose.yml:/node/compose.yml:ro
+
+x-agent-env: &agent-env
+  SHUZI_PLATFORM_URL: ${SHUZI_PLATFORM_URL:?加入命令里的平台地址}
+  SHUZI_JOIN_TOKEN: ${SHUZI_JOIN_TOKEN:?加入命令里的注册令牌}
+  SHUZI_NODE_ADDRESS: ${SHUZI_NODE_ADDRESS:?本机内网地址（平台和其它机器用它访问这台）}
+  SHUZI_SEED_TO: /seed
+  SHUZI_SECRETS_UID: "1001"
+  SHUZI_AGENT_DOCKER: "1"
+  SHUZI_NODE_COMPOSE: /node/compose.yml
+  # 代理在容器里执行 docker compose 时用同一个项目名，否则会在另一个项目里新建一套容器
+  COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-shuzi-cube-node}
+  # 换镜像时在容器里展开其它服务的默认镜像也要用同一个镜像站
+  CUBE_IMAGE_MIRROR: ${CUBE_IMAGE_MIRROR:-docker.io}
+  SHUZI_CUBE_READY_URL: http://cube:4000/readyz
+  # 代理在容器里执行 docker compose 换镜像时要和主机上同样的端口取值，否则会按默认端口重建
+  CUBE_HTTP_PORT: ${CUBE_HTTP_PORT:-4000}
+  CUBE_SQL_PORT: ${CUBE_SQL_PORT:-15432}
+  CUBESTORE_PORT: ${CUBESTORE_PORT:-3030}
+
+services:
+  cube-runtime-init:
+    image: ${SHUZI_AGENT_IMAGE:?加入命令里要带 SHUZI_AGENT_IMAGE（配置代理镜像，平台的 CUBE_AGENT_IMAGE）}
+    profiles: [primary, extension]
+    user: "0:0"
+    entrypoint: ["sh", "/shuzi/files/init.sh"]
+    network_mode: none
+    restart: "no"
+    volumes:
+      - cube-runtime:/runtime
+
+  cube-agent-primary:
+    <<: *agent
+    profiles: [primary]
+    environment:
+      <<: *agent-env
+      SHUZI_NODE_SERVICES: cube=http://${SHUZI_NODE_ADDRESS}:${CUBE_HTTP_PORT:-4000},cube-refresh-worker,cubestore=${SHUZI_NODE_ADDRESS}:${CUBESTORE_PORT:-3030}
+
+  cube-agent-extension:
+    <<: *agent
+    profiles: [extension]
+    environment:
+      <<: *agent-env
+      SHUZI_NODE_SERVICES: cube=http://${SHUZI_NODE_ADDRESS}:${CUBE_HTTP_PORT:-4000}
+
+  cube:
+    profiles: [primary, extension]
+    image: ${CUBE_IMAGE:-${CUBE_IMAGE_MIRROR:-docker.io}/cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380}
+    restart: unless-stopped
+    depends_on:
+      cube-runtime-init:
+        condition: service_completed_successfully
+    entrypoint: ["sh", "/shuzi-runtime/start.sh", "cube", "--", "docker-entrypoint.sh"]
+    command: ["cubejs", "server"]
+    environment:
+      <<: *cube-env
+      PORT: "4000"
+      # PG 端口（Cube SQL API）：不支持 SSL，只在内网开放
+      CUBEJS_PG_SQL_PORT: "15432"
+      CUBEJS_SCHEDULED_REFRESH_DEFAULT: "false"
+      # 主节点连本机的 Cube Store；扩展节点由 secrets.env 覆盖成主节点地址
+      CUBEJS_CUBESTORE_HOST: cubestore
+      CUBE_INSTANCE_NAME: cube@${SHUZI_NODE_ADDRESS}
+      SHUZI_CUBE_VERSION: ${CUBE_VERSION:-1.8.31}
+    ports:
+      - "${CUBE_HTTP_PORT:-4000}:4000"
+      - "${CUBE_SQL_PORT:-15432}:15432"
+    volumes: *cube-volumes
+
+  cube-refresh-worker:
+    profiles: [primary]
+    image: ${CUBE_REFRESH_IMAGE:-${CUBE_IMAGE_MIRROR:-docker.io}/cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380}
+    restart: unless-stopped
+    depends_on:
+      cube-runtime-init:
+        condition: service_completed_successfully
+    entrypoint:
+      ["sh", "/shuzi-runtime/start.sh", "cube-refresh-worker", "--", "docker-entrypoint.sh"]
+    command: ["cubejs", "server"]
+    environment:
+      <<: *cube-env
+      CUBEJS_CUBESTORE_HOST: cubestore
+      CUBEJS_REFRESH_WORKER: "true"
+      CUBEJS_SCHEDULED_REFRESH_DEFAULT: "true"
+      CUBE_INSTANCE_NAME: cube-refresh-worker@${SHUZI_NODE_ADDRESS}
+      SHUZI_CUBE_VERSION: ${CUBE_REFRESH_VERSION:-1.8.31}
+    volumes: *cube-volumes
+
+  cubestore:
+    profiles: [primary]
+    platform: linux/amd64
+    image: ${CUBESTORE_IMAGE:-${CUBE_IMAGE_MIRROR:-docker.io}/cubejs/cubestore:v1.8.31@sha256:50e91dc9fb75178424a0d116d47a40143d49bcf5ce1c10bc087389ec805a049e}
+    restart: unless-stopped
+    depends_on:
+      cube-runtime-init:
+        condition: service_completed_successfully
+    entrypoint: ["sh", "/shuzi-runtime/start.sh", "cubestore", "--"]
+    command: ["./cubestored"]
+    environment:
+      CUBESTORE_REMOTE_DIR: /cube/data
+      SHUZI_CUBE_VERSION: ${CUBESTORE_VERSION:-1.8.31}
+    # Cube Store 没有认证：只给集群内网的扩展节点开（主机防火墙限制来源）
+    ports:
+      - "${CUBESTORE_PORT:-3030}:3030"
+    volumes:
+      - cubestore:/cube/data
+      - cube-files:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+
+volumes:
+  cube-files:
+  cube-runtime:
+  cubestore:

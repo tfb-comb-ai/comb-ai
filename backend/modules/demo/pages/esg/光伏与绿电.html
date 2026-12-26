@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN" data-style="business-blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>光伏与绿电</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_regions": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_esg_energy",
+      "view": "energy_overview",
+      "query": {
+        "measures": [
+          "energy_overview.electricity_total"
+        ],
+        "dimensions": [
+          "energy_overview.region"
+        ],
+        "order": [
+          [
+            "energy_overview.region",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_assets": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_esg_parks",
+      "view": "esg_park_overview",
+      "query": {
+        "measures": [
+          "esg_park_overview.solar_kw_total",
+          "esg_park_overview.certified_share",
+          "esg_park_overview.park_count"
+        ],
+        "filters": [
+          {
+            "member": "esg_park_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "q_monthly": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_esg_energy",
+      "view": "energy_overview",
+      "query": {
+        "measures": [
+          "energy_overview.solar_total",
+          "energy_overview.solar_self_total",
+          "energy_overview.green_share"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "energy_overview.month_end",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "energy_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "energy_overview.month_end",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_period": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_esg_energy",
+      "view": "energy_overview",
+      "query": {
+        "measures": [
+          "energy_overview.solar_total",
+          "energy_overview.solar_self_rate",
+          "energy_overview.green_share"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "energy_overview.month_end",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "energy_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "q_certs": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_esg_parks",
+      "view": "esg_park_overview",
+      "query": {
+        "measures": [
+          "esg_park_overview.gla_total",
+          "esg_park_overview.park_count"
+        ],
+        "dimensions": [
+          "esg_park_overview.green_cert"
+        ],
+        "filters": [
+          {
+            "member": "esg_park_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "esg_park_overview.gla_total",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_parks": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_esg_energy",
+      "view": "energy_overview",
+      "query": {
+        "measures": [
+          "energy_overview.solar_total",
+          "energy_overview.solar_self_rate",
+          "energy_overview.green_share"
+        ],
+        "dimensions": [
+          "energy_overview.park_name",
+          "energy_overview.region"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "energy_overview.month_end",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "energy_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "energy_overview.solar_total",
+            "desc"
+          ]
+        ],
+        "limit": 10
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">光伏与绿电</h1><div class="sz-subtitle">发电截至 {{最新月}} · 默认看本年 · 绿电占比 = 光伏自用 ÷ 用电，按你能看的区域显示 · 装机和认证是当前状态，不随月份筛选</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="月份" data-label="月份" data-param="period" data-precision="month" data-range="{{最新年}}-01~{{最新月}}" data-min="{{最新月-23}}" data-max="{{最新月}}" data-presets="none"></section>
+    <section data-sz="filter@1" data-card="f_region" data-card-title="区域" data-label="区域" data-param="region" data-mode="chips" data-query="q_regions" data-field="energy_overview.region"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_solar_kw" data-card-title="屋顶光伏装机" data-query="q_assets" data-value="esg_park_overview.solar_kw_total" data-format="number" data-unit="千瓦" data-description="当前装机，不随月份筛选"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_solar" data-card-title="区间光伏发电" data-query="q_monthly" data-x="energy_overview.month_end" data-y="energy_overview.solar_total" data-value="sum" data-units="wan" data-unit="千瓦时" data-kind="bar"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_green" data-card-title="区间绿电占比" data-query="q_period" data-value="energy_overview.green_share" data-format="percent" data-description="光伏自用 ÷ 用电"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_certified" data-card-title="绿色建筑认证面积占比" data-query="q_assets" data-value="esg_park_overview.certified_share" data-format="percent" data-description="当前状态"></section>
+    <section class="sz-col-8" data-sz="combo@1" data-card="c_solar" data-card-title="各月光伏发电、自用与绿电占比" data-query="q_monthly" data-x="energy_overview.month_end" data-bars="energy_overview.solar_total,energy_overview.solar_self_total" data-lines="energy_overview.green_share" data-units="wan" data-y-title="千瓦时"></section>
+    <section class="sz-col-4" data-sz="donut@1" data-card="d_certs" data-card-title="绿色建筑认证结构（面积）" data-query="q_certs" data-name="esg_park_overview.green_cert" data-value="esg_park_overview.gla_total" data-units="wan"></section>
+    <section class="sz-col-12" data-sz="table@1" data-card="t_parks" data-card-title="区间光伏发电前 10 的园区" data-query="q_parks" data-columns="energy_overview.park_name,energy_overview.region,energy_overview.solar_total,energy_overview.solar_self_rate,energy_overview.green_share" data-rank="true" data-percents="energy_overview.solar_self_rate,energy_overview.green_share" data-page-size="0"></section>
+  </div>
+</main>
+</body>
+</html>

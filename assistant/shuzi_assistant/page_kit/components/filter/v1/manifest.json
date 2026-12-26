@@ -1,0 +1,102 @@
+{
+  "id": "filter",
+  "name": "筛选",
+  "description": "用一个维度筛选：选了之后写进参数，引用这个参数的查询重新取数。选项要么写死（data-options），要么取一个查询里某个维度的取值（data-query + data-field）。",
+  "libs": [],
+  "query": {
+    "measures": [
+      0,
+      0
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "props": [
+    {
+      "name": "param",
+      "type": "string",
+      "required": true,
+      "label": "参数名",
+      "description": "查询里用 {\"$param\": \"这个名字\"} 引用",
+      "maxLength": 64
+    },
+    {
+      "name": "label",
+      "type": "string",
+      "default": "",
+      "label": "名称",
+      "description": "控件前面的小字；不写用图卡标题",
+      "maxLength": 40
+    },
+    {
+      "name": "mode",
+      "type": "enum",
+      "enum": [
+        "select",
+        "chips",
+        "search"
+      ],
+      "default": "select",
+      "label": "形态",
+      "description": "select 下拉（选项多、可搜索）；chips 平铺（选项少于七八个）；search 关键词输入"
+    },
+    {
+      "name": "query",
+      "type": "string",
+      "required": false,
+      "label": "选项来自哪个查询",
+      "description": "不写就用 data-options",
+      "maxLength": 64
+    },
+    {
+      "name": "field",
+      "type": "field",
+      "required": false,
+      "label": "选项用哪个维度",
+      "description": "配合 data-query"
+    },
+    {
+      "name": "options",
+      "type": "list",
+      "label": "写死的选项",
+      "description": "逗号分隔",
+      "maxLength": 80
+    },
+    {
+      "name": "multi",
+      "type": "boolean",
+      "default": false,
+      "label": "多选",
+      "description": "值是数组"
+    },
+    {
+      "name": "apply",
+      "type": "enum",
+      "enum": [
+        "auto",
+        "immediate",
+        "confirm"
+      ],
+      "default": "auto",
+      "label": "何时生效",
+      "description": "auto：单选选了就生效，多选点「确定」才生效（免得每点一下都重新取数）"
+    },
+    {
+      "name": "searchable",
+      "type": "boolean",
+      "default": true,
+      "label": "可搜索",
+      "description": "下拉里有搜索框（单选也用可搜索的下拉）；false 时单选用原生下拉"
+    },
+    {
+      "name": "select-all",
+      "type": "boolean",
+      "default": true,
+      "label": "全选",
+      "description": "多选的下拉里有「全选」（选中当前搜到的全部）"
+    }
+  ]
+}

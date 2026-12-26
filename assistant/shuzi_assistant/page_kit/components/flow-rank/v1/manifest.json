@@ -1,0 +1,117 @@
+{
+  "id": "flow-rank",
+  "name": "区域流向排行",
+  "description": "“起点 → 终点”的有向线路按流量排出前 N 条：每行写流量、可选的环比和附加指标（如时效），并标出是双向“对流”（往返两条都在、量相近）还是“单向”输出。查询每条线路一行：起点、终点、一个流量度量",
+  "libs": [],
+  "query": {
+    "measures": [
+      1,
+      3
+    ],
+    "time": false,
+    "dimensions": [
+      2,
+      2
+    ]
+  },
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "from",
+      "type": "field",
+      "required": true,
+      "label": "起点",
+      "description": "从哪里（维度，如发货省份）"
+    },
+    {
+      "name": "to",
+      "type": "field",
+      "required": true,
+      "label": "终点",
+      "description": "到哪里（维度，如收货省份）"
+    },
+    {
+      "name": "value",
+      "type": "field",
+      "required": true,
+      "label": "流量",
+      "description": "这条线路的量（度量，如订单数）"
+    },
+    {
+      "name": "growth",
+      "type": "field",
+      "label": "环比",
+      "description": "这条线路的环比（度量，比率，可选）：负的标红"
+    },
+    {
+      "name": "metric",
+      "type": "field",
+      "label": "附加指标",
+      "description": "行末再写一个数（度量，可选，如平均时效）"
+    },
+    {
+      "name": "metric-unit",
+      "type": "string",
+      "default": "",
+      "maxLength": 8,
+      "label": "附加指标的单位",
+      "description": "附加指标后面的单位，如 h、天"
+    },
+    {
+      "name": "top",
+      "type": "number",
+      "default": 10,
+      "min": 1,
+      "max": 50,
+      "step": 1,
+      "label": "显示条数",
+      "description": "按流量取前几条线路（1–50）"
+    },
+    {
+      "name": "balance",
+      "type": "number",
+      "default": 0.65,
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "label": "对流门槛",
+      "description": "往返两条线路里，较小的一条 ≥ 较大一条的这个比例算“对流”，否则算“单向”"
+    },
+    {
+      "name": "format",
+      "type": "enum",
+      "enum": [
+        "integer",
+        "number",
+        "amount"
+      ],
+      "default": "integer",
+      "label": "数字格式",
+      "description": "流量的写法：integer 不带小数；number 默认不带小数；amount 带两位小数"
+    },
+    {
+      "name": "decimals",
+      "type": "number",
+      "min": 0,
+      "max": 6,
+      "step": 1,
+      "label": "小数位",
+      "description": "0–6；不写时 integer / number 零位、amount 两位"
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "default": "",
+      "maxLength": 200,
+      "label": "口径说明",
+      "description": "标题旁的一行小字"
+    }
+  ]
+}

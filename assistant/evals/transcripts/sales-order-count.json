@@ -1,0 +1,17 @@
+{
+  "case_id": "sales-order-count",
+  "final_text": "成交订单数为 1596。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.order_count"
+        ],
+        "dimensions": []
+      }
+    }
+  ],
+  "asked_user": false
+}

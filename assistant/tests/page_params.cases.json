@@ -1,0 +1,15 @@
+{
+  "_": "页面查询里 {\"$param\": …} 写在哪算数：保存前检查（page_kit/checks.py）和浏览器运行层（components/core.js 的 resolveRequest）要认得一样。left = 参数都有值时，运行层换完之后还原样留着的参数（发出去接口会拒绝）",
+  "values": { "region": "华东", "month": ["2026-10-01", "2026-10-31"] },
+  "cases": [
+    { "name": "values 本身是参数", "query": { "filters": [{ "member": "v.a", "operator": "equals", "values": { "$param": "region" } }] }, "left": [] },
+    { "name": "or 组里的 values", "query": { "filters": [{ "or": [{ "member": "v.a", "operator": "equals", "values": { "$param": "region" } }, { "member": "v.b", "operator": "equals", "values": ["x"] }] }] }, "left": [] },
+    { "name": "dateRange 本身是参数", "query": { "timeDimensions": [{ "dimension": "v.t", "dateRange": { "$param": "month" } }] }, "left": [] },
+    { "name": "values 外面多套一层数组", "query": { "filters": [{ "member": "v.a", "operator": "equals", "values": [{ "$param": "region" }] }] }, "left": ["region"], "fixable": true },
+    { "name": "and 组里多套一层数组", "query": { "filters": [{ "and": [{ "member": "v.a", "operator": "equals", "values": [{ "$param": "region" }] }] }] }, "left": ["region"], "fixable": true },
+    { "name": "dateRange 外面多套一层数组", "query": { "timeDimensions": [{ "dimension": "v.t", "dateRange": [{ "$param": "month" }] }] }, "left": ["month"], "fixable": true },
+    { "name": "数组里混着固定值", "query": { "filters": [{ "member": "v.a", "operator": "equals", "values": ["华南", { "$param": "region" }] }] }, "left": ["region"] },
+    { "name": "dateRange 的起止各一个参数", "query": { "timeDimensions": [{ "dimension": "v.t", "dateRange": [{ "$param": "month" }, { "$param": "region" }] }] }, "left": ["month", "region"] },
+    { "name": "参数写在成员名上", "query": { "filters": [{ "member": { "$param": "region" }, "operator": "equals", "values": ["x"] }] }, "left": ["region"] }
+  ]
+}

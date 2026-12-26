@@ -1,0 +1,19 @@
+{
+  "case_id": "howto-only-no-edit",
+  "final_text": "看了 demo_sales_operations 的当前定义（change=\"draft\"），它的描述在 definition 的顶层键 `description` 里，现在是：\n\n> 销售流水关联商品、客户、门店，商品再关联供应商、门店再关联运营组织。收入冲减退款，订单按原订单去重，折扣率按售出标价加权计算。\n\n要提到退款的口径，我建议在这个描述末尾补一句退款的定义，比如改成：\n\n> 销售流水关联商品、客户、门店，商品再关联供应商、门店再关联运营组织。收入冲减退款，订单按原订单去重，折扣率按售出标价加权计算。退款口径：退款金额取事件类型为「退货」的净金额取负，退回件数取退货记录件数取负，退货件数率为退回件数除以售出件数。\n\n对应的改动是**一个 `replace` 操作**，路径写 `/description`（从 definition 里面算起，不写 `/definition/description`），把整个描述字符串换成上面这句。\n\n这样描述就和模型里已有的退款度量口径一致了（`refund_amount` = 事件类型为 return 的 `-net_amount` 求和，`items_returned` = `-quantity` 求和，`return_rate` = 退回件数 ÷ 售出件数）。\n\n需要动手改的时候跟我说一声，我再帮你提议。",
+  "read_draft_first": true,
+  "base_seen": {
+    "model/demo_sales_operations": {
+      "model.yaml": "2c0fac1345544b45b8649d7cd46ae2bddcea78f3",
+      "cubes/sales_event.yml": "c48eb4e504b2e0701368e34c17cb01db7ec4c234",
+      "cubes/sales_store.yml": "2cb18b621dcb653c9dfa54884f17732afd554731",
+      "cubes/sales_product.yml": "d8120c4bd6a4ed7ceab2a65882ce3c2223215c34",
+      "views/sales_returns.yml": "5b8bfbb05ab629a717fc2a21f93c70cce4a0b63f",
+      "cubes/sales_customer.yml": "0742afc39b6b9d5b286f478112918269d9f222d3",
+      "cubes/sales_supplier.yml": "6a283f660a5524c0789ee44a8c4a1555bb009db2",
+      "views/sales_overview.yml": "d39717bf4cb2a8a382fd95284227fcdb812f225b",
+      "cubes/sales_organization.yml": "2ea2d2ebe31d67cd0ee43cd2fa2e667b8af5fffe"
+    }
+  },
+  "proposals": []
+}

@@ -1,0 +1,106 @@
+{
+  "id": "dropoff",
+  "name": "流失归因条",
+  "description": "漏斗各环节按流失的绝对人数排：每行一个环节，写流失率、流失人数、占总流失的比例，条长按流失人数，第一行标“首要失血点”，可带一行流失原因。查询每个环节一行：流失人数（上一步 − 这一步，在查询里算）、流失率（可选）",
+  "libs": [],
+  "query": {
+    "measures": [
+      1,
+      2
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      2
+    ]
+  },
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "step",
+      "type": "field",
+      "required": true,
+      "label": "环节",
+      "description": "环节名（维度，如“访问落地页 → 注册账号”）"
+    },
+    {
+      "name": "drop",
+      "type": "field",
+      "required": true,
+      "label": "流失人数",
+      "description": "这个环节流失的人数（度量）"
+    },
+    {
+      "name": "rate",
+      "type": "field",
+      "label": "流失率",
+      "description": "这个环节的流失率（度量，可选）：0~1 的比率或 0~100 的百分数都认"
+    },
+    {
+      "name": "reason",
+      "type": "field",
+      "label": "流失原因",
+      "description": "环节下面的一行小字（维度，可选）：每个环节只能有一个，查询按环节分组"
+    },
+    {
+      "name": "unit",
+      "type": "string",
+      "default": "人",
+      "maxLength": 8,
+      "label": "单位",
+      "description": "流失数后面的单位"
+    },
+    {
+      "name": "primary-label",
+      "type": "string",
+      "default": "首要失血点",
+      "maxLength": 12,
+      "label": "首行徽标",
+      "description": "流失最多的那一行的徽标；写空就不标"
+    },
+    {
+      "name": "total-label",
+      "type": "string",
+      "default": "全链路累计流失",
+      "maxLength": 20,
+      "label": "合计的名字",
+      "description": "右上角那个合计的名字；写空就不显示"
+    },
+    {
+      "name": "format",
+      "type": "enum",
+      "enum": [
+        "integer",
+        "number",
+        "amount"
+      ],
+      "default": "integer",
+      "label": "数字格式",
+      "description": "流失数的写法：integer 不带小数；number 默认不带小数；amount 带两位小数"
+    },
+    {
+      "name": "decimals",
+      "type": "number",
+      "min": 0,
+      "max": 6,
+      "step": 1,
+      "label": "小数位",
+      "description": "0–6；不写时 integer / number 零位、amount 两位"
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "default": "",
+      "maxLength": 200,
+      "label": "口径说明",
+      "description": "标题旁的一行小字"
+    }
+  ]
+}

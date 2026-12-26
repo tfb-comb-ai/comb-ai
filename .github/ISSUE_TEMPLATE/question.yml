@@ -1,0 +1,23 @@
+name: 使用问题 / Question
+description: 安装、配置或使用中遇到的问题 / Questions about installing, configuring or using Comb AI
+labels: ["问题"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        一般性的使用问题更推荐发到 Discussions 的「问答」，其他用户也能看到和回答。
+        General usage questions are best asked in the "Q&A" category of Discussions, where others can answer too.
+  - type: textarea
+    id: question
+    attributes:
+      label: 你的问题 / Your question
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: 已经尝试过的 / What you have tried
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / Version

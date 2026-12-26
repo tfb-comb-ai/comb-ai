@@ -1,0 +1,54 @@
+# 语义服务器运行参数的基础清单（语义服务器参数随版本设计 2026-10-15 §2.1）。
+# 各 Cube 版本相对它的差异写在 versions.yml 的 params 下（add / remove / change / rename，按版本号累积）。
+# 字段：group 分组、key 键、kind 类型（int float bool enum duration size）、minimum / maximum 下限 / 上限
+# （size 按字节、duration 按秒）、units 可用单位、choices 可选值、default 不设置时的值（缺省 = 用 Cube / PostgreSQL
+# 的内置值）、restart: false 表示不用重启（平台侧参数）、description 说明（新参数写 zh、en；现有参数用前端文案）。
+
+# Cube API
+- {group: "cube", key: "CUBEJS_CONCURRENCY", kind: "int", minimum: 1, maximum: 64, default: "8"}
+- {group: "cube", key: "CUBEJS_DB_MAX_POOL", kind: "int", minimum: 1, maximum: 128}
+- {group: "cube", key: "CUBEJS_DB_QUERY_TIMEOUT", kind: "duration", minimum: 10, maximum: 1200, default: "10m"}
+- {group: "cube", key: "CUBEJS_DB_QUERY_DEFAULT_LIMIT", kind: "int", minimum: 1, maximum: 5000000, default: "500001"}
+- {group: "cube", key: "CUBEJS_DB_QUERY_LIMIT", kind: "int", minimum: 500001, maximum: 5000000, default: "500001"}
+- {group: "cube", key: "CUBEJS_COMPILER_CACHE_SIZE", kind: "int", minimum: 1, maximum: 1000, default: "100"}
+- {group: "cube", key: "CUBEJS_MAX_REQUEST_SIZE", kind: "size", minimum: 102400, maximum: 67108864, units: ["kb", "mb", "KB", "MB"], default: "50mb"}
+- {group: "cube", key: "CUBEJS_SERVER_KEEP_ALIVE_TIMEOUT", kind: "int", minimum: 1000, maximum: 600000}
+- {group: "cube", key: "CUBEJS_SERVER_HEADERS_TIMEOUT", kind: "int", minimum: 1000, maximum: 600000}
+- {group: "cube", key: "CUBEJS_MAX_SESSIONS", kind: "int", minimum: 1, maximum: 10000, default: "1024"}
+- {group: "cube", key: "CUBESQL_AUTH_EXPIRE_SECS", kind: "int", minimum: 10, maximum: 86400, default: "300"}
+- {group: "cube", key: "CUBESQL_QUERY_TIMEOUT", kind: "int", minimum: 1, maximum: 3600}
+- {group: "cube", key: "CUBESQL_STREAM_MODE", kind: "bool", default: "false"}
+- {group: "cube", key: "CUBESQL_REWRITE_TIMEOUT", kind: "int", minimum: 1, maximum: 300, default: "30"}
+- {group: "cube", key: "CUBESQL_REWRITE_MAX_ITERATIONS", kind: "int", minimum: 1, maximum: 10000, default: "300"}
+- {group: "cube", key: "CUBESQL_REWRITE_MAX_NODES", kind: "int", minimum: 1000, maximum: 1000000, default: "10000"}
+- {group: "cube", key: "CUBEJS_PRE_AGGREGATIONS_ALLOW_NON_STRICT_DATE_RANGE_MATCH", kind: "bool", default: "true"}
+- {group: "cube", key: "CUBEJS_LOG_LEVEL", kind: "enum", choices: ["error", "warn", "info", "trace"], default: "warn"}
+# 刷新进程
+- {group: "cube-refresh-worker", key: "CUBEJS_REFRESH_WORKER_CONCURRENCY", kind: "int", minimum: 1, maximum: 64}
+- {group: "cube-refresh-worker", key: "CUBEJS_SCHEDULED_REFRESH_QUERIES_PER_APP_ID", kind: "int", minimum: 1, maximum: 100, default: "10"}
+- {group: "cube-refresh-worker", key: "CUBEJS_MAX_PARTITIONS_PER_CUBE", kind: "int", minimum: 1, maximum: 100000, default: "10000"}
+- {group: "cube-refresh-worker", key: "CUBEJS_PRE_AGGREGATIONS_BACKOFF_MAX_TIME", kind: "int", minimum: 10, maximum: 86400, default: "600"}
+- {group: "cube-refresh-worker", key: "CUBEJS_TOUCH_PRE_AGG_TIMEOUT", kind: "int", minimum: 3600, maximum: 2592000, default: "86400"}
+- {group: "cube-refresh-worker", key: "CUBEJS_DROP_PRE_AGG_WITHOUT_TOUCH", kind: "bool", default: "true"}
+- {group: "cube-refresh-worker", key: "CUBEJS_MAX_SOURCE_ROW_LIMIT", kind: "int", minimum: 1000, maximum: 10000000, default: "200000"}
+- {group: "cube-refresh-worker", key: "CUBEJS_LOG_LEVEL", kind: "enum", choices: ["error", "warn", "info", "trace"], default: "warn"}
+# 快照库连接参数（Cube API 与刷新进程共用）
+- {group: "pg", key: "max_parallel_workers_per_gather", kind: "int", minimum: 0, maximum: 8}
+- {group: "pg", key: "enable_mergejoin", kind: "bool"}
+- {group: "pg", key: "work_mem", kind: "size", minimum: 1048576, maximum: 1073741824, units: ["kB", "MB", "GB"]}
+- {group: "pg", key: "hash_mem_multiplier", kind: "float", minimum: 1, maximum: 8}
+- {group: "pg", key: "jit", kind: "bool"}
+# Cube Store
+- {group: "cubestore", key: "CUBESTORE_QUERY_TIMEOUT", kind: "int", minimum: 10, maximum: 3600, default: "120"}
+- {group: "cubestore", key: "CUBESTORE_SELECT_WORKERS", kind: "int", minimum: 1, maximum: 64, default: "4"}
+- {group: "cubestore", key: "CUBESTORE_SELECT_WORKERS_IDLE_TIMEOUT", kind: "int", minimum: 10, maximum: 86400}
+- {group: "cubestore", key: "CUBESTORE_CACHE_MAX_SIZE", kind: "size", minimum: 16777216, maximum: 68719476736, units: ["MiB", "GiB"]}
+- {group: "cubestore", key: "CUBESTORE_QUERY_CACHE_TIME_TO_IDLE", kind: "int", minimum: 1, maximum: 86400}
+- {group: "cubestore", key: "CUBESTORE_QUERY_CACHE_STALE_WHILE_REVALIDATE", kind: "int", minimum: 0, maximum: 86400, default: "0"}
+- {group: "cubestore", key: "CUBESTORE_TRANSPORT_MAX_MESSAGE_SIZE", kind: "size", minimum: 16777216, maximum: 268435456, units: ["MiB", "GiB"], default: "64MiB"}
+- {group: "cubestore", key: "CUBESTORE_CACHE_MAX_ENTRY_SIZE", kind: "size", minimum: 1048576, maximum: 267386880, units: ["MiB", "GiB"], default: "63MiB"}
+- {group: "cubestore", key: "CUBESTORE_CHUNKS_COUNT_THRESHOLD", kind: "int", minimum: 1, maximum: 100, default: "4"}
+- {group: "cubestore", key: "CUBESTORE_IMPORT_JOB_TIMEOUT", kind: "int", minimum: 60, maximum: 86400}
+- {group: "cubestore", key: "CUBESTORE_LOG_LEVEL", kind: "enum", choices: ["error", "warn", "info", "debug", "trace"], default: "warn"}
+# 平台侧：后端读库，立即生效
+- {group: "platform", key: "cube_timeout_seconds", kind: "int", minimum: 1, maximum: 600, default: "60", restart: false}

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN" data-style="business-blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>租约到期预警</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_regions": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_leases",
+      "view": "lease_overview",
+      "query": {
+        "measures": [
+          "lease_overview.lease_count"
+        ],
+        "dimensions": [
+          "lease_overview.region"
+        ],
+        "order": [
+          [
+            "lease_overview.region",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_total": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_leases",
+      "view": "lease_overview",
+      "query": {
+        "measures": [
+          "lease_overview.wale_years",
+          "lease_overview.lease_area_total"
+        ],
+        "filters": [
+          {
+            "member": "lease_overview.expiry_bucket",
+            "operator": "notEquals",
+            "values": [
+              "已到期"
+            ]
+          },
+          {
+            "member": "lease_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "q_soon": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_leases",
+      "view": "lease_overview",
+      "query": {
+        "measures": [
+          "lease_overview.lease_area_total",
+          "lease_overview.monthly_rent_total"
+        ],
+        "filters": [
+          {
+            "member": "lease_overview.expiry_bucket",
+            "operator": "equals",
+            "values": [
+              "1 年内"
+            ]
+          },
+          {
+            "member": "lease_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "q_bucket": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_leases",
+      "view": "lease_overview",
+      "query": {
+        "measures": [
+          "lease_overview.lease_area_total"
+        ],
+        "dimensions": [
+          "lease_overview.expiry_bucket"
+        ],
+        "filters": [
+          {
+            "member": "lease_overview.expiry_bucket",
+            "operator": "notEquals",
+            "values": [
+              "已到期"
+            ]
+          },
+          {
+            "member": "lease_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "lease_overview.expiry_bucket",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_industry": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_leases",
+      "view": "lease_overview",
+      "query": {
+        "measures": [
+          "lease_overview.lease_area_total"
+        ],
+        "dimensions": [
+          "lease_overview.industry"
+        ],
+        "filters": [
+          {
+            "member": "lease_overview.expiry_bucket",
+            "operator": "notEquals",
+            "values": [
+              "已到期"
+            ]
+          },
+          {
+            "member": "lease_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "lease_overview.lease_area_total",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_tenants": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_leases",
+      "view": "lease_overview",
+      "query": {
+        "measures": [
+          "lease_overview.lease_area_total",
+          "lease_overview.monthly_rent_total"
+        ],
+        "dimensions": [
+          "lease_overview.tenant_name",
+          "lease_overview.park_name",
+          "lease_overview.region",
+          "lease_overview.industry",
+          "lease_overview.credit_rating",
+          "lease_overview.lease_type"
+        ],
+        "filters": [
+          {
+            "member": "lease_overview.expiry_bucket",
+            "operator": "equals",
+            "values": [
+              "1 年内"
+            ]
+          },
+          {
+            "member": "lease_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "lease_overview.lease_area_total",
+            "desc"
+          ]
+        ],
+        "limit": 50
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">租约到期预警</h1><div class="sz-subtitle">截至 {{最新月}} 的在租租约 · 加权平均剩余租期（WALE）按面积加权、只算未到期租约 · 到期区间相对数据基准日</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="filter@1" data-card="f_region" data-card-title="区域" data-label="区域" data-param="region" data-mode="chips" data-query="q_regions" data-field="lease_overview.region"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_wale" data-card-title="加权平均剩余租期" data-query="q_total" data-value="lease_overview.wale_years" data-decimals="2" data-unit="年" data-description="按面积加权，只算未到期租约"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_area" data-card-title="在租面积" data-query="q_total" data-value="lease_overview.lease_area_total" data-format="number" data-units="wan" data-unit="㎡"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_soon_area" data-card-title="1 年内到期面积" data-query="q_soon" data-value="lease_overview.lease_area_total" data-format="number" data-units="wan" data-unit="㎡" data-good="down"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_soon_rent" data-card-title="1 年内到期月租金" data-query="q_soon" data-value="lease_overview.monthly_rent_total" data-units="wan" data-unit="元" data-good="down"></section>
+    <section class="sz-col-6" data-sz="bar@1" data-card="b_bucket" data-card-title="按剩余租期的在租面积" data-query="q_bucket" data-x="lease_overview.expiry_bucket" data-y="lease_overview.lease_area_total" data-units="wan" data-highlight="max"></section>
+    <section class="sz-col-6" data-sz="donut@1" data-card="d_industry" data-card-title="在租面积的租户行业结构" data-query="q_industry" data-name="lease_overview.industry" data-value="lease_overview.lease_area_total" data-units="wan"></section>
+    <section class="sz-col-12" data-sz="table@1" data-card="t_tenants" data-card-title="1 年内到期的大租户" data-query="q_tenants" data-columns="lease_overview.tenant_name,lease_overview.park_name,lease_overview.region,lease_overview.industry,lease_overview.credit_rating,lease_overview.lease_type,lease_overview.lease_area_total,lease_overview.monthly_rent_total" data-rank="true" data-badges="lease_overview.credit_rating,lease_overview.lease_type" data-badge-tones="AAA=positive,AA=positive,B=negative,BB=warning,续租=positive" data-column-decimals="lease_overview.lease_area_total=0" data-freeze-menu="true" data-page-size="10"></section>
+  </div>
+</main>
+</body>
+</html>

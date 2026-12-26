@@ -1,0 +1,83 @@
+{
+  "id": "score-matrix",
+  "name": "加权评分矩阵",
+  "description": "几个候选方案在几条准则上的得分摆成矩阵，最后一列是加权总分：表头写准则名和“权重 N%”，格子按每列各自的高低用主色深浅上色、每列第一名描边，方案名下面一行小字写它在哪些准则上第一，标题行写“首选 X · 领先第二名 N 分”。权重和总分都在查询里算好。查询每个方案一行：各准则的得分 + 总分",
+  "libs": [],
+  "query": {
+    "measures": [
+      2,
+      9
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "name",
+      "type": "field",
+      "label": "方案",
+      "description": "候选方案（维度）",
+      "required": true
+    },
+    {
+      "name": "scores",
+      "type": "fields",
+      "label": "准则得分",
+      "description": "各条准则的得分（度量，逗号分隔）",
+      "required": true
+    },
+    {
+      "name": "total",
+      "type": "field",
+      "label": "总分",
+      "description": "加权总分（度量，在查询里算好；可选）"
+    },
+    {
+      "name": "weights",
+      "type": "list",
+      "label": "权重",
+      "description": "各条准则的权重，和准则同顺序（如：40%,30%,30% 或 0.4,0.3,0.3），显示在表头“权重 N%”",
+      "maxLength": 40
+    },
+    {
+      "name": "format",
+      "type": "enum",
+      "enum": [
+        "amount",
+        "number",
+        "percent"
+      ],
+      "default": "number",
+      "label": "数字格式",
+      "description": "amount 带千分位和小数；number 默认不带小数；percent 把比率显示成百分比"
+    },
+    {
+      "name": "decimals",
+      "type": "number",
+      "label": "小数位",
+      "description": "0–6；不写时 amount 两位、number 零位",
+      "min": 0,
+      "max": 6,
+      "step": 1
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "default": "",
+      "label": "口径说明",
+      "description": "标题旁的一行小字",
+      "maxLength": 200
+    }
+  ]
+}

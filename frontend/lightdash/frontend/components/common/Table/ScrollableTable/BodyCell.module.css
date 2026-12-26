@@ -1,0 +1,6 @@
+.mergedDimCell {
+    vertical-align: top;
+
+
+    padding-top: var(--mantine-spacing-xs);
+}

@@ -1,0 +1,30 @@
+{
+  "shuzi-start": {
+    "display_name": "梳子入门",
+    "display_description": "看看你在梳子里能查哪些数据，并给你几条马上能问的问题"
+  },
+  "shuzi-analyze": {
+    "display_name": "梳子数据分析",
+    "display_description": "对比、归因、构成、排名、趋势、相关性等常用分析方法，数字全部来自梳子的查询结果"
+  },
+  "shuzi-explore-model": {
+    "display_name": "梳子语义模型",
+    "display_description": "找模型、看有哪些度量和维度、弄清口径和数据到哪天"
+  },
+  "shuzi-run-query": {
+    "display_name": "梳子查数",
+    "display_description": "按维度拆分、按时间和取值筛选、取明细，数字全部来自查询结果"
+  },
+  "shuzi-find-report": {
+    "display_name": "梳子报表",
+    "display_description": "找已有的图表、看板、数据应用，按同样的口径取数"
+  },
+  "shuzi-edit-model": {
+    "display_name": "梳子改模型",
+    "display_description": "修改或新建语义模型、数据集，保存、检查、确认后才上线"
+  },
+  "shuzi-edit-report": {
+    "display_name": "梳子改报表",
+    "display_description": "修改或新建图表、看板，确认后应用"
+  }
+}

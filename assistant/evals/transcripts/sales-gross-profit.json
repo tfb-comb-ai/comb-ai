@@ -1,0 +1,17 @@
+{
+  "case_id": "sales-gross-profit",
+  "final_text": "毛利合计为 2724135.75。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.gross_profit"
+        ],
+        "dimensions": []
+      }
+    }
+  ],
+  "asked_user": false
+}

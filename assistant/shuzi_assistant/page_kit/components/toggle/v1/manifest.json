@@ -1,0 +1,57 @@
+{
+  "id": "toggle",
+  "name": "开关筛选",
+  "description": "一个开关：打开时把一个固定的值写进筛选参数，关上时不筛选（或写另一个值）。不绑查询",
+  "libs": [],
+  "query": {
+    "measures": [
+      0,
+      0
+    ],
+    "time": false,
+    "dimensions": [
+      0,
+      0
+    ]
+  },
+  "props": [
+    {
+      "name": "param",
+      "type": "string",
+      "required": true,
+      "label": "参数",
+      "description": "写进哪个筛选参数",
+      "maxLength": 64
+    },
+    {
+      "name": "on",
+      "type": "list",
+      "required": true,
+      "label": "打开时的值",
+      "description": "打开时写进参数的值；多个用逗号分隔",
+      "maxLength": 80
+    },
+    {
+      "name": "off",
+      "type": "list",
+      "label": "关上时的值",
+      "description": "关上时写的值；不写 = 关上就不筛选",
+      "maxLength": 80
+    },
+    {
+      "name": "label",
+      "type": "string",
+      "default": "",
+      "label": "名称",
+      "description": "开关旁边的字；不写用图卡标题",
+      "maxLength": 40
+    },
+    {
+      "name": "default",
+      "type": "boolean",
+      "default": false,
+      "label": "默认打开",
+      "description": "页面打开时是不是开着"
+    }
+  ]
+}

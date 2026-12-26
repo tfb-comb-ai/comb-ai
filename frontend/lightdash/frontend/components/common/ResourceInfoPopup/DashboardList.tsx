@@ -1,0 +1,49 @@
+// @ts-nocheck
+// SHUZI-I18N:
+import { BiText as ShuziBiText } from "@/lightdash/adapter/i18n";
+import { Anchor, Box, List, Loader, Text } from '@mantine/core';
+import { type FC } from 'react';
+import { useDashboardsContainingChart } from '../../../hooks/dashboard/useDashboards';
+
+type Props = {
+    resourceItemId: string;
+    projectUuid: string;
+};
+
+export const DashboardList: FC<Props> = ({ resourceItemId, projectUuid }) => {
+    const { data: relatedDashboards } = useDashboardsContainingChart(
+        projectUuid,
+        resourceItemId,
+    );
+    return (
+        <Box>
+            {relatedDashboards ? (
+                <Text fw={600} fz="xs" c="dimmed"> <ShuziBiText i18nKey="lightdash:ui_used_in_a2d92439" /> {relatedDashboards?.length ?? 0} <ShuziBiText i18nKey="lightdash:ui_dashboard_5c94fff8" /> {relatedDashboards?.length === 1 ? '' : 's'}
+                    {relatedDashboards && relatedDashboards.length > 0
+                        ? ':'
+                        : ''}
+                </Text>
+            ) : (
+                <Loader color="gray" size="xs" />
+            )}
+            {!!relatedDashboards?.length && (
+                <List size="xs">
+                    {relatedDashboards.map(({ uuid, slug, name }) => (
+                        <List.Item key={uuid}>
+                            <Anchor
+                                href={`${window.location.origin}/projects/${projectUuid}/dashboards/${slug}/view/`}
+                                target="_blank"
+                                onClick={(
+                                    e: React.MouseEvent<HTMLAnchorElement>,
+                                ) => e.stopPropagation()}
+                                fz="xs"
+                            >
+                                {name}
+                            </Anchor>
+                        </List.Item>
+                    ))}
+                </List>
+            )}
+        </Box>
+    );
+};

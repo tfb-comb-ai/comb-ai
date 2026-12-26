@@ -1,0 +1,164 @@
+{
+  "id": "date-range",
+  "name": "日期范围",
+  "description": "选一段时间写进参数（值是 [起, 止]：季度 / 月 / 天精度是 YYYY-MM-DD，小时 / 分钟精度是 YYYY-MM-DDTHH:MM:SS）。查询里时间维度的 dateRange 写 {\"$param\": \"参数名\"}。默认可以是快捷项，也可以用 range 写死一段（如 2026-01~2026-10）；end-param 另写区间最后一个月 / 季 / 日，给期末存量（出租率、净值）用。不绑查询。",
+  "libs": [],
+  "query": {
+    "measures": [
+      0,
+      0
+    ],
+    "time": false,
+    "dimensions": [
+      0,
+      0
+    ]
+  },
+  "props": [
+    {
+      "name": "param",
+      "type": "string",
+      "required": true,
+      "label": "参数名",
+      "description": "查询里时间维度的 dateRange 引用它",
+      "maxLength": 64
+    },
+    {
+      "name": "label",
+      "type": "string",
+      "default": "时间范围",
+      "label": "名称",
+      "description": "控件前面的小字",
+      "maxLength": 40
+    },
+    {
+      "name": "default",
+      "type": "enum",
+      "enum": [
+        "none",
+        "today",
+        "yesterday",
+        "last3d",
+        "last7d",
+        "last30d",
+        "last90d",
+        "thisWeek",
+        "thisMonth",
+        "lastMonth",
+        "thisYear",
+        "thisHour",
+        "thisQuarter",
+        "lastQuarter",
+        "lastYear",
+        "last3m",
+        "last6m",
+        "last12m"
+      ],
+      "default": "last30d",
+      "label": "默认范围",
+      "description": "none = 不限；thisHour 只在小时 / 分钟精度下有；写了 range 时以 range 为准"
+    },
+    {
+      "name": "presets",
+      "type": "list",
+      "default": [
+        "last7d",
+        "last30d",
+        "last90d",
+        "thisMonth",
+        "lastMonth",
+        "thisYear"
+      ],
+      "label": "快捷项",
+      "description": "逗号分隔，从这几种里选：today、yesterday、last3d、last7d、last30d、last90d、thisWeek、thisMonth、lastMonth、thisQuarter、lastQuarter、thisYear、lastYear、last3m、last6m、last12m、thisHour；不适合当前精度的不显示（季度精度只有本季度 / 上季度 / 今年 / 去年）；只写 none = 不要快捷项、只留“不限”（数据不随日子往后走时用，免得快捷项选到没有数据的时段）",
+      "pattern": "today|yesterday|last3d|last7d|last30d|last90d|thisWeek|thisMonth|lastMonth|thisYear|thisHour|thisQuarter|lastQuarter|lastYear|last3m|last6m|last12m|none",
+      "patternHint": "只能是 today / yesterday / last3d / last7d / last30d / last90d / thisWeek / thisMonth / lastMonth / thisQuarter / lastQuarter / thisYear / lastYear / last3m / last6m / last12m / thisHour / none（只写 none = 不要快捷项，只留“不限”）",
+      "maxLength": 12
+    },
+    {
+      "name": "precision",
+      "type": "enum",
+      "enum": [
+        "date",
+        "datetime",
+        "quarter",
+        "month",
+        "hour"
+      ],
+      "default": "date",
+      "label": "精度",
+      "description": "date：按天（YYYY-MM-DD）；month：按月；quarter：按季度；hour：到小时；datetime：到分钟（小时 / 分钟精度写进参数的是 YYYY-MM-DDTHH:MM:SS）"
+    },
+    {
+      "name": "precisions",
+      "type": "list",
+      "default": [],
+      "label": "可切换的粒度",
+      "description": "看的人能在弹层里切换的粒度，逗号分隔：quarter、month、date、hour、datetime（如 quarter,month,date）；写了就有粒度页签（不止一种时）和“截止到当前”开关（勾着时日历只选起点，止点是此刻）；切到 precision 以外的粒度时快捷项用那个粒度的常用项（天：今天 / 昨天 / 近 7 天 / 近 30 天 / 本周 / 本月）。不写 = 只按 precision",
+      "pattern": "quarter|month|date|hour|datetime",
+      "patternHint": "只能是 quarter / month / date / hour / datetime",
+      "maxLength": 8
+    },
+    {
+      "name": "week-start",
+      "type": "enum",
+      "enum": [
+        "1",
+        "0"
+      ],
+      "default": "1",
+      "label": "一周从哪天起",
+      "description": "「本周」从周一（1）还是周日（0）算起"
+    },
+    {
+      "name": "range",
+      "type": "string",
+      "default": "",
+      "label": "固定区间",
+      "description": "写死的默认区间，两个值用 ~ 连起来，写法跟精度走（月：2026-01~2026-10；季度：2026Q1~2026Q3）；写了就优先于默认范围，写法和精度对不上时不用它",
+      "maxLength": 40,
+      "pattern": "(?:\\d{4}Q[1-4]|\\d{4}-\\d{2}(?:-\\d{2}(?:T\\d{2}(?::\\d{2})?)?)?)~(?:\\d{4}Q[1-4]|\\d{4}-\\d{2}(?:-\\d{2}(?:T\\d{2}(?::\\d{2})?)?)?)",
+      "patternHint": "两个值用 ~ 连起来；按精度写：季度 2026Q3、月 2026-10、天 2026-10-31、小时 2026-10-31T09、分钟 2026-10-31T09:30"
+    },
+    {
+      "name": "min",
+      "type": "string",
+      "default": "",
+      "label": "最早可选",
+      "description": "日历上能选到的最早一期，写法同固定区间里的一个值",
+      "maxLength": 16,
+      "pattern": "\\d{4}Q[1-4]|\\d{4}-\\d{2}(?:-\\d{2}(?:T\\d{2}(?::\\d{2})?)?)?",
+      "patternHint": "按精度写：季度 2026Q3、月 2026-10、天 2026-10-31、小时 2026-10-31T09、分钟 2026-10-31T09:30"
+    },
+    {
+      "name": "max",
+      "type": "string",
+      "default": "",
+      "label": "最晚可选",
+      "description": "能选到的最晚一期；选“不限”时期末参数取这一期",
+      "maxLength": 16,
+      "pattern": "\\d{4}Q[1-4]|\\d{4}-\\d{2}(?:-\\d{2}(?:T\\d{2}(?::\\d{2})?)?)?",
+      "patternHint": "按精度写：季度 2026Q3、月 2026-10、天 2026-10-31、小时 2026-10-31T09、分钟 2026-10-31T09:30"
+    },
+    {
+      "name": "to-date",
+      "type": "enum",
+      "enum": [
+        "today",
+        "now",
+        "off"
+      ],
+      "default": "today",
+      "label": "截止到当前",
+      "description": "本周 / 本月 / 本季度 / 今年 / 近 N 个月止于哪里：today 截止到今天；now 截止到此刻（小时 / 分钟精度）；off 取整个周期（到月末 / 季末 / 年末）。不是 off 时选着的快捷项跟着时间滚动：页面一直开着，跨到新的一天 / 小时 / 分钟就重算、重新取数"
+    },
+    {
+      "name": "end-param",
+      "type": "string",
+      "default": "",
+      "label": "期末参数名",
+      "description": "另写一个参数：区间最后一个单位（止月整月、止季整季、止日）的起止。出租率、面积、净值这类期末存量跨期不能相加，它们的查询引用这个参数",
+      "maxLength": 64
+    }
+  ]
+}

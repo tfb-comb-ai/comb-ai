@@ -1,0 +1,217 @@
+// @ts-nocheck
+
+import {
+    friendlyName,
+    InlineErrorType,
+    isSummaryExploreError,
+    type SummaryExplore,
+    ExploreType,
+} from '@lightdash/common';
+import {
+    Anchor,
+    Box,
+    Highlight,
+    HoverCard,
+    NavLink,
+    Paper,
+    Stack,
+} from '@mantine/core';
+import { useToggle } from '@mantine/hooks';
+import { IconAlertTriangle, IconInfoCircle } from '@tabler/icons-react';
+import React from 'react';
+import { getExploreIcon } from '../../../features/externalSources/utils/exploreIcons';
+import MantineIcon from '../../common/MantineIcon';
+import { TableItemDetailPreview } from '../ExploreTree/TableTree/ItemDetailPreview';
+import WarningsHoverCardContent from '../WarningsHoverCardContent';
+
+
+
+
+
+const virtualViewTourProps = {
+    'data-tour-scope': 'create:VirtualView',
+    'data-tour-step': '1',
+    'data-tour-route': '/projects/:projectUuid/tables',
+    'data-tour-label': 'The virtual view is a table now',
+    'data-tour-docs': 'semantic-layer/virtual-views.mdx#intro:1',
+    'data-tour-return': 'none',
+    'data-tour-resultdocs':
+        'semantic-layer/virtual-views.mdx#create-a-virtual-view:p2:1-2',
+};
+
+const getPreAggregateSource = (explore: SummaryExplore) =>
+    'preAggregateSource' in explore ? explore.preAggregateSource : undefined;
+
+type ExploreNavLinkProps = {
+    explore: SummaryExplore;
+    query?: string;
+    onClick: () => void;
+};
+
+const ExploreNavLink: React.FC<ExploreNavLinkProps> = ({
+    explore,
+    query,
+    onClick,
+}: ExploreNavLinkProps) => {
+    const [isHover, toggleHover] = useToggle();
+
+    const isError = isSummaryExploreError(explore);
+    const warnings =
+        !isError && 'warnings' in explore ? (explore.warnings ?? []) : [];
+    const hasWarnings = warnings.length > 0;
+    const needsHoverCard = isError || hasWarnings;
+
+
+    const showNoDimensionsIcon =
+        isError &&
+        explore.errors.every(
+            (error) => error.type === InlineErrorType.NO_DIMENSIONS_FOUND,
+        );
+    const preAggregateSource = getPreAggregateSource(explore);
+    const displayLabel =
+        explore.type === 'pre_aggregate' && preAggregateSource
+            ? friendlyName(preAggregateSource.preAggregateName)
+            : explore.label;
+    const displayDescription =
+        explore.type === 'pre_aggregate' && preAggregateSource
+            ? `Pre-aggregate for ${preAggregateSource.sourceExploreName}`
+            : explore.description;
+
+    const normalizedQuery = query?.trim().toLowerCase() ?? '';
+    const showUnderlyingName =
+        normalizedQuery !== '' &&
+        explore.name !== displayLabel &&
+        explore.name.toLowerCase().includes(normalizedQuery) &&
+        !displayLabel.toLowerCase().includes(normalizedQuery);
+
+
+    let rightSection;
+    if (isError) {
+        rightSection = showNoDimensionsIcon ? (
+            <Anchor
+                role="button"
+                href="/docs?p=modeling/fields"
+                target="_blank"
+                rel="noreferrer"
+            >
+                <MantineIcon icon={IconInfoCircle} color="ldGray.7" size="lg" />
+            </Anchor>
+        ) : (
+            <MantineIcon icon={IconAlertTriangle} size="lg" color="yellow.9" />
+        );
+    } else if (hasWarnings) {
+        rightSection = (
+            <MantineIcon icon={IconAlertTriangle} size="lg" color="yellow.9" />
+        );
+    }
+
+    const navLink = (
+        <NavLink
+
+            data-tour-anchor="explore-table"
+            data-tour-hint="Open a table"
+            data-tour-hint-named="Open {value}"
+            data-tour-value={displayLabel}
+            {...(explore.type === ExploreType.VIRTUAL
+                ? virtualViewTourProps
+                : {})}
+            role="listitem"
+            disabled={isError}
+            leftSection={
+                <Paper radius="sm" bg="ldGray.0" p={0} withBorder={false}>
+                    <MantineIcon
+                        icon={getExploreIcon(explore)}
+                        size="md"
+                        color="ldGray.7"
+                        stroke={1.5}
+                    />
+                </Paper>
+            }
+            onClick={isError ? undefined : onClick}
+            onMouseEnter={needsHoverCard ? undefined : () => toggleHover(true)}
+            onMouseLeave={needsHoverCard ? undefined : () => toggleHover(false)}
+            label={
+                isError ? (
+                    <Stack gap={2}>
+                        <Highlight
+                            truncate
+                            fz="sm"
+                            fw={500}
+                            highlight={query ?? ''}
+                        >
+                            {displayLabel}
+                        </Highlight>
+                        {showUnderlyingName && (
+                            <Highlight
+                                truncate
+                                fz="xs"
+                                c="ldGray.7"
+                                highlight={query ?? ''}
+                            >
+                                {explore.name}
+                            </Highlight>
+                        )}
+                    </Stack>
+                ) : (
+                    <TableItemDetailPreview
+                        label={displayLabel}
+                        description={displayDescription}
+                        showPreview={needsHoverCard ? false : isHover}
+                        closePreview={() => toggleHover(false)}
+                        offset={0}
+                    >
+                        <Stack gap={2}>
+                            <Highlight
+                                truncate
+                                fz="sm"
+                                fw={500}
+                                c="ldDark.8"
+                                highlight={query ?? ''}
+                            >
+                                {displayLabel}
+                            </Highlight>
+                            {showUnderlyingName && (
+                                <Highlight
+                                    truncate
+                                    fz="xs"
+                                    c="ldGray.7"
+                                    highlight={query ?? ''}
+                                >
+                                    {explore.name}
+                                </Highlight>
+                            )}
+                        </Stack>
+                    </TableItemDetailPreview>
+                )
+            }
+            rightSection={rightSection}
+        />
+    );
+
+    if (!needsHoverCard) {
+        return navLink;
+    }
+
+    return (
+        <HoverCard position="right" withArrow>
+            <HoverCard.Target>
+                <Box>{navLink}</Box>
+            </HoverCard.Target>
+            <HoverCard.Dropdown maw={400} p="xs">
+                {isError ? (
+                    <WarningsHoverCardContent
+                        type="errors"
+                        warnings={explore.errors}
+                    />
+                ) : (
+                    <WarningsHoverCardContent
+                        type="warnings"
+                        warnings={warnings}
+                    />
+                )}
+            </HoverCard.Dropdown>
+        </HoverCard>
+    );
+};
+
+export default ExploreNavLink;

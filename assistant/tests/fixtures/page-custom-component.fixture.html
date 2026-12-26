@@ -1,0 +1,9 @@
+<script data-sz-component-lib="echarts" src="/page-libs/echarts@5.6.0/echarts.min.js"></script><script data-sz-component="x-gauge@1" data-name="仪表盘" data-libs="echarts">shuzi.components.schema("x-gauge@1",[{"name":"query","type":"string","required":true,"description":"页面里声明的查询名"},{"name":"value","type":"field","required":true,"description":"实际值"}]);
+shuzi.components.register("x-gauge@1", function (host, api, body) {
+  host.classList.add("sz-card");
+  body.style.height = "220px";
+  var chart = api.chart(body);
+  return { update: function (rows, props) {
+    chart.setOption({ series: [{ type: 'gauge', data: [{ value: Number(rows[0][props.value]) }] }] });
+  } };
+});</script>

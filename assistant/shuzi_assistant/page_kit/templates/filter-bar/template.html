@@ -1,0 +1,29 @@
+<!-- 选项可以写死（时间段），也可以先查一个维度的取值。图卡里监听 shuzi-filter 事件、把 event.detail 加进查询的 filters 后重新取数 -->
+<section class="sz-filters" data-card="filters" data-card-title="筛选">
+  <span class="sz-card-sub">区域</span>
+  <button type="button" class="sz-chip" aria-pressed="true" data-value="">全部</button>
+  <script>
+  (async function () {
+    var bar = document.querySelector('[data-card="filters"]');
+    var D = "VIEW.维度";
+    var res = await shuzi.query({ model_id: "MODEL_ID", view: "VIEW", query: { dimensions: [D], limit: 30 } }, { card: "filters" });
+    res.data.forEach(function (r) {
+      if (r[D] == null) return;
+      var chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "sz-chip";
+      chip.setAttribute("aria-pressed", "false");
+      chip.dataset.value = r[D];
+      chip.textContent = r[D];
+      bar.append(chip);
+    });
+    bar.addEventListener("click", function (event) {
+      var chip = event.target.closest(".sz-chip");
+      if (!chip) return;
+      bar.querySelectorAll(".sz-chip").forEach(function (c) { c.setAttribute("aria-pressed", String(c === chip)); });
+      var value = chip.dataset.value;
+      document.dispatchEvent(new CustomEvent("shuzi-filter", { detail: value ? [{ member: D, operator: "equals", values: [value] }] : [] }));
+    });
+  })();
+  </script>
+</section>

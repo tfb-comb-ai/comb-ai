@@ -1,0 +1,333 @@
+// @ts-nocheck
+// SHUZI-I18N:
+import { BiText as ShuziBiText, biTranslate as shuziBiTranslate, useBiLocale as shuziBiUseLocale } from "@/lightdash/adapter/i18n";
+import { subject } from '@casl/ability';
+import {
+    ExploreType,
+    FeatureFlags,
+    type SummaryExplore,
+} from '@lightdash/common';
+import { TextInput, Stack, ActionIcon, Button, Group } from '@mantine/core';
+import { useDebouncedValue, useDisclosure } from '@mantine/hooks';
+import {
+    IconAlertCircle,
+    IconAlertTriangle,
+    IconPlus,
+    IconSearch,
+    IconX,
+} from '@tabler/icons-react';
+import Fuse from 'fuse.js';
+import { useCallback, useMemo, useState, useTransition } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import { AddDataModal } from '../../../features/externalSources/components/AddDataModal';
+import { useOrganization } from '../../../hooks/organization/useOrganization';
+import { useExplores } from '../../../hooks/useExplores';
+import { useOptionalProjectRoute } from '../../../hooks/useProjectRoute';
+import { useProjectTableGroups } from '../../../hooks/useProjectTableGroups';
+import { useProjectUuid } from '../../../hooks/useProjectUuid';
+import { useServerFeatureFlag } from '../../../hooks/useServerOrClientFeatureFlag';
+import { Can } from '../../../providers/Ability';
+import MantineIcon from '../../common/MantineIcon';
+import PageBreadcrumbs from '../../common/PageBreadcrumbs';
+import SuboptimalState from '../../common/SuboptimalState/SuboptimalState';
+import LoadingSkeleton from '../ExploreTree/LoadingSkeleton';
+import { ItemDetailProvider } from '../ExploreTree/TableTree/ItemDetailProvider';
+import { buildExploreTree, sortExploreTree } from './exploreTree';
+import VirtualizedExploreList from './VirtualizedExploreList';
+
+const getPreAggregateName = (explore: SummaryExplore) =>
+    'preAggregateSource' in explore
+        ? explore.preAggregateSource?.preAggregateName
+        : undefined;
+
+const exploreHasGroups = (explore: SummaryExplore): boolean =>
+    !!(explore.groups && explore.groups.length > 0) || !!explore.groupLabel;
+
+type Props = {
+
+
+    onExploreClick?: (explore: SummaryExplore) => void;
+
+
+
+    onExploreCreated?: (exploreName: string) => void;
+};
+
+const BasePanel = ({ onExploreClick, onExploreCreated }: Props) => {
+const shuziBiLocale = shuziBiUseLocale();
+
+    const navigate = useNavigate();
+    const location = useLocation();
+    const projectUuid = useProjectUuid();
+    const projectRoute = useOptionalProjectRoute();
+    const projectUrlIdentifier =
+        projectRoute?.projectUrlIdentifier ?? projectUuid;
+    const [search, setSearch] = useState<string>('');
+    const [debouncedSearch] = useDebouncedValue(search, 300);
+    const [, startTransition] = useTransition();
+    const exploresResult = useExplores(projectUuid, true, true);
+    const tableGroupsResult = useProjectTableGroups(projectUuid);
+    const { data: org } = useOrganization();
+    const { data: externalSourcesFlag } = useServerFeatureFlag(
+        FeatureFlags.ExternalSources,
+    );
+    const [
+        isAddDataModalOpen,
+        { open: openAddDataModal, close: closeAddDataModal },
+    ] = useDisclosure(false);
+
+
+
+
+    const canShowAddData =
+        externalSourcesFlag?.enabled === true &&
+        (!onExploreClick || !!onExploreCreated) &&
+        !!projectUuid;
+
+    const filteredExplores = useMemo(() => {
+        const validSearch = debouncedSearch
+            ? debouncedSearch.toLowerCase()
+            : '';
+        if (exploresResult.data) {
+            let explores = Object.values(exploresResult.data);
+            if (validSearch !== '') {
+                explores = new Fuse(Object.values(exploresResult.data), {
+                    keys: [
+                        { name: 'label', weight: 2 },
+                        { name: 'name', weight: 2 },
+                        {
+                            name: 'preAggregateSource.preAggregateName',
+                            weight: 2,
+                        },
+                        {
+                            name: 'preAggregateSource.sourceExploreName',
+                            weight: 2,
+                        },
+                        { name: 'groupLabel', weight: 1 },
+                        { name: 'groups', weight: 1 },
+                    ],
+                    ignoreLocation: true,
+                    threshold: 0.3,
+                })
+                    .search(validSearch)
+                    .map((res) => res.item);
+            }
+            return explores;
+        }
+        return undefined;
+    }, [exploresResult.data, debouncedSearch]);
+
+    const tableGroupDetails = useMemo(
+        () => tableGroupsResult.data ?? {},
+        [tableGroupsResult.data],
+    );
+
+    const [
+        groupedExploreTree,
+        defaultUngroupedExplores,
+        customUngroupedExplores,
+        sortedPreAggregateExplores,
+        sortedExternalSourceExplores,
+    ] = useMemo(() => {
+        if (!filteredExplores) {
+            return [
+                [],
+                [] as SummaryExplore[],
+                [] as SummaryExplore[],
+                [] as SummaryExplore[],
+                [] as SummaryExplore[],
+            ];
+        }
+        const groupedExplores: SummaryExplore[] = [];
+        const defaultExplores: SummaryExplore[] = [];
+        const customExplores: SummaryExplore[] = [];
+        const preAggregateExplores: SummaryExplore[] = [];
+        const externalSourceExplores: SummaryExplore[] = [];
+
+        for (const explore of filteredExplores) {
+            if (explore.type === ExploreType.PRE_AGGREGATE) {
+                preAggregateExplores.push(explore);
+            } else if (explore.type === ExploreType.EXTERNAL_SOURCE) {
+                if (externalSourcesFlag?.enabled === true) {
+                    externalSourceExplores.push(explore);
+                }
+            } else if (exploreHasGroups(explore)) {
+                groupedExplores.push(explore);
+            } else if (explore.type === ExploreType.VIRTUAL) {
+                customExplores.push(explore);
+            } else {
+                defaultExplores.push(explore);
+            }
+        }
+
+        const tree = sortExploreTree(
+            buildExploreTree(groupedExplores, tableGroupDetails),
+        );
+
+        defaultExplores.sort((a, b) => a.label.localeCompare(b.label));
+        customExplores.sort((a, b) => a.label.localeCompare(b.label));
+        externalSourceExplores.sort((a, b) => a.label.localeCompare(b.label));
+        preAggregateExplores.sort((a, b) =>
+            (getPreAggregateName(a) ?? '').localeCompare(
+                getPreAggregateName(b) ?? '',
+            ),
+        );
+
+        return [
+            tree,
+            defaultExplores,
+            customExplores,
+            preAggregateExplores,
+            externalSourceExplores,
+        ];
+    }, [externalSourcesFlag?.enabled, filteredExplores, tableGroupDetails]);
+
+    const handleExploreClick = useCallback(
+        (explore: SummaryExplore) => {
+            startTransition(() => {
+                if (onExploreClick) {
+                    onExploreClick(explore);
+                    return;
+                }
+                void navigate({
+                    pathname: `/projects/${projectUrlIdentifier}/tables/${explore.name}`,
+                    search: location.search,
+                });
+            });
+        },
+        [
+            navigate,
+            projectUrlIdentifier,
+            location.search,
+            startTransition,
+            onExploreClick,
+        ],
+    );
+
+    if (exploresResult.status === 'loading') {
+        return <LoadingSkeleton />;
+    }
+
+    if (exploresResult.status === 'error') {
+        return (
+            <SuboptimalState
+                icon={IconAlertCircle}
+                title={shuziBiTranslate("lightdash:ui_could_not_load_explores_2d668c5b")}
+            />
+        );
+    }
+
+    if (exploresResult.data) {
+        return (
+            <>
+                <ItemDetailProvider>
+                    <Stack
+                        h="100%"
+                        flex={1}
+                        data-tour-scope="delete:VirtualView"
+                        data-tour-step="1"
+                        data-tour-route="/projects/:projectUuid/tables"
+                        data-tour-label="Inspect the available tables"
+                        data-tour-docs="semantic-layer/virtual-views.mdx#edit-or-delete-a-virtual-view:1"
+                        data-tour-return="none"
+                        data-tour-resultdocs="semantic-layer/virtual-views.mdx#edit-or-delete-a-virtual-view:1"
+                    >
+                        <Can
+                            I="manage"
+                            this={subject('Explore', {
+                                organizationUuid: org?.organizationUuid,
+                                projectUuid,
+                            })}
+                        >
+                            <Group justify="space-between" wrap="nowrap">
+                                <PageBreadcrumbs
+                                    size="md"
+                                    items={[{ title: shuziBiTranslate("lightdash:ui_tables_83eb0717"), active: true }]}
+                                />
+                                {canShowAddData && (
+                                    <Can
+                                        I="manage"
+                                        this={subject('ExternalSource', {
+                                            organizationUuid:
+                                                org?.organizationUuid,
+                                            projectUuid,
+                                        })}
+                                    >
+                                        <Button
+                                            variant="default"
+                                            size="compact-xs"
+                                            leftSection={
+                                                <MantineIcon
+                                                    icon={IconPlus}
+                                                    size="sm"
+                                                />
+                                            }
+                                            onClick={openAddDataModal}
+                                        > <ShuziBiText i18nKey="lightdash:ui_add_data_21ff3bdb" /> </Button>
+                                    </Can>
+                                )}
+                            </Group>
+                        </Can>
+
+                        <TextInput
+                            leftSection={<MantineIcon icon={IconSearch} />}
+                            rightSectionPointerEvents="all"
+                            rightSection={
+                                search ? (
+                                    <ActionIcon
+                                        aria-label={shuziBiTranslate("lightdash:ui_clear_search_3eca2836")}
+                                        onMouseDown={(event) =>
+                                            event.preventDefault()
+                                        }
+                                        onClick={() => setSearch('')}
+                                    >
+                                        <MantineIcon icon={IconX} />
+                                    </ActionIcon>
+                                ) : null
+                            }
+                            placeholder={shuziBiTranslate("lightdash:ui_search_tables_f4fb8609")}
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+
+
+
+                            data-tour-anchor="explore-search"
+                            data-tour-hint="Search for the table"
+                            data-tour-input="true"
+                            data-tour-suggest="Orders by status"
+                        />
+
+                        <VirtualizedExploreList
+                            groupedExploreTree={groupedExploreTree}
+                            defaultUngroupedExplores={defaultUngroupedExplores}
+                            customUngroupedExplores={customUngroupedExplores}
+                            preAggregateExplores={sortedPreAggregateExplores}
+                            externalSourceExplores={
+                                sortedExternalSourceExplores
+                            }
+                            searchQuery={debouncedSearch}
+                            onExploreClick={handleExploreClick}
+                        />
+                    </Stack>
+                </ItemDetailProvider>
+                {canShowAddData && projectUuid && (
+                    <AddDataModal
+                        projectUuid={projectUuid}
+                        opened={isAddDataModalOpen}
+                        onClose={closeAddDataModal}
+                        onCreated={onExploreCreated}
+                    />
+                )}
+            </>
+        );
+    }
+
+    return (
+        <SuboptimalState
+            icon={IconAlertTriangle}
+            title={shuziBiTranslate("lightdash:ui_could_not_load_explores_2d668c5b")}
+        />
+    );
+};
+
+export default BasePanel;

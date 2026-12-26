@@ -1,0 +1,53 @@
+.activeDateZoomButton {
+    border-color: var(--mantine-color-blue-6);
+}
+
+.checkboxInput {
+    cursor: pointer;
+}
+
+
+
+.hiddenFromViewers {
+    opacity: 0.45;
+}
+
+
+
+
+input.checkboxInput:disabled {
+    border-color: var(--mantine-color-default-border);
+}
+
+
+.pill {
+    border-radius: 100px;
+}
+
+
+.segmentStart {
+    border-radius: 100px;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+    border-right-width: 0;
+}
+
+
+.segmentEnd {
+    border-radius: 100px;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    border-left-width: 0;
+}
+
+
+.addControl {
+    border-radius: 100px;
+    border-style: dashed;
+}
+
+
+.tileScrollArea {
+    max-height: min(50vh, calc(100vh - 200px));
+    overflow: auto;
+}

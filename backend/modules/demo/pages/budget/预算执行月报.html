@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh-CN" data-style="business-blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>预算执行月报</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_regions": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_budget_execution",
+      "view": "budget_overview",
+      "query": {
+        "measures": [
+          "budget_overview.revenue_budget"
+        ],
+        "dimensions": [
+          "budget_overview.region"
+        ],
+        "order": [
+          [
+            "budget_overview.region",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_ytd": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_budget_execution",
+      "view": "budget_overview",
+      "query": {
+        "measures": [
+          "budget_overview.revenue_actual",
+          "budget_overview.revenue_budget",
+          "budget_overview.revenue_achievement",
+          "budget_overview.profit_actual",
+          "budget_overview.profit_budget"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "budget_overview.month_end",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "budget_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          },
+          {
+            "member": "budget_overview.closed",
+            "operator": "equals",
+            "values": [
+              "是"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "q_year": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_budget_execution",
+      "view": "budget_overview",
+      "query": {
+        "measures": [
+          "budget_overview.profit_outlook",
+          "budget_overview.profit_budget"
+        ],
+        "filters": [
+          {
+            "member": "budget_overview.fiscal_year",
+            "operator": "equals",
+            "values": [
+              "{{最新年}}"
+            ]
+          },
+          {
+            "member": "budget_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "q_monthly": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_budget_execution",
+      "view": "budget_overview",
+      "query": {
+        "measures": [
+          "budget_overview.revenue_actual",
+          "budget_overview.revenue_budget",
+          "budget_overview.revenue_outlook"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "budget_overview.month_end",
+            "granularity": "month"
+          }
+        ],
+        "filters": [
+          {
+            "member": "budget_overview.fiscal_year",
+            "operator": "equals",
+            "values": [
+              "{{最新年}}"
+            ]
+          },
+          {
+            "member": "budget_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "budget_overview.month_end",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_by_region": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_budget_execution",
+      "view": "budget_overview",
+      "query": {
+        "measures": [
+          "budget_overview.revenue_actual",
+          "budget_overview.revenue_budget"
+        ],
+        "dimensions": [
+          "budget_overview.region"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "budget_overview.month_end",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "budget_overview.revenue_budget",
+            "operator": "gt",
+            "values": [
+              "0"
+            ]
+          },
+          {
+            "member": "budget_overview.closed",
+            "operator": "equals",
+            "values": [
+              "是"
+            ]
+          }
+        ],
+        "order": [
+          [
+            "budget_overview.revenue_actual",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_accounts": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_budget_execution",
+      "view": "budget_overview",
+      "query": {
+        "measures": [
+          "budget_overview.actual_total",
+          "budget_overview.budget_total",
+          "budget_overview.variance_total",
+          "budget_overview.achievement"
+        ],
+        "dimensions": [
+          "budget_overview.level1",
+          "budget_overview.account_name"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "budget_overview.month_end",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "budget_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          },
+          {
+            "member": "budget_overview.closed",
+            "operator": "equals",
+            "values": [
+              "是"
+            ]
+          }
+        ],
+        "order": [
+          [
+            "budget_overview.level1",
+            "asc"
+          ],
+          [
+            "budget_overview.actual_total",
+            "desc"
+          ]
+        ]
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">预算执行月报</h1><div class="sz-subtitle">{{最新年}} 年，实际截至 {{最新月}} · 默认看本年累计（1 月到最新结账月），区间里只算已结账月份 · 全年预计 = 已结束月实际 + 未结束月最新预测，按你能看的区域显示</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="月份" data-label="月份" data-param="period" data-precision="month" data-range="{{最新年}}-01~{{最新月}}" data-min="{{最新年}}-01" data-max="{{最新年}}-12" data-presets="none"></section>
+    <section data-sz="filter@1" data-card="f_region" data-card-title="区域" data-label="区域" data-param="region" data-mode="chips" data-query="q_regions" data-field="budget_overview.region"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_revenue" data-card-title="区间累计收入" data-query="q_ytd" data-value="budget_overview.revenue_actual" data-previous="budget_overview.revenue_budget" data-units="wan" data-unit="元" data-compare-label="较预算"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_achievement" data-card-title="区间收入达成率" data-query="q_ytd" data-value="budget_overview.revenue_achievement" data-format="percent" data-description="实际收入 / 同期预算"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_profit" data-card-title="区间累计利润" data-query="q_ytd" data-value="budget_overview.profit_actual" data-previous="budget_overview.profit_budget" data-units="wan" data-unit="元" data-compare-label="较预算"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_outlook" data-card-title="全年预计利润" data-query="q_year" data-value="budget_overview.profit_outlook" data-previous="budget_overview.profit_budget" data-units="wan" data-unit="元" data-compare-label="较全年预算" data-description="不随月份筛选：整年"></section>
+    <section class="sz-col-12" data-sz="bar@1" data-card="t_monthly" data-card-title="{{最新年}} 年各月收入：实际、预算与最新预测（不随月份筛选；没结账的月份只有预算和预测）" data-query="q_monthly" data-x="budget_overview.month_end" data-y="budget_overview.revenue_actual,budget_overview.revenue_budget,budget_overview.revenue_outlook" data-units="wan" data-y-title="元"></section>
+    <section class="sz-col-5" data-sz="bullet@1" data-card="b_region" data-card-title="区间各区域收入：实际与预算" data-query="q_by_region" data-name="budget_overview.region" data-value="budget_overview.revenue_actual" data-target="budget_overview.revenue_budget" data-units="wan" data-filter-param="region"></section>
+    <section class="sz-col-7" data-sz="table@1" data-card="t_accounts" data-card-title="区间科目执行" data-query="q_accounts" data-columns="budget_overview.level1,budget_overview.account_name,budget_overview.actual_total,budget_overview.budget_total,budget_overview.variance_total,budget_overview.achievement" data-percents="budget_overview.achievement" data-badges="budget_overview.level1" data-page-size="10"></section>
+  </div>
+</main>
+</body>
+</html>

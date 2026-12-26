@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN" data-style="business-blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>差异归因</title>
+<script src="/page-libs/echarts@5.6.0/echarts.min.js"></script>
+<script type="application/json" id="sz-queries">
+{
+  "q_bridge": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_budget_drivers",
+      "view": "rent_driver_overview",
+      "query": {
+        "measures": [
+          "rent_driver_overview.budget_rent",
+          "rent_driver_overview.volume_effect",
+          "rent_driver_overview.price_effect",
+          "rent_driver_overview.actual_rent_total",
+          "rent_driver_overview.rent_variance"
+        ]
+      }
+    }
+  },
+  "q_parks": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_budget_drivers",
+      "view": "rent_driver_overview",
+      "query": {
+        "measures": [
+          "rent_driver_overview.budget_rent",
+          "rent_driver_overview.actual_rent_total",
+          "rent_driver_overview.volume_effect",
+          "rent_driver_overview.price_effect",
+          "rent_driver_overview.rent_variance"
+        ],
+        "dimensions": [
+          "rent_driver_overview.cost_center_name",
+          "rent_driver_overview.region"
+        ],
+        "order": [
+          [
+            "rent_driver_overview.rent_variance",
+            "asc"
+          ]
+        ],
+        "limit": 10
+      }
+    }
+  },
+  "q_costs": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_budget_execution",
+      "view": "budget_overview",
+      "query": {
+        "measures": [
+          "budget_overview.cost_actual",
+          "budget_overview.cost_budget"
+        ],
+        "dimensions": [
+          "budget_overview.cost_center_name"
+        ],
+        "filters": [
+          {
+            "member": "budget_overview.level",
+            "operator": "equals",
+            "values": [
+              "园区"
+            ]
+          },
+          {
+            "member": "budget_overview.fiscal_year",
+            "operator": "equals",
+            "values": [
+              "{{最新年}}"
+            ]
+          },
+          {
+            "member": "budget_overview.closed",
+            "operator": "equals",
+            "values": [
+              "是"
+            ]
+          }
+        ],
+        "order": [
+          [
+            "budget_overview.cost_actual",
+            "desc"
+          ]
+        ],
+        "limit": 10
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">差异归因</h1><div class="sz-subtitle">{{最新年}} 年已结账月份 · 租金差异 = 数量影响（出租面积变化）+ 价格影响（单价变化），两项之和恰好等于实际减预算</div></div>
+  </header>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_budget" data-card-title="预算租金" data-query="q_bridge" data-value="rent_driver_overview.budget_rent" data-units="wan" data-unit="元"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_volume" data-card-title="数量影响" data-query="q_bridge" data-value="rent_driver_overview.volume_effect" data-units="wan" data-unit="元" data-description="出租面积比预算多 / 少带来的租金"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_price" data-card-title="价格影响" data-query="q_bridge" data-value="rent_driver_overview.price_effect" data-units="wan" data-unit="元" data-description="单价比预算高 / 低带来的租金"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_actual" data-card-title="实际租金" data-query="q_bridge" data-value="rent_driver_overview.actual_rent_total" data-previous="rent_driver_overview.budget_rent" data-units="wan" data-unit="元" data-compare-label="较预算"></section>
+    <section class="sz-card sz-col-6" data-card="bridge" data-card-title="从预算租金到实际租金">
+      <div class="sz-card-head"><h3 class="sz-card-title">从预算租金到实际租金</h3><span class="sz-card-sub">瀑布图 · 元 · 手写图卡</span></div>
+      <div class="sz-chart" data-chart></div>
+      <script>
+        (function () {
+          // 瀑布组件只认“一行一项”，这里四根柱子是同一行里的四个度量，所以手写：透明底座 + 可见的一段，负的影响向下画
+          var el = document.querySelector('[data-card="bridge"] [data-chart]');
+          var request = JSON.parse(document.getElementById("sz-queries").textContent).q_bridge.request;
+          var V = "rent_driver_overview.";
+          shuzi.query(request, { card: "bridge" }).then(
+            function (result) {
+              var row = (result.data || [])[0];
+              if (!row || row[V + "budget_rent"] == null) {
+                el.className = "sz-empty";
+                el.textContent = "暂无数据";
+                return;
+              }
+              var budget = Number(row[V + "budget_rent"]);
+              var volume = Number(row[V + "volume_effect"]);
+              var price = Number(row[V + "price_effect"]);
+              var actual = Number(row[V + "actual_rent_total"]);
+              var steps = [
+                ["预算租金", 0, budget],
+                ["数量影响", Math.min(budget, budget + volume), Math.abs(volume)],
+                ["价格影响", Math.min(budget + volume, budget + volume + price), Math.abs(price)],
+                ["实际租金", 0, actual]
+              ];
+              var raw = ["budget_rent", "volume_effect", "price_effect", "actual_rent_total"];
+              shuzi.chart(el).setOption({
+                tooltip: {
+                  trigger: "axis",
+                  formatter: function (items) {
+                    return items[0].name + "：" + shuzi.format.amount(row[V + raw[items[0].dataIndex]], 2);
+                  }
+                },
+                grid: { top: 16, left: 8, right: 8, bottom: 8, containLabel: true },
+                xAxis: { type: "category", data: steps.map(function (s) { return s[0]; }) },
+                // 纵轴从数据的低点附近起步：十几亿的租金面前，几千万的量价影响才看得见
+                yAxis: { type: "value", min: Math.floor(Math.min(budget, actual, budget + volume) * 0.97) },
+                series: [
+                  { type: "bar", stack: "w", itemStyle: { color: "transparent" }, data: steps.map(function (s) { return s[1]; }) },
+                  { type: "bar", stack: "w", data: steps.map(function (s, i) {
+                    var down = (i === 1 && volume < 0) || (i === 2 && price < 0);
+                    return { value: s[2], itemStyle: down ? { opacity: 0.55 } : {} };
+                  }) }
+                ]
+              });
+            },
+            function (error) {
+              el.className = "sz-error";
+              el.textContent = error && error.message ? error.message : String(error);
+            }
+          );
+        })();
+      </script>
+    </section>
+    <section class="sz-col-6" data-sz="progress@1" data-card="p_costs" data-card-title="{{最新年}} 年运营成本执行（前 10 个园区）" data-query="q_costs" data-name="budget_overview.cost_center_name" data-value="budget_overview.cost_actual" data-target="budget_overview.cost_budget" data-units="wan"></section>
+    <section class="sz-col-12" data-sz="table@1" data-card="t_parks" data-card-title="租金差异最不利的园区" data-query="q_parks" data-columns="rent_driver_overview.cost_center_name,rent_driver_overview.region,rent_driver_overview.budget_rent,rent_driver_overview.actual_rent_total,rent_driver_overview.volume_effect,rent_driver_overview.price_effect,rent_driver_overview.rent_variance" data-rank="true" data-badges="rent_driver_overview.region" data-page-size="10"></section>
+  </div>
+</main>
+</body>
+</html>

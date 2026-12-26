@@ -1,0 +1,47 @@
+[
+  {
+    "name": "echarts",
+    "version": "5.6.0",
+    "file": "/page-libs/echarts@5.6.0/echarts.min.js",
+    "kind": "script",
+    "global": "echarts"
+  },
+  {
+    "name": "tailwind",
+    "version": "4.3.3",
+    "file": "/page-libs/tailwind@4.3.3/index.global.js",
+    "kind": "script",
+    "global": null
+  },
+  {
+    "name": "countup",
+    "version": "2.10.1",
+    "file": "/page-libs/countup@2.10.1/countUp.umd.js",
+    "kind": "script",
+    "global": "countUp"
+  },
+  {
+    "name": "tabulator",
+    "version": "6.7.1",
+    "file": "/page-libs/tabulator@6.7.1/tabulator.min.js",
+    "kind": "script",
+    "global": "Tabulator",
+    "internal": true
+  },
+  {
+    "name": "penpal",
+    "version": "8.0.1",
+    "file": "/page-libs/penpal@8.0.1/penpal.min.js",
+    "kind": "script",
+    "global": "Penpal",
+    "internal": true
+  },
+  {
+    "name": "html-to-image",
+    "version": "1.11.13",
+    "file": "/page-libs/html-to-image@1.11.13/html-to-image.js",
+    "kind": "script",
+    "global": "htmlToImage",
+    "internal": true
+  }
+]

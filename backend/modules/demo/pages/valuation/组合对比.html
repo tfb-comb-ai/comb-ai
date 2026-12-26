@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN" data-style="business-blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>组合对比</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_nav": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_nav",
+      "view": "nav_overview",
+      "query": {
+        "measures": [
+          "nav_overview.nav_avg"
+        ],
+        "dimensions": [
+          "nav_overview.portfolio"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "nav_overview.nav_date",
+            "granularity": "day"
+          }
+        ],
+        "order": [
+          [
+            "nav_overview.nav_date",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_aum": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_nav",
+      "view": "nav_overview",
+      "query": {
+        "measures": [
+          "nav_overview.aum_avg"
+        ],
+        "dimensions": [
+          "nav_overview.portfolio"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "nav_overview.nav_date",
+            "granularity": "month"
+          }
+        ],
+        "order": [
+          [
+            "nav_overview.nav_date",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_portfolios": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_valuation",
+      "view": "valuation_overview",
+      "query": {
+        "measures": [
+          "valuation_overview.market_value_total",
+          "valuation_overview.unrealized_pnl_total",
+          "valuation_overview.pnl_ratio",
+          "valuation_overview.avg_yield",
+          "valuation_overview.holding_count"
+        ],
+        "dimensions": [
+          "valuation_overview.portfolio",
+          "valuation_overview.strategy",
+          "valuation_overview.manager_name"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "valuation_overview.valuation_date",
+            "dateRange": {
+              "$param": "month"
+            }
+          }
+        ],
+        "order": [
+          [
+            "valuation_overview.market_value_total",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_trades": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_trading",
+      "view": "trading_overview",
+      "query": {
+        "measures": [
+          "trading_overview.trade_amount_total"
+        ],
+        "dimensions": [
+          "trading_overview.side"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "trading_overview.trade_date",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "order": [
+          [
+            "trading_overview.trade_date",
+            "asc"
+          ]
+        ]
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">组合对比</h1><div class="sz-subtitle">净值截至 {{最新月}} · 三个组合的净值、规模、持仓盈亏与成交放在一处比，口径来自估值、交易、净值三个模型 · 净值与规模是近半年日度数据，不随月份筛选</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="月份" data-label="月份" data-param="period" data-precision="month" data-range="{{最新月-11}}~{{最新月}}" data-min="{{最新月-11}}" data-max="{{最新月}}" data-presets="none" data-end-param="month"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-12" data-sz="small-multiples@1" data-card="m_nav" data-card-title="各组合单位净值（近半年）" data-query="q_nav" data-facet="nav_overview.portfolio" data-x="nav_overview.nav_date" data-y="nav_overview.nav_avg" data-kind="line" data-columns="3" data-shared-axis="false" data-axis-min="0.95"></section>
+    <section class="sz-col-12" data-sz="small-multiples@1" data-card="m_aum" data-card-title="各组合规模（月均，近半年）" data-query="q_aum" data-facet="nav_overview.portfolio" data-x="nav_overview.nav_date" data-y="nav_overview.aum_avg" data-kind="bar" data-columns="3"></section>
+    <section class="sz-col-12" data-sz="table@1" data-card="t_portfolios" data-card-title="止月各组合持仓" data-query="q_portfolios" data-columns="valuation_overview.portfolio,valuation_overview.strategy,valuation_overview.manager_name,valuation_overview.market_value_total,valuation_overview.unrealized_pnl_total,valuation_overview.pnl_ratio,valuation_overview.avg_yield,valuation_overview.holding_count" data-percents="valuation_overview.pnl_ratio,valuation_overview.avg_yield" data-integers="valuation_overview.holding_count" data-badges="valuation_overview.strategy" data-page-size="0"></section>
+    <section class="sz-col-12" data-sz="small-multiples@1" data-card="m_trades" data-card-title="各月买入与卖出成交" data-query="q_trades" data-facet="trading_overview.side" data-x="trading_overview.trade_date" data-y="trading_overview.trade_amount_total" data-kind="bar" data-columns="2"></section>
+  </div>
+</main>
+</body>
+</html>

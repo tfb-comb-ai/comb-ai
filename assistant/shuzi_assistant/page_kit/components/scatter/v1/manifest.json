@@ -1,0 +1,75 @@
+{
+  "id": "scatter",
+  "name": "散点气泡图",
+  "description": "两个度量的关系：每个对象一个点，可以再用点的大小表示第三个度量、用颜色分组。查询每个对象一行",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      2,
+      3
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      2
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "x",
+      "type": "field",
+      "required": true,
+      "label": "横轴",
+      "description": "横轴的度量"
+    },
+    {
+      "name": "y",
+      "type": "field",
+      "required": true,
+      "label": "纵轴",
+      "description": "纵轴的度量（数字格式、单位这些公共参数管的是它）"
+    },
+    {
+      "name": "name",
+      "type": "field",
+      "required": true,
+      "label": "对象",
+      "description": "每个点是谁（维度），提示框里显示"
+    },
+    {
+      "name": "size",
+      "type": "field",
+      "label": "大小",
+      "description": "用点的大小表示的度量（可选）"
+    },
+    {
+      "name": "group",
+      "type": "field",
+      "label": "分组",
+      "description": "按这个维度分颜色（可选，最多八组）"
+    },
+    {
+      "name": "x-format",
+      "type": "enum",
+      "enum": [
+        "amount",
+        "number",
+        "percent"
+      ],
+      "default": "number",
+      "label": "横轴格式",
+      "description": "横轴的数字格式"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+<!-- 把 MODEL_ID / VIEW / VIEW.度量 / VIEW.维度 / VIEW.时间 换成 cube_get_metadata 里的真实名字；日期范围写绝对日期 -->
+<section class="sz-card sz-col-4" data-card="rank" data-card-title="排行标题">
+  <div class="sz-card-head"><h3 class="sz-card-title">排行标题</h3><span class="sz-card-sub">口径或时间范围</span></div>
+  <table class="sz-table"><thead><tr><th>#</th><th>名称</th><th class="sz-num">数值</th><th></th></tr></thead><tbody data-rows></tbody></table>
+  <script>
+  (async function () {
+    var body = document.querySelector('[data-card="rank"] [data-rows]');
+    var cell = function (text, cls) { var td = document.createElement("td"); if (cls) td.className = cls; td.textContent = text; return td; };
+    try {
+      var M = "VIEW.度量";
+      var D = "VIEW.维度";
+      var res = await shuzi.query({ model_id: "MODEL_ID", view: "VIEW", query: { measures: [M], dimensions: [D], order: [[M, "desc"]], limit: 10 } }, { card: "rank" });
+      var max = res.data.length ? Number(res.data[0][M]) : 0;
+      res.data.forEach(function (r, i) {
+        var tr = document.createElement("tr");
+        var rank = cell("");
+        rank.innerHTML = '<span class="sz-rank"' + (i < 3 ? " data-top" : "") + ">" + (i + 1) + "</span>";
+        var bar = cell("");
+        bar.style.width = "30%";
+        bar.innerHTML = '<div class="sz-bar"><i style="width:' + (max > 0 ? Math.max(2, (Number(r[M]) / max) * 100) : 0) + '%"></i></div>';
+        tr.append(rank, cell(r[D] == null ? "（空）" : r[D]), cell(shuzi.format.amount(r[M], 2), "sz-num"), bar);
+        body.append(tr);
+      });
+      if (!res.data.length) body.innerHTML = '<tr><td class="sz-empty" colspan="4">这个范围内没有数据</td></tr>';
+    } catch (error) {
+      body.innerHTML = '<tr><td class="sz-error" colspan="9"></td></tr>';
+      body.querySelector("td").textContent = error.message;
+    }
+  })();
+  </script>
+</section>

@@ -1,0 +1,14 @@
+# 减小构建上下文体积用。这几个目录本地经常有（node_modules 常年 1GB+），
+# COPY . . 在 npm ci 之前，没有这份清单的话它们会被原样传进构建上下文，
+# 传完又被 npm ci 整个覆盖掉——纯粹浪费传输时间。
+node_modules
+.next
+out
+.git
+coverage
+.env
+.env.*
+.npmrc
+# Craft 的验证台和示例文件只在开发机上用，不进镜像（应用包本身由 sync-craft.mjs 核对后复用）
+public/craft/lab.html
+public/craft/samples

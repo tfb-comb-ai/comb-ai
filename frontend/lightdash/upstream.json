@@ -1,0 +1,79 @@
+{
+  "repo": "https://github.com/lightdash/lightdash.git",
+  "tag": "2.302.1",
+  "entries": [
+    "frontend/src/pages/Explorer.tsx",
+    "frontend/src/pages/SavedExplorer.tsx",
+    "frontend/src/pages/Dashboard.tsx",
+    "frontend/src/pages/ChartHistory.tsx",
+    "frontend/src/pages/DashboardHistory.tsx",
+    "frontend/src/pages/MinimalDashboard.tsx",
+    "frontend/src/providers/MantineProvider.tsx",
+    "frontend/src/providers/ReactQuery/ReactQueryProvider.tsx",
+    "frontend/src/providers/PortalTarget/PortalTargetContext.ts",
+    "frontend/src/providers/App/AppProvider.tsx",
+    "frontend/src/providers/Fullscreen/FullscreenProvider.tsx",
+    "frontend/src/providers/Tracking/TrackingProvider.tsx",
+    "frontend/src/providers/Ability/AbilityProvider.tsx",
+    "frontend/src/hooks/useChartColorConfig/ChartColorMappingContextProvider.tsx",
+    "frontend/src/providers/ActiveJob/ActiveJobProvider.tsx",
+    "frontend/src/features/errorBoundary/ErrorBoundary.tsx",
+    "frontend/src/components/common/SuboptimalState/SuboptimalState.tsx"
+  ],
+  "stubs": [
+    "frontend/src/ee/",
+    "frontend/src/features/scheduler",
+    "frontend/src/features/apps",
+    "frontend/src/features/comments",
+    "frontend/src/features/sqlRunner",
+    "frontend/src/features/sync",
+    "frontend/src/features/contentAsCode",
+    "frontend/src/features/externalSources",
+    "frontend/src/components/CronInput",
+    "frontend/src/features/promotion",
+    "frontend/src/components/AboutFooter.tsx"
+  ],
+  "passthrough": [
+    "frontend/src/ee/providers/Embed/useEmbed.ts",
+    "frontend/src/ee/providers/Embed/context.ts",
+    "frontend/src/ee/providers/Embed/types.ts",
+    "frontend/src/ee/features/embed/events/types.ts",
+    "frontend/src/features/scheduler/constants/index.ts",
+    "frontend/src/features/scheduler/components/types.ts",
+    "frontend/src/features/scheduler/components/CsvFormattingOptions.tsx",
+    "frontend/src/ee/features/ambientAi/hooks/useAmbientAiEnabled.ts",
+    "frontend/src/features/externalSources/utils/exploreIcons.ts",
+    "frontend/src/features/apps/hooks/useCanCreateDataApp.ts",
+    "frontend/src/features/apps/hooks/useCanEditDataApp.ts",
+    "frontend/src/features/apps/ChartVersionPreview/ChartVersionPreviewProvider.tsx",
+    "frontend/src/features/apps/ChartVersionPreview/context.ts",
+    "frontend/src/features/apps/ChartVersionPreview/useChartVersionPreview.ts"
+  ],
+  "extraFiles": [
+    "frontend/src/styles/responsiveBreakpoints.json",
+    "formula/src/grammar/parser.d.ts"
+  ],
+  "backendFiles": [
+    "backend/src/services/RenameService/rename.ts",
+    "backend/src/services/RenameService/rename.test.ts",
+    "backend/src/services/RenameService/rename.mock.ts"
+  ],
+  "commonTests": true,
+  "extraPackages": ["@tiptap/core", "@tiptap/extension-link", "@tiptap/extension-image"],
+  "shimmedPackages": [
+    "@sentry/react",
+    "rudder-sdk-js",
+    "@shopify/react-web-worker",
+    "@tanstack/react-query-devtools",
+    "react-leaflet"
+  ],
+  "overrides": {
+    "frontend/src/ee/features/aiCopilot/components/Launcher/useIsLauncherMounted.ts": "adapter/shims/overrides/useIsLauncherMounted.ts",
+    "frontend/src/features/scheduler/hooks/useScheduler.ts": "adapter/shims/overrides/useScheduler.ts",
+    "frontend/src/ee/features/aiCopilot/streaming/useAiAgentThreadStreamQuery.ts": "adapter/shims/overrides/useAiAgentThreadStreamQuery.ts",
+    "frontend/src/ee/providers/Embed/useUiStrings.ts": "adapter/shims/overrides/useUiStrings.ts",
+    "frontend/src/features/sqlRunner/utils/monaco.ts": "adapter/shims/overrides/sqlRunnerMonaco.ts",
+    "frontend/src/ee/features/aiCopilot/components/AskAiAgentMenuItem/AskAiAgentButton.tsx": "adapter/shims/overrides/AskAiAgentButton.tsx",
+    "frontend/src/ee/features/aiCopilot/components/AskAiAgentMenuItem/AskAiAgentMenuItem.tsx": "adapter/shims/overrides/AskAiAgentMenuItem.tsx"
+  }
+}

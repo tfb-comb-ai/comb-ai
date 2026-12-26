@@ -1,0 +1,19 @@
+{
+  "case_id": "compare-top-contributor",
+  "final_text": "变化最大的是全国，它的变化占总变化的 1.134657571068（超过 1 是因为其他区域有降有升，总变化是净值）。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.net_revenue"
+        ],
+        "dimensions": [
+          "sales_overview.region"
+        ]
+      }
+    }
+  ],
+  "asked_user": false
+}

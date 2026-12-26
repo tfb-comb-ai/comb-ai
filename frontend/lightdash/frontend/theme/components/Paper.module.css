@@ -1,0 +1,13 @@
+
+
+.root {
+    background-color: var(--mantine-color-body);
+}
+
+
+.root[data-variant='dotted'] {
+    border: 1px dashed
+        light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+    background-color: transparent;
+    box-shadow: none;
+}

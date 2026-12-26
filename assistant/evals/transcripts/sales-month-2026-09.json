@@ -1,0 +1,17 @@
+{
+  "case_id": "sales-month-2026-09",
+  "final_text": "2026 年 9 月的净销售收入为 635857.92。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.net_revenue"
+        ],
+        "dimensions": []
+      }
+    }
+  ],
+  "asked_user": false
+}

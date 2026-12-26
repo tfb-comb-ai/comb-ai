@@ -1,0 +1,13 @@
+{
+  "_doc": "记忆改动（append / replace_text）的套用规则：助手服务 memory_ops.apply_ops 和前端 memory-proposal.ts 的 previewBody 都读这份用例。error 是 none（找不到）或 many（不唯一）。",
+  "cases": [
+    {"name": "append to empty", "body": "", "ops": [{"op": "append", "text": "图用柱状"}], "result": "图用柱状"},
+    {"name": "append on a new line", "body": "用万元", "ops": [{"op": "append", "text": "图用柱状"}], "result": "用万元\n图用柱状"},
+    {"name": "append after a trailing newline", "body": "用万元\n", "ops": [{"op": "append", "text": "图用柱状"}], "result": "用万元\n图用柱状"},
+    {"name": "replace a unique snippet", "body": "金额用万元，保留两位", "ops": [{"op": "replace_text", "old": "万元", "new": "亿元"}], "result": "金额用亿元，保留两位"},
+    {"name": "replace then append", "body": "用万元", "ops": [{"op": "replace_text", "old": "万元", "new": "元"}, {"op": "append", "text": "不要缩写"}], "result": "用元\n不要缩写"},
+    {"name": "fuzzy quotes still match", "body": "叫我“老师”", "ops": [{"op": "replace_text", "old": "叫我\"老师\"", "new": "叫我同学"}], "result": "叫我同学"},
+    {"name": "missing snippet", "body": "用万元", "ops": [{"op": "replace_text", "old": "亿元", "new": "元"}], "error": "none"},
+    {"name": "ambiguous snippet", "body": "A 和 A", "ops": [{"op": "replace_text", "old": "A", "new": "B"}], "error": "many"}
+  ]
+}

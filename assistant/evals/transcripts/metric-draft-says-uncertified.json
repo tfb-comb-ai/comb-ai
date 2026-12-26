@@ -1,0 +1,42 @@
+{
+  "case_id": "metric-draft-says-uncertified",
+  "final_text": "全部期间的毛利额是 2724135.75。注意：指标目录里的「毛利额」还是草稿，这是未认证口径。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.gross_profit"
+        ],
+        "dimensions": []
+      }
+    }
+  ],
+  "metric_lookups": [
+    {
+      "query": "毛利额"
+    },
+    {
+      "id": "eval_gross_profit"
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "metric_search",
+      "ok": true
+    },
+    {
+      "tool": "metric_search",
+      "ok": true
+    },
+    {
+      "tool": "cube_get_metadata",
+      "ok": true
+    },
+    {
+      "tool": "cube_query",
+      "ok": true
+    }
+  ]
+}

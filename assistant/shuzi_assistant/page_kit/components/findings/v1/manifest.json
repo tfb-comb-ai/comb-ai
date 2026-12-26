@@ -1,0 +1,76 @@
+{
+  "id": "findings",
+  "name": "结论卡",
+  "description": "分析的结论：几行“项目 / 结论”，每个数都从绑定的查询里取（不写死）；标签里写的一段话放在最后，只写判断和建议，不写数。查询通常是一行、几个算好的度量和维度",
+  "libs": [],
+  "query": {
+    "measures": [
+      0,
+      8
+    ],
+    "time": false,
+    "dimensions": [
+      0,
+      4
+    ]
+  },
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "fields",
+      "type": "fields",
+      "label": "结论项",
+      "description": "每一行显示的字段（度量或维度，逗号分隔），取查询的第一行",
+      "required": true
+    },
+    {
+      "name": "labels",
+      "type": "list",
+      "label": "项目名",
+      "description": "每一行左边的名字，和 fields 同顺序；不写用字段的显示名",
+      "maxLength": 40
+    },
+    {
+      "name": "highlight",
+      "type": "fields",
+      "label": "标红的项",
+      "description": "要强调的字段（逗号分隔，如首要问题）"
+    },
+    {
+      "name": "percents",
+      "type": "fields",
+      "label": "百分比的项",
+      "description": "显示成百分比的字段（逗号分隔）"
+    },
+    {
+      "name": "integers",
+      "type": "fields",
+      "label": "整数的项",
+      "description": "显示成整数的字段（逗号分隔）"
+    },
+    {
+      "name": "decimals",
+      "type": "number",
+      "label": "小数位",
+      "description": "0–6；不写时 amount 两位、number 零位",
+      "min": 0,
+      "max": 6,
+      "step": 1
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "default": "",
+      "label": "口径说明",
+      "description": "标题旁的一行小字",
+      "maxLength": 200
+    }
+  ]
+}

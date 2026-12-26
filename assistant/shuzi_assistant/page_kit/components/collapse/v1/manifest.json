@@ -1,0 +1,26 @@
+{
+  "id": "collapse",
+  "name": "折叠内容面板",
+  "description": "一块可以收起的内容（口径说明、次要的明细）。标题是图卡的 data-card-title，标签里写的内容原样放进去，里面可以放别的组件。不绑查询",
+  "libs": [],
+  "query": {
+    "measures": [
+      0,
+      0
+    ],
+    "time": false,
+    "dimensions": [
+      0,
+      0
+    ]
+  },
+  "props": [
+    {
+      "name": "open",
+      "type": "boolean",
+      "default": true,
+      "label": "默认展开",
+      "description": "页面打开时是不是展开的"
+    }
+  ]
+}

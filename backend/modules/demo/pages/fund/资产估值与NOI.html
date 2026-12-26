@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN" data-style="business-blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>资产估值与 NOI</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_funds_opts": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_fund_valuation",
+      "view": "fund_valuation_overview",
+      "query": {
+        "measures": [
+          "fund_valuation_overview.market_value_total"
+        ],
+        "dimensions": [
+          "fund_valuation_overview.fund_name"
+        ],
+        "order": [
+          [
+            "fund_valuation_overview.fund_name",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_valuation": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_fund_valuation",
+      "view": "fund_valuation_overview",
+      "query": {
+        "measures": [
+          "fund_valuation_overview.market_value_total",
+          "fund_valuation_overview.cap_rate_avg",
+          "fund_valuation_overview.noi_annual_total"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "fund_valuation_overview.quarter_end",
+            "dateRange": {
+              "$param": "quarter"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "fund_valuation_overview.fund_name",
+            "operator": "equals",
+            "values": {
+              "$param": "fund"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "q_noi": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_fund_assets",
+      "view": "fund_asset_overview",
+      "query": {
+        "measures": [
+          "fund_asset_overview.noi_total",
+          "fund_asset_overview.noi_margin",
+          "fund_asset_overview.occupancy_rate"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "fund_asset_overview.month_end",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "fund_asset_overview.fund_name",
+            "operator": "equals",
+            "values": {
+              "$param": "fund"
+            }
+          }
+        ],
+        "order": [
+          [
+            "fund_asset_overview.month_end",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_cap_by_type": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_fund_valuation",
+      "view": "fund_valuation_overview",
+      "query": {
+        "measures": [
+          "fund_valuation_overview.cap_rate_avg",
+          "fund_valuation_overview.market_value_total"
+        ],
+        "dimensions": [
+          "fund_valuation_overview.park_type"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "fund_valuation_overview.quarter_end",
+            "dateRange": {
+              "$param": "quarter"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "fund_valuation_overview.fund_name",
+            "operator": "equals",
+            "values": {
+              "$param": "fund"
+            }
+          }
+        ],
+        "order": [
+          [
+            "fund_valuation_overview.cap_rate_avg",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_parks": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_fund_valuation",
+      "view": "fund_valuation_overview",
+      "query": {
+        "measures": [
+          "fund_valuation_overview.market_value_total",
+          "fund_valuation_overview.noi_annual_total",
+          "fund_valuation_overview.cap_rate_avg"
+        ],
+        "dimensions": [
+          "fund_valuation_overview.park_name",
+          "fund_valuation_overview.fund_name",
+          "fund_valuation_overview.region",
+          "fund_valuation_overview.park_type"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "fund_valuation_overview.quarter_end",
+            "dateRange": {
+              "$param": "quarter"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "fund_valuation_overview.fund_name",
+            "operator": "equals",
+            "values": {
+              "$param": "fund"
+            }
+          }
+        ],
+        "order": [
+          [
+            "fund_valuation_overview.market_value_total",
+            "desc"
+          ]
+        ],
+        "limit": 10
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">资产估值与 NOI</h1><div class="sz-subtitle">估值截至 {{最新季}} 季末 · 市值 = 年化 NOI / 资本化率，组合资本化率按市值加权，按你管理的基金显示 · 估值看止季，NOI 与出租率看区间各月</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="季度" data-label="季度" data-param="period" data-precision="quarter" data-range="{{最新季-3}}~{{最新季}}" data-min="{{最新季-6}}" data-max="{{最新季}}" data-end-param="quarter" data-presets="none"></section>
+    <section data-sz="filter@1" data-card="f_fund" data-card-title="基金" data-label="基金" data-param="fund" data-mode="chips" data-query="q_funds_opts" data-field="fund_valuation_overview.fund_name"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_market" data-card-title="组合市值" data-query="q_valuation" data-value="fund_valuation_overview.market_value_total" data-units="wan" data-unit="元"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_cap" data-card-title="市值加权资本化率" data-query="q_valuation" data-value="fund_valuation_overview.cap_rate_avg" data-format="percent"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_noi" data-card-title="年化 NOI" data-query="q_valuation" data-value="fund_valuation_overview.noi_annual_total" data-units="wan" data-unit="元"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_occ" data-card-title="出租率" data-query="q_noi" data-x="fund_asset_overview.month_end" data-y="fund_asset_overview.occupancy_rate" data-format="percent" data-kind="line" data-compare-label="较上月"></section>
+    <section class="sz-col-8" data-sz="combo@1" data-card="c_noi" data-card-title="各月 NOI 与 NOI 率" data-query="q_noi" data-x="fund_asset_overview.month_end" data-bars="fund_asset_overview.noi_total" data-lines="fund_asset_overview.noi_margin" data-units="wan" data-y-title="元"></section>
+    <section class="sz-col-4" data-sz="bar@1" data-card="b_cap" data-card-title="止季各类园区资本化率" data-query="q_cap_by_type" data-x="fund_valuation_overview.park_type" data-y="fund_valuation_overview.cap_rate_avg" data-format="percent"></section>
+    <section class="sz-col-12" data-sz="table@1" data-card="t_parks" data-card-title="止季市值前 10 的园区" data-query="q_parks" data-columns="fund_valuation_overview.park_name,fund_valuation_overview.fund_name,fund_valuation_overview.region,fund_valuation_overview.park_type,fund_valuation_overview.market_value_total,fund_valuation_overview.noi_annual_total,fund_valuation_overview.cap_rate_avg" data-rank="true" data-percents="fund_valuation_overview.cap_rate_avg" data-badges="fund_valuation_overview.park_type" data-page-size="0"></section>
+  </div>
+</main>
+</body>
+</html>

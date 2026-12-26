@@ -1,0 +1,4 @@
+<script type="application/json" id="sz-queries">{"q_orders": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"dimensions": ["orders.id"], "measures": ["orders.amount"], "filters": [{"member": "orders.has_refund", "operator": "equals", "values": {"$param": "refunded"}}], "limit": 50}}}}</script>
+<section data-sz="toggle@1" data-card="f_refund" data-card-title="只看有退款的订单" data-param="refunded" data-on="是"></section>
+<!-- 要跟着筛的查询引用它（上面 q_orders 的 filters），没人引用的开关点了什么都不变，保存时会被打回 -->
+<section class="sz-col-12" data-sz="table@1" data-card="orders" data-card-title="订单" data-query="q_orders" data-columns="orders.id,orders.amount"></section>

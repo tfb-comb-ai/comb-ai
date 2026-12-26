@@ -1,0 +1,130 @@
+{
+  "id": "pivot",
+  "name": "交叉透视表",
+  "description": "行、列各是维度，格子里是一个度量（区域 × 月份的销售额）。查询按行维度和列维度一起分组，每个组合一行；要在浏览器里聚合、出合计用 aggregate / totals——只在查询结果完整时算，被截断时不出错数、写明原因",
+  "libs": [],
+  "query": {
+    "measures": [
+      1,
+      1
+    ],
+    "time": false,
+    "dimensions": [
+      2,
+      3
+    ]
+  },
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "rows",
+      "type": "fields",
+      "required": true,
+      "label": "行",
+      "description": "一到两个作行的维度，逗号分隔"
+    },
+    {
+      "name": "column",
+      "type": "fields",
+      "required": true,
+      "label": "列",
+      "description": "作列的维度，一到两个（两个时表头分两层）；组合起来不要超过三十列"
+    },
+    {
+      "name": "value",
+      "type": "field",
+      "required": true,
+      "label": "数值",
+      "description": "格子里的度量"
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "default": "",
+      "label": "口径说明",
+      "description": "标题旁的一行小字",
+      "maxLength": 200
+    },
+    {
+      "name": "format",
+      "type": "enum",
+      "enum": [
+        "amount",
+        "number",
+        "currency",
+        "percent"
+      ],
+      "default": "amount",
+      "label": "数字格式",
+      "description": "amount 带千分位和小数；number 默认不带小数；percent 把比率显示成百分比"
+    },
+    {
+      "name": "currency",
+      "type": "string",
+      "default": "CNY",
+      "maxLength": 3,
+      "pattern": "[A-Z]{3}",
+      "patternHint": "三位大写币种代码，如 CNY、USD、EUR",
+      "label": "币种",
+      "description": "format=currency 时的币种代码"
+    },
+    {
+      "name": "decimals",
+      "type": "number",
+      "label": "小数位",
+      "description": "0–6；不写时 amount 两位、number 零位",
+      "min": 0,
+      "max": 6,
+      "step": 1
+    },
+    {
+      "name": "units",
+      "type": "enum",
+      "enum": [
+        "auto",
+        "none",
+        "wan",
+        "yi",
+        "thousand",
+        "million"
+      ],
+      "default": "none",
+      "label": "显示单位",
+      "description": "按万 / 亿显示"
+    },
+    {
+      "name": "heat",
+      "type": "boolean",
+      "default": false,
+      "label": "颜色深浅",
+      "description": "数越大格子颜色越深"
+    },
+    {
+      "name": "aggregate",
+      "type": "enum",
+      "enum": [
+        "none",
+        "sum",
+        "count",
+        "average"
+      ],
+      "default": "none",
+      "label": "聚合方式",
+      "description": "none：每格就是查询返回的那一行；sum / count / average：同一格有多行时在浏览器里求和 / 计数 / 求平均（结果完整才算，被截断时图卡写明原因）"
+    },
+    {
+      "name": "totals",
+      "type": "boolean",
+      "default": false,
+      "label": "合计",
+      "description": "多一列行合计、一行列合计（按聚合方式算，none 时相加；结果完整才算）。比率类的度量别用相加的合计"
+    }
+  ]
+}

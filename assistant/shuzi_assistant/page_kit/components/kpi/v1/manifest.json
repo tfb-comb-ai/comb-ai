@@ -1,0 +1,187 @@
+{
+  "id": "kpi",
+  "name": "指标卡",
+  "description": "一个关键数字，可带同比 / 环比。绑一个查询，取它的第一行。变化率可以在查询里算好（compare），也可以给上期值让组件算（previous，同一行两个数相除）；要对返回的多行算一个数用 formula（结果完整才算）。",
+  "libs": [],
+  "query": {
+    "measures": [
+      1,
+      4
+    ],
+    "time": false,
+    "dimensions": [
+      0,
+      0
+    ]
+  },
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "value",
+      "type": "field",
+      "required": false,
+      "label": "数值",
+      "description": "要显示的度量（或一个维度：编号、状态、日期）；和 formula 二选一"
+    },
+    {
+      "name": "format",
+      "type": "enum",
+      "enum": [
+        "amount",
+        "number",
+        "currency",
+        "percent",
+        "text",
+        "date"
+      ],
+      "default": "amount",
+      "label": "格式",
+      "description": "amount 带千分位和小数；number 默认不带小数；currency 带币种符号；percent 把比率显示成百分比；text 原样显示（编号、状态）；date 只显示到日"
+    },
+    {
+      "name": "currency",
+      "type": "string",
+      "default": "CNY",
+      "maxLength": 3,
+      "pattern": "[A-Z]{3}",
+      "patternHint": "三位大写币种代码，如 CNY、USD、EUR",
+      "label": "币种",
+      "description": "format=currency 时的币种代码（CNY、USD…），只管显示的符号"
+    },
+    {
+      "name": "percent-input",
+      "type": "enum",
+      "enum": [
+        "ratio",
+        "points"
+      ],
+      "default": "ratio",
+      "label": "百分比的输入",
+      "description": "ratio：0.3981 显示成 39.81%；points：查询里已经乘过 100（39.81）"
+    },
+    {
+      "name": "decimals",
+      "type": "number",
+      "label": "小数位",
+      "description": "0–6；不写时 amount 两位、number 零位",
+      "min": 0,
+      "max": 6,
+      "step": 1
+    },
+    {
+      "name": "units",
+      "type": "enum",
+      "enum": [
+        "auto",
+        "none",
+        "wan",
+        "yi",
+        "thousand",
+        "million"
+      ],
+      "default": "none",
+      "label": "显示单位",
+      "description": "按万 / 亿 / 千（K）/ 百万（M）显示；auto 按数的大小选万或亿"
+    },
+    {
+      "name": "unit",
+      "type": "string",
+      "default": "",
+      "label": "单位",
+      "description": "跟在数字后面的小字，如 元、单",
+      "maxLength": 20
+    },
+    {
+      "name": "signed",
+      "type": "boolean",
+      "default": false,
+      "label": "正负着色",
+      "description": "数值本身正数前面写 +、用正向色，负数用负向色（差额、增减额、变化率）；默认不着色（变化那一行本来就着色）"
+    },
+    {
+      "name": "compare",
+      "type": "field",
+      "required": false,
+      "label": "变化率",
+      "description": "同比 / 环比的比率字段（0.12 = 12%），在查询里算好；不填就不显示。和 previous 二选一"
+    },
+    {
+      "name": "previous",
+      "type": "field",
+      "required": false,
+      "label": "上期值",
+      "description": "和数值同口径的上期原值（同一行里的另一个度量）；写了就自动算较上期的变化率，不用 compare"
+    },
+    {
+      "name": "delta",
+      "type": "enum",
+      "enum": [
+        "rate",
+        "points"
+      ],
+      "default": "rate",
+      "label": "变化的口径",
+      "description": "rate：变化率（↑ 12.00%）；points：百分点（↑ 1.20pp）——数值本身是比率（转化率、毛利率）时用，previous 时按两期之差算"
+    },
+    {
+      "name": "compare-label",
+      "type": "string",
+      "default": "",
+      "label": "变化率说明",
+      "description": "如 较去年同期",
+      "maxLength": 40
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "default": "",
+      "maxLength": 200,
+      "label": "口径说明",
+      "description": "指标的口径或备注，卡片底部的一行小字"
+    },
+    {
+      "name": "good",
+      "type": "enum",
+      "enum": [
+        "up",
+        "down"
+      ],
+      "default": "up",
+      "label": "哪个方向是好",
+      "description": "down：下降是好事（退款率、成本），涨了标红"
+    },
+    {
+      "name": "formula",
+      "type": "string",
+      "formula": true,
+      "default": "",
+      "maxLength": 200,
+      "label": "公式",
+      "description": "在浏览器里对查询返回的全部行算一个数，如 sum(orders.gmv) / sum(orders.orders)。只认 + - * / 括号、数字和 sum / avg / count / min / max(字段)；结果被截断（还有没取完的行）时不算、图卡写明原因。能在查询里算的优先在查询里算"
+    },
+    {
+      "name": "compare-formula",
+      "type": "string",
+      "formula": true,
+      "default": "",
+      "maxLength": 200,
+      "label": "变化率公式",
+      "description": "同 formula，算出的是变化率（比率，0.12 = 12%）"
+    }
+  ],
+  "needs": [
+    [
+      "value"
+    ],
+    [
+      "formula"
+    ]
+  ]
+}

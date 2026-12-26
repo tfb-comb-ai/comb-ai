@@ -1,0 +1,4 @@
+.sz-tabs-bar{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:var(--sz-gap);border-bottom:1px solid var(--sz-border)}
+.sz-tab{margin-bottom:-1px;padding:7px 14px;border:0;border-bottom:2px solid transparent;background:none;color:var(--sz-muted);font:inherit;font-size:13px;cursor:pointer}
+.sz-tab:hover{color:var(--sz-text)}
+.sz-tab[aria-selected="true"]{color:var(--sz-accent);border-bottom-color:var(--sz-accent);font-weight:600}

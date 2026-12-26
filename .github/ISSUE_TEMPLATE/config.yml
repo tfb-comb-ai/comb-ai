@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞 / Security vulnerability
+    url: https://github.com/tfb-comb-ai/comb-ai/security/advisories/new
+    about: 请私下报告，不要公开提 issue / Please report privately, not in a public issue
+  - name: 讨论区 / Discussions
+    url: https://github.com/tfb-comb-ai/comb-ai/discussions
+    about: 使用问答、想法和作品展示 / Q&A, ideas and show-and-tell
+  - name: 官网 / Website
+    url: https://comb-ai.top
+    about: 产品介绍和文档 / Product overview and docs

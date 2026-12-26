@@ -1,0 +1,19 @@
+{
+  "case_id": "sales-top-category",
+  "final_text": "个护清洁最高，净销售收入为 1419703.16。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.net_revenue"
+        ],
+        "dimensions": [
+          "sales_overview.category"
+        ]
+      }
+    }
+  ],
+  "asked_user": false
+}

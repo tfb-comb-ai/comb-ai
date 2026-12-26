@@ -1,0 +1,178 @@
+{
+  "styles": [
+    "light",
+    "dark-board",
+    "business-blue",
+    "ink-copper"
+  ],
+  "templates": [
+    "columns",
+    "kpi",
+    "trend",
+    "compare-bar",
+    "share",
+    "rank-table",
+    "detail-table",
+    "filter-bar"
+  ],
+  "components": [
+    "kpi@1",
+    "trend@1",
+    "bar@1",
+    "combo@1",
+    "donut@1",
+    "kpi-group@1",
+    "panel@1",
+    "note@1",
+    "filter@1",
+    "date-range@1",
+    "table@1",
+    "pivot@1",
+    "stack100@1",
+    "waterfall@1",
+    "pareto@1",
+    "bullet@1",
+    "progress@1",
+    "scatter@1",
+    "heatmap@1",
+    "funnel@1",
+    "radar@1",
+    "histogram@1",
+    "boxplot@1",
+    "small-multiples@1",
+    "treemap@1",
+    "sunburst@1",
+    "sankey@1",
+    "calendar@1",
+    "dumbbell@1",
+    "timeline@1",
+    "number-range@1",
+    "toggle@1",
+    "tabs@1",
+    "collapse@1",
+    "cohort@1",
+    "funnel-compare@1",
+    "event-axis@1",
+    "quadrant@1",
+    "stage-flow@1",
+    "tile-map@1",
+    "frontier@1",
+    "score-matrix@1",
+    "findings@1",
+    "contribution@1",
+    "dropoff@1",
+    "flow-rank@1",
+    "kpi-trend@1",
+    "gauge@1",
+    "breakdown@1",
+    "activity@1"
+  ],
+  "categories": [
+    {
+      "id": "metric",
+      "name": "指标",
+      "components": [
+        "kpi",
+        "kpi-group",
+        "kpi-trend",
+        "gauge",
+        "progress",
+        "bullet"
+      ]
+    },
+    {
+      "id": "trend",
+      "name": "趋势与对比",
+      "components": [
+        "trend",
+        "bar",
+        "combo",
+        "stack100",
+        "dumbbell",
+        "small-multiples",
+        "calendar",
+        "radar"
+      ]
+    },
+    {
+      "id": "composition",
+      "name": "构成与分布",
+      "components": [
+        "donut",
+        "breakdown",
+        "waterfall",
+        "pareto",
+        "treemap",
+        "sunburst",
+        "sankey",
+        "histogram",
+        "boxplot",
+        "scatter",
+        "heatmap"
+      ]
+    },
+    {
+      "id": "table",
+      "name": "排行与明细表",
+      "components": [
+        "table",
+        "pivot",
+        "activity",
+        "timeline",
+        "flow-rank"
+      ]
+    },
+    {
+      "id": "analysis",
+      "name": "分析专用",
+      "components": [
+        "funnel",
+        "funnel-compare",
+        "cohort",
+        "contribution",
+        "dropoff",
+        "stage-flow",
+        "quadrant",
+        "frontier",
+        "score-matrix",
+        "event-axis",
+        "tile-map",
+        "findings"
+      ]
+    },
+    {
+      "id": "filter",
+      "name": "筛选",
+      "components": [
+        "filter",
+        "date-range",
+        "number-range",
+        "toggle"
+      ]
+    },
+    {
+      "id": "layout",
+      "name": "布局与说明",
+      "components": [
+        "note",
+        "panel",
+        "tabs",
+        "collapse"
+      ]
+    }
+  ],
+  "featured": [
+    "kpi",
+    "kpi-trend",
+    "trend",
+    "bar",
+    "combo",
+    "donut",
+    "breakdown",
+    "table",
+    "pivot",
+    "filter",
+    "date-range",
+    "note"
+  ]
+}

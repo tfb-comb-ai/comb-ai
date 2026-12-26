@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN" data-style="business-blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>资产组合概览</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_regions": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_investor_valuation",
+      "view": "investor_valuation_overview",
+      "query": {
+        "measures": [
+          "investor_valuation_overview.market_value_total"
+        ],
+        "dimensions": [
+          "investor_valuation_overview.region"
+        ],
+        "order": [
+          [
+            "investor_valuation_overview.region",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_valuation": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_investor_valuation",
+      "view": "investor_valuation_overview",
+      "query": {
+        "measures": [
+          "investor_valuation_overview.market_value_total",
+          "investor_valuation_overview.noi_annual_total",
+          "investor_valuation_overview.cap_rate_avg"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "investor_valuation_overview.quarter_end",
+            "dateRange": {
+              "$param": "quarter"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "investor_valuation_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "q_ops": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_investor_portfolio",
+      "view": "investor_portfolio_overview",
+      "query": {
+        "measures": [
+          "investor_portfolio_overview.occupancy_rate",
+          "investor_portfolio_overview.noi_total",
+          "investor_portfolio_overview.noi_margin"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "investor_portfolio_overview.month_end",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "investor_portfolio_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "investor_portfolio_overview.month_end",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_by_region": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_investor_valuation",
+      "view": "investor_valuation_overview",
+      "query": {
+        "measures": [
+          "investor_valuation_overview.market_value_total"
+        ],
+        "dimensions": [
+          "investor_valuation_overview.region"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "investor_valuation_overview.quarter_end",
+            "dateRange": {
+              "$param": "quarter"
+            }
+          }
+        ],
+        "order": [
+          [
+            "investor_valuation_overview.market_value_total",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_parks": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_investor_valuation",
+      "view": "investor_valuation_overview",
+      "query": {
+        "measures": [
+          "investor_valuation_overview.market_value_total",
+          "investor_valuation_overview.noi_annual_total",
+          "investor_valuation_overview.cap_rate_avg"
+        ],
+        "dimensions": [
+          "investor_valuation_overview.park_name",
+          "investor_valuation_overview.region",
+          "investor_valuation_overview.park_type",
+          "investor_valuation_overview.fund_name"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "investor_valuation_overview.quarter_end",
+            "dateRange": {
+              "$param": "quarter"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "investor_valuation_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "investor_valuation_overview.market_value_total",
+            "desc"
+          ]
+        ],
+        "limit": 10
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">资产组合概览</h1><div class="sz-subtitle">估值截至 {{最新季}} 季末 · 经营数据截至 {{最新月}} · 和公司内部运营同一套数据与口径 · 估值看止季，NOI 与出租率看区间各月</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="季度" data-label="季度" data-param="period" data-precision="quarter" data-range="{{最新季-3}}~{{最新季}}" data-min="{{最新季-6}}" data-max="{{最新季}}" data-end-param="quarter" data-presets="none"></section>
+    <section data-sz="filter@1" data-card="f_region" data-card-title="区域" data-label="区域" data-param="region" data-mode="chips" data-query="q_regions" data-field="investor_valuation_overview.region"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_market" data-card-title="组合市值" data-query="q_valuation" data-value="investor_valuation_overview.market_value_total" data-units="yi" data-unit="元"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_noi" data-card-title="年化 NOI" data-query="q_valuation" data-value="investor_valuation_overview.noi_annual_total" data-units="yi" data-unit="元"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_cap" data-card-title="加权资本化率" data-query="q_valuation" data-value="investor_valuation_overview.cap_rate_avg" data-format="percent"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_occ" data-card-title="出租率" data-query="q_ops" data-x="investor_portfolio_overview.month_end" data-y="investor_portfolio_overview.occupancy_rate" data-format="percent" data-kind="line" data-compare-label="较上月"></section>
+    <section class="sz-col-8" data-sz="combo@1" data-card="c_ops" data-card-title="各月 NOI 与出租率" data-query="q_ops" data-x="investor_portfolio_overview.month_end" data-bars="investor_portfolio_overview.noi_total" data-lines="investor_portfolio_overview.occupancy_rate" data-units="wan"></section>
+    <section class="sz-col-4" data-sz="donut@1" data-card="d_regions" data-card-title="止季市值的区域分布" data-query="q_by_region" data-name="investor_valuation_overview.region" data-value="investor_valuation_overview.market_value_total" data-units="yi" data-filter-param="region"></section>
+    <section class="sz-col-12" data-sz="table@1" data-card="t_parks" data-card-title="止季市值前 10 的资产" data-query="q_parks" data-columns="investor_valuation_overview.park_name,investor_valuation_overview.region,investor_valuation_overview.park_type,investor_valuation_overview.fund_name,investor_valuation_overview.market_value_total,investor_valuation_overview.noi_annual_total,investor_valuation_overview.cap_rate_avg" data-rank="true" data-percents="investor_valuation_overview.cap_rate_avg" data-badges="investor_valuation_overview.park_type" data-page-size="0"></section>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: shuzi
+          POSTGRES_PASSWORD: shuzi-ci
+          POSTGRES_DB: shuzi
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shuzi -d shuzi" --health-interval 5s
+          --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://shuzi:shuzi-ci@localhost:5432/shuzi
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # cube.js 的测试要 node
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: make install-backend
+      - run: make lint-backend types-backend imports schema-backend
+      - run: make test-backend PYTEST_WORKERS=2
+
+  assistant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: shuzi
+          # 口令不能与用户名 / 库名相同：脱敏测试断言“口令不出现在打码后的地址里”
+          POSTGRES_PASSWORD: assistant-ci-pw
+          POSTGRES_DB: shuzi
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shuzi -d shuzi" --health-interval 5s
+          --health-timeout 3s --health-retries 10
+    env:
+      ASSISTANT_DATABASE_URL: postgresql+psycopg://shuzi:assistant-ci-pw@localhost:5432/shuzi
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # 新建演示的构建器和官方 TypeScript MCP SDK 的用例：CI 上缺了依赖算失败，不是跳过
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: make install-assistant
+      - run: make -C assistant deck-deps
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/mcp-ts" --no-save --no-audit --no-fund @modelcontextprotocol/sdk@1.30.0
+          echo "MCP_TS_SDK=$RUNNER_TEMP/mcp-ts/node_modules/@modelcontextprotocol/sdk" >> "$GITHUB_ENV"
+      - working-directory: assistant
+        run: |
+          v=$(.venv/bin/python -c 'import yaml; print(yaml.safe_load(open("craft/versions.yml"))["apps"]["deckcraft"]["current"])')
+          .venv/bin/python scripts/sync_craft_cli.py --only "deckcraft@$v"
+      - run: make test-assistant
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - working-directory: frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm test

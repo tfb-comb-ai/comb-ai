@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN" data-style="business-blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>售后退款预警</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_channel_opts": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_sales_operations",
+      "view": "sales_returns",
+      "query": {
+        "measures": [
+          "sales_returns.items_returned"
+        ],
+        "dimensions": [
+          "sales_returns.channel"
+        ],
+        "order": [
+          [
+            "sales_returns.channel",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_monthly": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_sales_operations",
+      "view": "sales_returns",
+      "query": {
+        "measures": [
+          "sales_returns.refund_amount",
+          "sales_returns.return_rate",
+          "sales_returns.items_returned"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "sales_returns.event_date",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "sales_returns.channel",
+            "operator": "equals",
+            "values": {
+              "$param": "channel"
+            }
+          }
+        ],
+        "order": [
+          [
+            "sales_returns.event_date",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_trend": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_sales_operations",
+      "view": "sales_returns",
+      "query": {
+        "measures": [
+          "sales_returns.refund_amount",
+          "sales_returns.return_rate"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "sales_returns.event_date",
+            "granularity": "month"
+          }
+        ],
+        "filters": [
+          {
+            "member": "sales_returns.channel",
+            "operator": "equals",
+            "values": {
+              "$param": "channel"
+            }
+          }
+        ],
+        "order": [
+          [
+            "sales_returns.event_date",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_products": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_sales_operations",
+      "view": "sales_returns",
+      "query": {
+        "measures": [
+          "sales_returns.return_rate",
+          "sales_returns.items_returned",
+          "sales_returns.refund_amount"
+        ],
+        "dimensions": [
+          "sales_returns.product_name",
+          "sales_returns.category"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "sales_returns.event_date",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "sales_returns.items_returned",
+            "operator": "gt",
+            "values": [
+              "0"
+            ]
+          },
+          {
+            "member": "sales_returns.channel",
+            "operator": "equals",
+            "values": {
+              "$param": "channel"
+            }
+          }
+        ],
+        "order": [
+          [
+            "sales_returns.return_rate",
+            "desc"
+          ]
+        ],
+        "limit": 10
+      }
+    }
+  },
+  "q_channels": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_sales_operations",
+      "view": "sales_returns",
+      "query": {
+        "measures": [
+          "sales_returns.return_rate",
+          "sales_returns.refund_amount"
+        ],
+        "dimensions": [
+          "sales_returns.channel"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "sales_returns.event_date",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "order": [
+          [
+            "sales_returns.return_rate",
+            "desc"
+          ]
+        ]
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">售后退款预警</h1><div class="sz-subtitle">数据截至 {{最新月}} · 退货率 = 退货件数 / 销售件数，口径统一定义在语义模型里 · 默认看最近 3 个月，点渠道柱子可以只看那个渠道</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="月份" data-label="月份" data-param="period" data-precision="month" data-range="{{最新月-2}}~{{最新月}}" data-min="{{最新月-11}}" data-max="{{最新月}}" data-presets="none"></section>
+    <section data-sz="filter@1" data-card="f_channel" data-card-title="渠道" data-label="渠道" data-param="channel" data-mode="chips" data-query="q_channel_opts" data-field="sales_returns.channel"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-4" data-sz="kpi-trend@1" data-card="k_refund" data-card-title="当月退款金额" data-query="q_monthly" data-x="sales_returns.event_date" data-y="sales_returns.refund_amount" data-units="wan" data-unit="元" data-good="down" data-compare-label="较上月"></section>
+    <section class="sz-col-4" data-sz="kpi-trend@1" data-card="k_rate" data-card-title="当月退货件数率" data-query="q_monthly" data-x="sales_returns.event_date" data-y="sales_returns.return_rate" data-format="percent" data-good="down" data-kind="line" data-compare-label="较上月"></section>
+    <section class="sz-col-4" data-sz="kpi-trend@1" data-card="k_items" data-card-title="当月退货件数" data-query="q_monthly" data-x="sales_returns.event_date" data-y="sales_returns.items_returned" data-format="number" data-unit="件" data-good="down" data-kind="bar" data-compare-label="较上月"></section>
+    <section class="sz-col-8" data-sz="combo@1" data-card="c_trend" data-card-title="退款走势（全部月份，不随月份筛选）" data-query="q_trend" data-x="sales_returns.event_date" data-bars="sales_returns.refund_amount" data-lines="sales_returns.return_rate" data-units="wan" data-y-title="元"></section>
+    <section class="sz-col-4" data-sz="bar@1" data-card="b_channels" data-card-title="所选月份各渠道退货率" data-query="q_channels" data-x="sales_returns.channel" data-y="sales_returns.return_rate" data-format="percent" data-filter-param="channel"></section>
+    <section class="sz-col-12" data-sz="table@1" data-card="t_products" data-card-title="所选月份退货率最高的商品" data-query="q_products" data-columns="sales_returns.product_name,sales_returns.category,sales_returns.return_rate,sales_returns.items_returned,sales_returns.refund_amount" data-rank="true" data-percents="sales_returns.return_rate" data-integers="sales_returns.items_returned" data-badges="sales_returns.category" data-page-size="10"></section>
+  </div>
+</main>
+</body>
+</html>

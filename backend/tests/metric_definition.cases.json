@@ -1,0 +1,1257 @@
+{
+ "base": {
+  "native": {
+   "cubes": [
+    {
+     "name": "leases",
+     "sql_table": "public.leases",
+     "dimensions": [
+      {
+       "name": "id",
+       "type": "string",
+       "sql": "id",
+       "primary_key": true
+      },
+      {
+       "name": "status",
+       "type": "string",
+       "sql": "{CUBE}.status"
+      },
+      {
+       "name": "signed_at",
+       "type": "time",
+       "sql": "signed_at"
+      }
+     ],
+     "measures": [
+      {
+       "name": "rent",
+       "type": "sum",
+       "sql": "{CUBE}.amount",
+       "title": "合同租金"
+      },
+      {
+       "name": "new_rent",
+       "type": "sum",
+       "sql": "{CUBE}.amount",
+       "title": "新签租金",
+       "filters": [
+        {
+         "sql": "{status} = 'new'"
+        }
+       ]
+      },
+      {
+       "name": "leased_area",
+       "type": "sum",
+       "sql": "area",
+       "title": "已出租面积"
+      },
+      {
+       "name": "leasable_area",
+       "type": "sum",
+       "sql": "total_area",
+       "title": "可出租面积"
+      },
+      {
+       "name": "occupancy",
+       "type": "number",
+       "sql": "{leased_area} / NULLIF({leasable_area}, 0)",
+       "title": "出租率",
+       "format": "percent"
+      },
+      {
+       "name": "tenants",
+       "type": "count_distinct",
+       "sql": "tenant_id",
+       "title": "租户数"
+      },
+      {
+       "name": "raw_ratio",
+       "type": "number",
+       "sql": "SUM(amount) / COUNT(*)",
+       "title": "原生比"
+      },
+      {
+       "name": "rent_12m",
+       "type": "sum",
+       "sql": "{CUBE}.amount",
+       "title": "近12个月租金",
+       "rolling_window": {
+        "trailing": "12 month"
+       }
+      },
+      {
+       "name": "rent_last_year",
+       "type": "sum",
+       "sql": "{rent}",
+       "multi_stage": true,
+       "time_shift": [
+        {
+         "interval": "1 year",
+         "type": "prior"
+        }
+       ],
+       "title": "去年同期租金"
+      }
+     ]
+    }
+   ],
+   "views": [
+    {
+     "name": "leasing",
+     "cubes": [
+      {
+       "join_path": "leases",
+       "includes": "*"
+      }
+     ]
+    }
+   ]
+  },
+  "bindings": {
+   "leases": {
+    "collection_id": "ds1",
+    "table_id": "leases",
+    "definition_revision": 3
+   }
+  }
+ },
+ "kinds": [
+  {
+   "measure": "leases.rent",
+   "kind": "atomic",
+   "parents": [],
+   "additivity": "additive",
+   "formula": "sum(amount)"
+  },
+  {
+   "measure": "leases.new_rent",
+   "kind": "derived",
+   "parents": [
+    "leases.rent"
+   ],
+   "additivity": "additive",
+   "formula": "sum(amount)，筛选：[status] = 'new'"
+  },
+  {
+   "measure": "leases.occupancy",
+   "kind": "composite",
+   "parents": [
+    "leases.leased_area",
+    "leases.leasable_area"
+   ],
+   "additivity": "non",
+   "formula": "[已出租面积] / NULLIF([可出租面积], 0)"
+  },
+  {
+   "measure": "leases.tenants",
+   "kind": "atomic",
+   "parents": [],
+   "additivity": "non"
+  },
+  {
+   "measure": "leases.raw_ratio",
+   "kind": "custom",
+   "parents": [],
+   "additivity": "non"
+  },
+  {
+   "measure": "leases.rent_12m",
+   "kind": "derived",
+   "parents": [
+    "leases.rent"
+   ],
+   "additivity": "semi"
+  },
+  {
+   "measure": "leases.rent_last_year",
+   "kind": "derived",
+   "parents": [
+    "leases.rent"
+   ],
+   "additivity": "additive"
+  }
+ ],
+ "fingerprints": [
+  {
+   "name": "改显示名、说明、格式、meta 不算",
+   "measure": "leases.occupancy",
+   "same": true,
+   "after": {
+    "native": {
+     "cubes": [
+      {
+       "name": "leases",
+       "sql_table": "public.leases",
+       "dimensions": [
+        {
+         "name": "id",
+         "type": "string",
+         "sql": "id",
+         "primary_key": true
+        },
+        {
+         "name": "status",
+         "type": "string",
+         "sql": "{CUBE}.status"
+        },
+        {
+         "name": "signed_at",
+         "type": "time",
+         "sql": "signed_at"
+        }
+       ],
+       "measures": [
+        {
+         "name": "rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "合同租金"
+        },
+        {
+         "name": "new_rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "新签租金",
+         "filters": [
+          {
+           "sql": "{status} = 'new'"
+          }
+         ]
+        },
+        {
+         "name": "leased_area",
+         "type": "sum",
+         "sql": "area",
+         "title": "已出租面积"
+        },
+        {
+         "name": "leasable_area",
+         "type": "sum",
+         "sql": "total_area",
+         "title": "可出租面积"
+        },
+        {
+         "name": "occupancy",
+         "type": "number",
+         "sql": "{leased_area} / NULLIF({leasable_area}, 0)",
+         "title": "出租比例",
+         "format": "number",
+         "description": "x",
+         "meta": {
+          "unit": "%"
+         }
+        },
+        {
+         "name": "tenants",
+         "type": "count_distinct",
+         "sql": "tenant_id",
+         "title": "租户数"
+        },
+        {
+         "name": "raw_ratio",
+         "type": "number",
+         "sql": "SUM(amount) / COUNT(*)",
+         "title": "原生比"
+        },
+        {
+         "name": "rent_12m",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "近12个月租金",
+         "rolling_window": {
+          "trailing": "12 month"
+         }
+        },
+        {
+         "name": "rent_last_year",
+         "type": "sum",
+         "sql": "{rent}",
+         "multi_stage": true,
+         "time_shift": [
+          {
+           "interval": "1 year",
+           "type": "prior"
+          }
+         ],
+         "title": "去年同期租金"
+        }
+       ]
+      }
+     ],
+     "views": [
+      {
+       "name": "leasing",
+       "cubes": [
+        {
+         "join_path": "leases",
+         "includes": "*"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "成员排序不算",
+   "measure": "leases.occupancy",
+   "same": true,
+   "after": {
+    "native": {
+     "cubes": [
+      {
+       "name": "leases",
+       "sql_table": "public.leases",
+       "dimensions": [
+        {
+         "name": "id",
+         "type": "string",
+         "sql": "id",
+         "primary_key": true
+        },
+        {
+         "name": "status",
+         "type": "string",
+         "sql": "{CUBE}.status"
+        },
+        {
+         "name": "signed_at",
+         "type": "time",
+         "sql": "signed_at"
+        }
+       ],
+       "measures": [
+        {
+         "name": "rent_last_year",
+         "type": "sum",
+         "sql": "{rent}",
+         "multi_stage": true,
+         "time_shift": [
+          {
+           "interval": "1 year",
+           "type": "prior"
+          }
+         ],
+         "title": "去年同期租金"
+        },
+        {
+         "name": "rent_12m",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "近12个月租金",
+         "rolling_window": {
+          "trailing": "12 month"
+         }
+        },
+        {
+         "name": "raw_ratio",
+         "type": "number",
+         "sql": "SUM(amount) / COUNT(*)",
+         "title": "原生比"
+        },
+        {
+         "name": "tenants",
+         "type": "count_distinct",
+         "sql": "tenant_id",
+         "title": "租户数"
+        },
+        {
+         "name": "occupancy",
+         "type": "number",
+         "sql": "{leased_area} / NULLIF({leasable_area}, 0)",
+         "title": "出租率",
+         "format": "percent"
+        },
+        {
+         "name": "leasable_area",
+         "type": "sum",
+         "sql": "total_area",
+         "title": "可出租面积"
+        },
+        {
+         "name": "leased_area",
+         "type": "sum",
+         "sql": "area",
+         "title": "已出租面积"
+        },
+        {
+         "name": "new_rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "新签租金",
+         "filters": [
+          {
+           "sql": "{status} = 'new'"
+          }
+         ]
+        },
+        {
+         "name": "rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "合同租金"
+        }
+       ]
+      }
+     ],
+     "views": [
+      {
+       "name": "leasing",
+       "cubes": [
+        {
+         "join_path": "leases",
+         "includes": "*"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "SQL 里多几个空格不算",
+   "measure": "leases.rent",
+   "same": true,
+   "after": {
+    "native": {
+     "cubes": [
+      {
+       "name": "leases",
+       "sql_table": "public.leases",
+       "dimensions": [
+        {
+         "name": "id",
+         "type": "string",
+         "sql": "id",
+         "primary_key": true
+        },
+        {
+         "name": "status",
+         "type": "string",
+         "sql": "{CUBE}.status"
+        },
+        {
+         "name": "signed_at",
+         "type": "time",
+         "sql": "signed_at"
+        }
+       ],
+       "measures": [
+        {
+         "name": "rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount  ",
+         "title": "合同租金"
+        },
+        {
+         "name": "new_rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "新签租金",
+         "filters": [
+          {
+           "sql": "{status} = 'new'"
+          }
+         ]
+        },
+        {
+         "name": "leased_area",
+         "type": "sum",
+         "sql": "area",
+         "title": "已出租面积"
+        },
+        {
+         "name": "leasable_area",
+         "type": "sum",
+         "sql": "total_area",
+         "title": "可出租面积"
+        },
+        {
+         "name": "occupancy",
+         "type": "number",
+         "sql": "{leased_area} / NULLIF({leasable_area}, 0)",
+         "title": "出租率",
+         "format": "percent"
+        },
+        {
+         "name": "tenants",
+         "type": "count_distinct",
+         "sql": "tenant_id",
+         "title": "租户数"
+        },
+        {
+         "name": "raw_ratio",
+         "type": "number",
+         "sql": "SUM(amount) / COUNT(*)",
+         "title": "原生比"
+        },
+        {
+         "name": "rent_12m",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "近12个月租金",
+         "rolling_window": {
+          "trailing": "12 month"
+         }
+        },
+        {
+         "name": "rent_last_year",
+         "type": "sum",
+         "sql": "{rent}",
+         "multi_stage": true,
+         "time_shift": [
+          {
+           "interval": "1 year",
+           "type": "prior"
+          }
+         ],
+         "title": "去年同期租金"
+        }
+       ]
+      }
+     ],
+     "views": [
+      {
+       "name": "leasing",
+       "cubes": [
+        {
+         "join_path": "leases",
+         "includes": "*"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "被引用的成员改名（带编号记录）不算",
+   "measure": "leases.occupancy",
+   "same": true,
+   "after": {
+    "native": {
+     "cubes": [
+      {
+       "name": "leases",
+       "sql_table": "public.leases",
+       "dimensions": [
+        {
+         "name": "id",
+         "type": "string",
+         "sql": "id",
+         "primary_key": true
+        },
+        {
+         "name": "status",
+         "type": "string",
+         "sql": "{CUBE}.status"
+        },
+        {
+         "name": "signed_at",
+         "type": "time",
+         "sql": "signed_at"
+        }
+       ],
+       "measures": [
+        {
+         "name": "rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "合同租金"
+        },
+        {
+         "name": "new_rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "新签租金",
+         "filters": [
+          {
+           "sql": "{status} = 'new'"
+          }
+         ]
+        },
+        {
+         "name": "rented_area",
+         "type": "sum",
+         "sql": "area",
+         "title": "已出租面积"
+        },
+        {
+         "name": "leasable_area",
+         "type": "sum",
+         "sql": "total_area",
+         "title": "可出租面积"
+        },
+        {
+         "name": "occupancy",
+         "type": "number",
+         "sql": "{rented_area} / NULLIF({leasable_area}, 0)",
+         "title": "出租率",
+         "format": "percent"
+        },
+        {
+         "name": "tenants",
+         "type": "count_distinct",
+         "sql": "tenant_id",
+         "title": "租户数"
+        },
+        {
+         "name": "raw_ratio",
+         "type": "number",
+         "sql": "SUM(amount) / COUNT(*)",
+         "title": "原生比"
+        },
+        {
+         "name": "rent_12m",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "近12个月租金",
+         "rolling_window": {
+          "trailing": "12 month"
+         }
+        },
+        {
+         "name": "rent_last_year",
+         "type": "sum",
+         "sql": "{rent}",
+         "multi_stage": true,
+         "time_shift": [
+          {
+           "interval": "1 year",
+           "type": "prior"
+          }
+         ],
+         "title": "去年同期租金"
+        }
+       ]
+      }
+     ],
+     "views": [
+      {
+       "name": "leasing",
+       "cubes": [
+        {
+         "join_path": "leases",
+         "includes": "*"
+        }
+       ]
+      }
+     ]
+    },
+    "lineage": {
+     "leases.rented_area": "leases.leased_area"
+    }
+   }
+  },
+  {
+   "name": "绑定的数据集修订号变了不算（重建数据）",
+   "measure": "leases.rent",
+   "same": true,
+   "after": {
+    "bindings": {
+     "leases": {
+      "collection_id": "ds1",
+      "table_id": "leases",
+      "definition_revision": 9
+     }
+    }
+   }
+  },
+  {
+   "name": "固定筛选变了算",
+   "measure": "leases.new_rent",
+   "same": false,
+   "after": {
+    "native": {
+     "cubes": [
+      {
+       "name": "leases",
+       "sql_table": "public.leases",
+       "dimensions": [
+        {
+         "name": "id",
+         "type": "string",
+         "sql": "id",
+         "primary_key": true
+        },
+        {
+         "name": "status",
+         "type": "string",
+         "sql": "{CUBE}.status"
+        },
+        {
+         "name": "signed_at",
+         "type": "time",
+         "sql": "signed_at"
+        }
+       ],
+       "measures": [
+        {
+         "name": "rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "合同租金"
+        },
+        {
+         "name": "new_rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "新签租金",
+         "filters": [
+          {
+           "sql": "{status} IN ('new', 'renew')"
+          }
+         ]
+        },
+        {
+         "name": "leased_area",
+         "type": "sum",
+         "sql": "area",
+         "title": "已出租面积"
+        },
+        {
+         "name": "leasable_area",
+         "type": "sum",
+         "sql": "total_area",
+         "title": "可出租面积"
+        },
+        {
+         "name": "occupancy",
+         "type": "number",
+         "sql": "{leased_area} / NULLIF({leasable_area}, 0)",
+         "title": "出租率",
+         "format": "percent"
+        },
+        {
+         "name": "tenants",
+         "type": "count_distinct",
+         "sql": "tenant_id",
+         "title": "租户数"
+        },
+        {
+         "name": "raw_ratio",
+         "type": "number",
+         "sql": "SUM(amount) / COUNT(*)",
+         "title": "原生比"
+        },
+        {
+         "name": "rent_12m",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "近12个月租金",
+         "rolling_window": {
+          "trailing": "12 month"
+         }
+        },
+        {
+         "name": "rent_last_year",
+         "type": "sum",
+         "sql": "{rent}",
+         "multi_stage": true,
+         "time_shift": [
+          {
+           "interval": "1 year",
+           "type": "prior"
+          }
+         ],
+         "title": "去年同期租金"
+        }
+       ]
+      }
+     ],
+     "views": [
+      {
+       "name": "leasing",
+       "cubes": [
+        {
+         "join_path": "leases",
+         "includes": "*"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "聚合方式变了算",
+   "measure": "leases.rent",
+   "same": false,
+   "after": {
+    "native": {
+     "cubes": [
+      {
+       "name": "leases",
+       "sql_table": "public.leases",
+       "dimensions": [
+        {
+         "name": "id",
+         "type": "string",
+         "sql": "id",
+         "primary_key": true
+        },
+        {
+         "name": "status",
+         "type": "string",
+         "sql": "{CUBE}.status"
+        },
+        {
+         "name": "signed_at",
+         "type": "time",
+         "sql": "signed_at"
+        }
+       ],
+       "measures": [
+        {
+         "name": "rent",
+         "type": "avg",
+         "sql": "{CUBE}.amount",
+         "title": "合同租金"
+        },
+        {
+         "name": "new_rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "新签租金",
+         "filters": [
+          {
+           "sql": "{status} = 'new'"
+          }
+         ]
+        },
+        {
+         "name": "leased_area",
+         "type": "sum",
+         "sql": "area",
+         "title": "已出租面积"
+        },
+        {
+         "name": "leasable_area",
+         "type": "sum",
+         "sql": "total_area",
+         "title": "可出租面积"
+        },
+        {
+         "name": "occupancy",
+         "type": "number",
+         "sql": "{leased_area} / NULLIF({leasable_area}, 0)",
+         "title": "出租率",
+         "format": "percent"
+        },
+        {
+         "name": "tenants",
+         "type": "count_distinct",
+         "sql": "tenant_id",
+         "title": "租户数"
+        },
+        {
+         "name": "raw_ratio",
+         "type": "number",
+         "sql": "SUM(amount) / COUNT(*)",
+         "title": "原生比"
+        },
+        {
+         "name": "rent_12m",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "近12个月租金",
+         "rolling_window": {
+          "trailing": "12 month"
+         }
+        },
+        {
+         "name": "rent_last_year",
+         "type": "sum",
+         "sql": "{rent}",
+         "multi_stage": true,
+         "time_shift": [
+          {
+           "interval": "1 year",
+           "type": "prior"
+          }
+         ],
+         "title": "去年同期租金"
+        }
+       ]
+      }
+     ],
+     "views": [
+      {
+       "name": "leasing",
+       "cubes": [
+        {
+         "join_path": "leases",
+         "includes": "*"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "引用到的父度量变了，复合指标跟着变",
+   "measure": "leases.occupancy",
+   "same": false,
+   "after": {
+    "native": {
+     "cubes": [
+      {
+       "name": "leases",
+       "sql_table": "public.leases",
+       "dimensions": [
+        {
+         "name": "id",
+         "type": "string",
+         "sql": "id",
+         "primary_key": true
+        },
+        {
+         "name": "status",
+         "type": "string",
+         "sql": "{CUBE}.status"
+        },
+        {
+         "name": "signed_at",
+         "type": "time",
+         "sql": "signed_at"
+        }
+       ],
+       "measures": [
+        {
+         "name": "rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "合同租金"
+        },
+        {
+         "name": "new_rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "新签租金",
+         "filters": [
+          {
+           "sql": "{status} = 'new'"
+          }
+         ]
+        },
+        {
+         "name": "leased_area",
+         "type": "sum",
+         "sql": "area * 0.9",
+         "title": "已出租面积"
+        },
+        {
+         "name": "leasable_area",
+         "type": "sum",
+         "sql": "total_area",
+         "title": "可出租面积"
+        },
+        {
+         "name": "occupancy",
+         "type": "number",
+         "sql": "{leased_area} / NULLIF({leasable_area}, 0)",
+         "title": "出租率",
+         "format": "percent"
+        },
+        {
+         "name": "tenants",
+         "type": "count_distinct",
+         "sql": "tenant_id",
+         "title": "租户数"
+        },
+        {
+         "name": "raw_ratio",
+         "type": "number",
+         "sql": "SUM(amount) / COUNT(*)",
+         "title": "原生比"
+        },
+        {
+         "name": "rent_12m",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "近12个月租金",
+         "rolling_window": {
+          "trailing": "12 month"
+         }
+        },
+        {
+         "name": "rent_last_year",
+         "type": "sum",
+         "sql": "{rent}",
+         "multi_stage": true,
+         "time_shift": [
+          {
+           "interval": "1 year",
+           "type": "prior"
+          }
+         ],
+         "title": "去年同期租金"
+        }
+       ]
+      }
+     ],
+     "views": [
+      {
+       "name": "leasing",
+       "cubes": [
+        {
+         "join_path": "leases",
+         "includes": "*"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "筛选里引用的维度变了算",
+   "measure": "leases.new_rent",
+   "same": false,
+   "after": {
+    "native": {
+     "cubes": [
+      {
+       "name": "leases",
+       "sql_table": "public.leases",
+       "dimensions": [
+        {
+         "name": "id",
+         "type": "string",
+         "sql": "id",
+         "primary_key": true
+        },
+        {
+         "name": "status",
+         "type": "string",
+         "sql": "lower({CUBE}.status)"
+        },
+        {
+         "name": "signed_at",
+         "type": "time",
+         "sql": "signed_at"
+        }
+       ],
+       "measures": [
+        {
+         "name": "rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "合同租金"
+        },
+        {
+         "name": "new_rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "新签租金",
+         "filters": [
+          {
+           "sql": "{status} = 'new'"
+          }
+         ]
+        },
+        {
+         "name": "leased_area",
+         "type": "sum",
+         "sql": "area",
+         "title": "已出租面积"
+        },
+        {
+         "name": "leasable_area",
+         "type": "sum",
+         "sql": "total_area",
+         "title": "可出租面积"
+        },
+        {
+         "name": "occupancy",
+         "type": "number",
+         "sql": "{leased_area} / NULLIF({leasable_area}, 0)",
+         "title": "出租率",
+         "format": "percent"
+        },
+        {
+         "name": "tenants",
+         "type": "count_distinct",
+         "sql": "tenant_id",
+         "title": "租户数"
+        },
+        {
+         "name": "raw_ratio",
+         "type": "number",
+         "sql": "SUM(amount) / COUNT(*)",
+         "title": "原生比"
+        },
+        {
+         "name": "rent_12m",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "近12个月租金",
+         "rolling_window": {
+          "trailing": "12 month"
+         }
+        },
+        {
+         "name": "rent_last_year",
+         "type": "sum",
+         "sql": "{rent}",
+         "multi_stage": true,
+         "time_shift": [
+          {
+           "interval": "1 year",
+           "type": "prior"
+          }
+         ],
+         "title": "去年同期租金"
+        }
+       ]
+      }
+     ],
+     "views": [
+      {
+       "name": "leasing",
+       "cubes": [
+        {
+         "join_path": "leases",
+         "includes": "*"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "换了绑定的表算",
+   "measure": "leases.rent",
+   "same": false,
+   "after": {
+    "bindings": {
+     "leases": {
+      "collection_id": "ds1",
+      "table_id": "leases_v2",
+      "definition_revision": 3
+     }
+    }
+   }
+  },
+  {
+   "name": "换了引用的成员算（同名删了再加不是改名）",
+   "measure": "leases.occupancy",
+   "same": false,
+   "after": {
+    "native": {
+     "cubes": [
+      {
+       "name": "leases",
+       "sql_table": "public.leases",
+       "dimensions": [
+        {
+         "name": "id",
+         "type": "string",
+         "sql": "id",
+         "primary_key": true
+        },
+        {
+         "name": "status",
+         "type": "string",
+         "sql": "{CUBE}.status"
+        },
+        {
+         "name": "signed_at",
+         "type": "time",
+         "sql": "signed_at"
+        }
+       ],
+       "measures": [
+        {
+         "name": "rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "合同租金"
+        },
+        {
+         "name": "new_rent",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "新签租金",
+         "filters": [
+          {
+           "sql": "{status} = 'new'"
+          }
+         ]
+        },
+        {
+         "name": "leased_area",
+         "type": "sum",
+         "sql": "area",
+         "title": "已出租面积"
+        },
+        {
+         "name": "leasable_area",
+         "type": "sum",
+         "sql": "total_area",
+         "title": "可出租面积"
+        },
+        {
+         "name": "occupancy",
+         "type": "number",
+         "sql": "{rent} / NULLIF({leasable_area}, 0)",
+         "title": "出租率",
+         "format": "percent"
+        },
+        {
+         "name": "tenants",
+         "type": "count_distinct",
+         "sql": "tenant_id",
+         "title": "租户数"
+        },
+        {
+         "name": "raw_ratio",
+         "type": "number",
+         "sql": "SUM(amount) / COUNT(*)",
+         "title": "原生比"
+        },
+        {
+         "name": "rent_12m",
+         "type": "sum",
+         "sql": "{CUBE}.amount",
+         "title": "近12个月租金",
+         "rolling_window": {
+          "trailing": "12 month"
+         }
+        },
+        {
+         "name": "rent_last_year",
+         "type": "sum",
+         "sql": "{rent}",
+         "multi_stage": true,
+         "time_shift": [
+          {
+           "interval": "1 year",
+           "type": "prior"
+          }
+         ],
+         "title": "去年同期租金"
+        }
+       ]
+      }
+     ],
+     "views": [
+      {
+       "name": "leasing",
+       "cubes": [
+        {
+         "join_path": "leases",
+         "includes": "*"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

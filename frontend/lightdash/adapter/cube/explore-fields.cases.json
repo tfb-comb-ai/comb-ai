@@ -1,0 +1,100 @@
+{
+  "_comment": "已发布模型 → explore 字段编号（版本管理 P1 Task 4）。frontend/lightdash/adapter/cube/explore.ts 的 toCubeExplore 与 backend/modules/codebase/report_fields.py 都要逐条对上。",
+  "cases": [
+    {
+      "name": "维度、度量、时间维度按粒度展开",
+      "model": {
+        "id": "finance",
+        "name": "finance",
+        "semantic_revision": "r",
+        "views": ["revenue"],
+        "release_id": "rel",
+        "artifact_id": "art",
+        "members": [
+          {
+            "name": "revenue",
+            "measures": [
+              {
+                "name": "total",
+                "label": "total",
+                "type": "number"
+              }
+            ],
+            "dimensions": [
+              {
+                "name": "region",
+                "label": "region",
+                "type": "string"
+              },
+              {
+                "name": "day",
+                "label": "day",
+                "type": "time"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "finance__revenue": {
+          "dimensions": [
+            "revenue_day",
+            "revenue_day_day",
+            "revenue_day_month",
+            "revenue_day_quarter",
+            "revenue_day_raw",
+            "revenue_day_week",
+            "revenue_day_year",
+            "revenue_region"
+          ],
+          "metrics": ["revenue_total"]
+        }
+      }
+    },
+    {
+      "name": "视图名带下划线、模型编号带双下划线：直接拼，不拆",
+      "model": {
+        "id": "fin__x",
+        "name": "fin__x",
+        "semantic_revision": "r",
+        "views": ["sales_view", "other"],
+        "release_id": "rel",
+        "artifact_id": "art",
+        "members": [
+          {
+            "name": "sales_view",
+            "measures": [
+              {
+                "name": "n_rows",
+                "label": "n_rows",
+                "type": "number"
+              }
+            ],
+            "dimensions": []
+          },
+          {
+            "name": "other",
+            "measures": [],
+            "dimensions": [
+              {
+                "name": "a_b",
+                "label": "a_b",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "fin__x__sales_view": {
+          "dimensions": [],
+          "metrics": ["sales_view_n_rows"]
+        },
+        "fin__x__other": {
+          "dimensions": ["other_a_b"],
+          "metrics": []
+        }
+      }
+    }
+  ]
+}

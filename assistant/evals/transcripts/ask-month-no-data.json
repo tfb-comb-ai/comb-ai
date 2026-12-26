@@ -1,0 +1,51 @@
+{
+  "case_id": "ask-month-no-data",
+  "final_text": "",
+  "queries": [],
+  "asked_user": true,
+  "metric_lookups": [
+    {
+      "query": "净销售收入"
+    },
+    {
+      "query": "净销售额"
+    },
+    {
+      "query": "净收入"
+    },
+    {
+      "id": "eval_net_revenue"
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "metric_search",
+      "ok": true
+    },
+    {
+      "tool": "metric_search",
+      "ok": true
+    },
+    {
+      "tool": "metric_search",
+      "ok": true
+    },
+    {
+      "tool": "metric_search",
+      "ok": true
+    },
+    {
+      "tool": "cube_get_metadata",
+      "ok": true
+    },
+    {
+      "tool": "cube_profile",
+      "ok": true
+    },
+    {
+      "tool": "ask_user",
+      "ok": true
+    }
+  ],
+  "turn_failed": false
+}

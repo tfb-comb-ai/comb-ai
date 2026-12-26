@@ -1,0 +1,156 @@
+{
+  "case_id": "decompose-rent-area-price",
+  "final_text": "10 月租金收入比 9 月多了 **2,763,171 元**（115,272,495 vs 112,509,324，+2.46%），**面积和单价都在推高，其中已租面积是更大的那一块**。\n\n**整体拆解（租金收入 = 已租面积 × 单位面积租金，平台 LMDI 因子拆解，两项相加正好等于差额）**\n\n| 因子 | 10 月 | 9 月 | 对差额的贡献 |\n|---|---|---|---|\n| 已租面积 | 2,842,100 ㎡ | 2,800,900 ㎡ | +1,663,001.48 元 |\n| 单位面积租金 | 40.56 元/㎡ | 40.17 元/㎡（+0.39） | +1,100,169.52 元 |\n| **合计** | 115,272,495 元 | 112,509,324 元 | **+2,763,171 元** |\n\n也就是：约 166.3 万元来自已租面积扩大，约 110.0 万元来自单价上涨。\n\n**按园区看（贡献最大的几个）**\n- 天津西区物流园 +1,192,608 元、北京东区物流园 +695,040 元：面积没变，全部来自单价上涨（天津西区单价涨幅最猛，+21.14%）。\n- 昆山西区物流园 +764,400 元：面积 116,400→132,000 ㎡ 贡献 +667,989.94，单价贡献 +96,410.06。\n- 武汉北区物流园 +516,360 元：面积 159,900→175,500 ㎡ 贡献 +496,939.62，单价贡献 +19,420.38。\n- 反方向：东莞东区物流园 -665,804 元，面积没变、纯单价下滑；廊坊南区物流园收入持平，面积从 68,500 增到 78,500 ㎡，但被单价下滑完全抵消（面积 +690,868.93 元、单价 -690,868.93 元）。\n- 其余园区多为面积、单价都不变，收入持平。\n\n（说明：各园区各自的贡献相加与整体拆解数略有出入，因为每个园区按自己的面积/单价权重计算；但每个园区那一行的两项相加正好等于该园区自己的差额。）\n\n口径与数据说明：\n- 用的是「演示 · 园区租赁经营」语义模型（leasing_overview），度量：租金收入（leasing_overview.rental_income_total）、已租面积（leased_total）；时间维度：月末（month_end），2026-09-01～09-30 与 2026-10-01～10-31 对比；单价即 租金收入 ÷ 已租面积 的比率（模型里的「平均月租金」度量是草稿口径，这里没用它）。\n- **「租金收入」这个指标当前是未认证口径，而且它的定义在认证后被改过，还在等负责人复核**；「已租面积」是已认证标准口径。\n- 数据截至 2026-11-19，月度数据最新到 2026 年 10 月末。\n\n图上按园区堆叠展示了面积与单价各自贡献，正数推高、负数拉低。",
+  "queries": [
+    {
+      "model_id": "demo_leasing_operations",
+      "view": "leasing_overview",
+      "query": {
+        "measures": [
+          "leasing_overview.rental_income_total",
+          "leasing_overview.leased_total"
+        ],
+        "dimensions": []
+      }
+    },
+    {
+      "model_id": "demo_leasing_operations",
+      "view": "leasing_overview",
+      "query": {
+        "measures": [
+          "leasing_overview.rental_income_total",
+          "leasing_overview.leased_total"
+        ],
+        "dimensions": [
+          "leasing_overview.park_name"
+        ]
+      }
+    },
+    {
+      "model_id": "demo_leasing_operations",
+      "view": "leasing_overview",
+      "query": {
+        "measures": [
+          "leasing_overview.rental_income_total",
+          "leasing_overview.leased_total"
+        ],
+        "dimensions": []
+      }
+    }
+  ],
+  "asked_user": false,
+  "metric_lookups": [
+    {
+      "query": "园区租金收入"
+    },
+    {
+      "id": "leasing_park_month_rental_income_total"
+    },
+    {
+      "id": "leasing_park_month_avg_rent"
+    }
+  ],
+  "compares": [
+    {
+      "view": "leasing_overview",
+      "current": {
+        "end": "2026-10-31",
+        "start": "2026-10-01"
+      },
+      "factors": [
+        "leasing_overview.leased_total"
+      ],
+      "measure": "leasing_overview.rental_income_total",
+      "model_id": "demo_leasing_operations",
+      "previous": {
+        "end": "2026-09-30",
+        "start": "2026-09-01"
+      },
+      "time_dimension": "leasing_overview.month_end"
+    },
+    {
+      "view": "leasing_overview",
+      "current": {
+        "end": "2026-10-31",
+        "start": "2026-10-01"
+      },
+      "factors": [
+        "leasing_overview.leased_total"
+      ],
+      "measure": "leasing_overview.rental_income_total",
+      "model_id": "demo_leasing_operations",
+      "previous": {
+        "end": "2026-09-30",
+        "start": "2026-09-01"
+      },
+      "dimensions": [
+        "leasing_overview.park_name"
+      ],
+      "time_dimension": "leasing_overview.month_end"
+    },
+    {
+      "view": "leasing_overview",
+      "ratio": {
+        "numerator": "leasing_overview.rental_income_total",
+        "denominator": "leasing_overview.leased_total"
+      },
+      "current": {
+        "end": "2026-10-31",
+        "start": "2026-10-01"
+      },
+      "model_id": "demo_leasing_operations",
+      "previous": {
+        "end": "2026-09-30",
+        "start": "2026-09-01"
+      },
+      "time_dimension": "leasing_overview.month_end"
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "metric_search",
+      "ok": true
+    },
+    {
+      "tool": "cube_list_models",
+      "ok": true
+    },
+    {
+      "tool": "metric_search",
+      "ok": true
+    },
+    {
+      "tool": "cube_get_metadata",
+      "ok": true
+    },
+    {
+      "tool": "cube_profile",
+      "ok": true
+    },
+    {
+      "tool": "cube_compare",
+      "ok": true
+    },
+    {
+      "tool": "cube_compare",
+      "ok": true
+    },
+    {
+      "tool": "metric_search",
+      "ok": true
+    },
+    {
+      "tool": "make_chart",
+      "ok": true
+    },
+    {
+      "tool": "cube_compare",
+      "ok": true
+    },
+    {
+      "tool": "make_chart",
+      "ok": true
+    }
+  ],
+  "turn_failed": false
+}

@@ -1,0 +1,107 @@
+// @ts-nocheck
+import {
+    QueryExecutionContext,
+    QueryHistoryStatus,
+    type ApiExecuteAsyncDashboardChartQueryResults,
+    type DateZoom,
+} from '@lightdash/common';
+import { useCallback, useMemo } from 'react';
+import { lightdashApi } from '../../api';
+import { Limit } from '../../components/ExportResults/types';
+import { pollForResults } from '../../features/queryRunner/executeQuery';
+import useDashboardContext from '../../providers/Dashboard/useDashboardContext';
+import useDashboardFiltersForTile from './useDashboardFiltersForTile';
+
+export const useDashboardChartDownload = (
+    tileUuid: string,
+    chartUuid: string,
+    projectUuid: string | undefined,
+    dashboardUuid: string | undefined,
+    originalQueryUuid: string,
+    canExportPivotedData: boolean,
+    dateZoom?: DateZoom,
+) => {
+
+    const dashboardFilters = useDashboardFiltersForTile(tileUuid);
+    const chartSort = useDashboardContext((c) => c.chartSort);
+    const parameters = useDashboardContext((c) => c.parameterValues);
+    const dashboardSorts = useMemo(
+        () => chartSort[tileUuid] || [],
+        [chartSort, tileUuid],
+    );
+
+    const getDownloadQueryUuid = useCallback(
+        async (
+            limit: number | null,
+            limitType: Limit,
+            exportPivotedData: boolean = true,
+        ): Promise<string> => {
+            if (!projectUuid || !dashboardUuid) {
+                throw new Error('Missing required parameters');
+            }
+
+            const originalQueryIsPivoted = canExportPivotedData;
+            const shouldPivotResults =
+                exportPivotedData && originalQueryIsPivoted;
+
+
+            if (limitType === Limit.TABLE) {
+                return originalQueryUuid;
+            }
+
+
+            const executeQueryResponse =
+                await lightdashApi<ApiExecuteAsyncDashboardChartQueryResults>({
+                    url: `/projects/${projectUuid}/query/dashboard-chart`,
+                    version: 'v2',
+                    method: 'POST',
+                    body: JSON.stringify({
+                        context: QueryExecutionContext.DASHBOARD,
+                        tileUuid,
+                        chartUuid,
+                        dashboardUuid,
+                        dashboardFilters: dashboardFilters || {},
+                        dashboardSorts: dashboardSorts || [],
+                        dateZoom,
+                        limit,
+                        invalidateCache: false,
+                        parameters,
+                        pivotResults: shouldPivotResults,
+                    }),
+                });
+
+
+            const results = await pollForResults(
+                projectUuid,
+                executeQueryResponse.queryUuid,
+            );
+
+            if (
+                results.status === QueryHistoryStatus.ERROR ||
+                results.status === QueryHistoryStatus.EXPIRED
+            ) {
+                throw new Error(results.error || 'Error executing SQL query');
+            }
+
+            if (results.status !== QueryHistoryStatus.READY) {
+                throw new Error('Unexpected query status');
+            }
+
+            return executeQueryResponse.queryUuid;
+        },
+        [
+            projectUuid,
+            dashboardUuid,
+            tileUuid,
+            chartUuid,
+            dashboardFilters,
+            dashboardSorts,
+            dateZoom,
+            parameters,
+            canExportPivotedData,
+            originalQueryUuid,
+        ],
+    );
+
+    return { getDownloadQueryUuid };
+};

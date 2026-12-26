@@ -1,0 +1,226 @@
+// @ts-nocheck
+// SHUZI-I18N:
+import { BiText as ShuziBiText, biTranslate as shuziBiTranslate, useBiLocale as shuziBiUseLocale } from "@/lightdash/adapter/i18n";
+import {
+    ChartType,
+    getDimensions,
+    getItemId,
+    hashFieldReference,
+    isField,
+    type CompiledDimension,
+    type CreateSavedChartVersion,
+    type Explore,
+    type FieldId,
+    type Filters,
+    type MetricQuery,
+    type PivotReference,
+    type ResultValue,
+} from '@lightdash/common';
+import { Button } from '@mantine/core';
+import { IconArrowBarToDown, IconExternalLink } from '@tabler/icons-react';
+import { useCallback, useMemo, useState, type FC } from 'react';
+import { useExploreFromHere } from '@/lightdash/adapter/explore-from-here'; // SHUZI-PATCH
+import { useExplore } from '../../hooks/useExplore';
+import { getExplorerUrlFromCreateSavedChartVersion } from '../../hooks/useExplorerRoute';
+import { useProjectUuid } from '../../hooks/useProjectUuid';
+import FieldSelect from '../common/FieldSelect';
+import MantineIcon from '../common/MantineIcon';
+import MantineModal from '../common/MantineModal';
+import { combineFilters } from './combineFilters';
+import { useMetricQueryDataContext } from './useMetricQueryDataContext';
+
+type DrillDownExploreArgs = {
+    fieldValues: Record<string, ResultValue>;
+    projectUuid: string;
+    tableName: string;
+    metricQuery: MetricQuery;
+    drillByMetric: FieldId;
+    drillByDimension: FieldId;
+    extraFilters?: Filters;
+    pivotReference?: PivotReference;
+    explore?: Explore;
+    timezone?: string;
+};
+
+const getDrillDownExplore = ({
+    fieldValues,
+    projectUuid,
+    tableName,
+    metricQuery,
+    drillByMetric,
+    drillByDimension,
+    extraFilters,
+    pivotReference,
+    explore,
+    timezone,
+}: DrillDownExploreArgs) => {
+    const createSavedChartVersion: CreateSavedChartVersion = {
+        tableName,
+        metricQuery: {
+            exploreName: tableName,
+            tableCalculations: [],
+            dimensions: [drillByDimension],
+            metrics: [drillByMetric],
+            filters: combineFilters({
+                metricQuery,
+                fieldValues,
+                extraFilters,
+                pivotReference,
+                explore,
+                timezone,
+            }),
+            limit: 500,
+            additionalMetrics: metricQuery.additionalMetrics,
+            customDimensions: metricQuery.customDimensions,
+            sorts: [
+                {
+                    fieldId: drillByDimension,
+                    descending: false,
+                },
+            ],
+        },
+        pivotConfig: undefined,
+        tableConfig: {
+            columnOrder: [],
+        },
+        chartConfig: {
+            type: ChartType.CARTESIAN,
+            config: { layout: {}, eChartsConfig: {} },
+        },
+    };
+    const { pathname, search } = getExplorerUrlFromCreateSavedChartVersion(
+        projectUuid,
+        createSavedChartVersion,
+    );
+    return {
+        chart: createSavedChartVersion,
+        url: `${pathname}?${search}`,
+    };
+};
+
+type DrillDownModalProps = {
+    onExplore?: (options: { chart: CreateSavedChartVersion }) => void;
+};
+
+export const DrillDownModal: FC<DrillDownModalProps> = ({ onExplore }) => {
+const shuziBiLocale = shuziBiUseLocale();
+
+    const projectUuid = useProjectUuid();
+
+    const [selectedDimension, setSelectedDimension] =
+        useState<CompiledDimension>();
+
+    const {
+        isDrillDownModalOpen,
+        closeDrillDownModal,
+        explore: contextExplore,
+        metricQuery: contextMetricQuery,
+        tableName,
+        drillDownConfig,
+        resolvedTimezone,
+    } = useMetricQueryDataContext();
+    const source = drillDownConfig?.source;
+    const metricQuery = source?.metricQuery ?? contextMetricQuery;
+    const { data: sourceExplore } = useExplore(source?.tableName ?? tableName, {
+        refetchOnMount: false,
+    });
+    const explore = source ? sourceExplore : contextExplore;
+
+    const dimensionsAvailable = useMemo(() => {
+        if (!explore) return [];
+
+        return getDimensions(explore).filter((dimension) => !dimension.hidden);
+    }, [explore]);
+
+    const value = useMemo(() => {
+        if (drillDownConfig && isField(drillDownConfig.item)) {
+            const fieldId =
+                drillDownConfig.pivotReference !== undefined
+                    ? hashFieldReference(drillDownConfig.pivotReference)
+                    : getItemId(drillDownConfig.item);
+            return drillDownConfig.fieldValues[fieldId]?.formatted;
+        }
+    }, [drillDownConfig]);
+
+    const drillDownExplore = useMemo(() => {
+        if (
+            selectedDimension &&
+            metricQuery &&
+            explore &&
+            drillDownConfig &&
+            projectUuid
+        ) {
+            return getDrillDownExplore({
+                projectUuid,
+                tableName: explore.name,
+                metricQuery,
+                fieldValues: drillDownConfig.fieldValues,
+                drillByMetric: getItemId(drillDownConfig.item),
+                drillByDimension: getItemId(selectedDimension),
+                pivotReference: drillDownConfig.pivotReference,
+                explore,
+                timezone: resolvedTimezone,
+            });
+        }
+    }, [
+        selectedDimension,
+        metricQuery,
+        explore,
+        drillDownConfig,
+        projectUuid,
+        resolvedTimezone,
+    ]);
+
+    const onClose = useCallback(() => {
+        setSelectedDimension(undefined);
+        closeDrillDownModal();
+    }, [closeDrillDownModal]);
+    // SHUZI-PATCH
+
+    const exploreFromHere = useExploreFromHere(); // SHUZI-PATCH
+    const openDrillDown = useCallback(() => { // SHUZI-PATCH
+        if (!drillDownExplore) return; // SHUZI-PATCH
+        const [path, search = ''] = drillDownExplore.url.split('?'); // SHUZI-PATCH
+        exploreFromHere(path, `?${search}`); // SHUZI-PATCH
+        onClose(); // SHUZI-PATCH
+    }, [drillDownExplore, exploreFromHere, onClose]); // SHUZI-PATCH
+
+    return (
+        <MantineModal
+            opened={isDrillDownModalOpen}
+            onClose={onClose}
+            title={shuziBiTranslate("lightdash:template_371c01bd4c25", {v0: String(value)})}
+            size="md"
+            icon={IconArrowBarToDown}
+            actions={
+                onExplore ? (
+                    <Button
+                        leftSection={<MantineIcon icon={IconArrowBarToDown} />}
+                        disabled={!drillDownExplore}
+                        onClick={() => {
+                            if (drillDownExplore) {
+                                onExplore({ chart: drillDownExplore.chart });
+                                onClose();
+                            }
+                        }}
+                    > <ShuziBiText i18nKey="lightdash:ui_drill_down_aa7016fc" /> </Button>
+                ) : (
+                    <Button
+                        leftSection={<MantineIcon icon={IconExternalLink} />}
+                        disabled={!drillDownExplore}
+                        onClick={openDrillDown} // SHUZI-PATCH
+                    > <ShuziBiText i18nKey="lightdash:ui_open_in_new_tab_531be6ba" /> </Button>
+                )
+            }
+        >
+            <FieldSelect
+                comboboxProps={{ withinPortal: true }}
+                disabled={dimensionsAvailable.length === 0}
+                item={selectedDimension}
+                items={dimensionsAvailable}
+                onChange={setSelectedDimension}
+                hasGrouping
+            />
+        </MantineModal>
+    );
+};

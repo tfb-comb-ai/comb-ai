@@ -1,0 +1,17 @@
+{
+  "case_id": "val-asset-count",
+  "final_text": "估值覆盖 60 只资产。",
+  "queries": [
+    {
+      "model_id": "demo_valuation",
+      "view": "valuation_overview",
+      "query": {
+        "measures": [
+          "valuation_overview.asset_count"
+        ],
+        "dimensions": []
+      }
+    }
+  ],
+  "asked_user": false
+}

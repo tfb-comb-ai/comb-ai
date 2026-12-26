@@ -1,0 +1,24 @@
+
+
+
+
+
+
+
+
+.lightdash-root
+  > #page-root:not([data-full-page-scroll="true"]):not([data-container-height="true"]) {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+
+
+
+
+
+
+.lightdash-root main[data-with-sidebar="true"] {
+  min-width: 0;
+}

@@ -1,0 +1,30 @@
+{
+  "shuzi-analyze": {
+    "version": "009b178d",
+    "updated": "2026-12-19"
+  },
+  "shuzi-edit-model": {
+    "version": "eccc87ab",
+    "updated": "2026-12-19"
+  },
+  "shuzi-edit-report": {
+    "version": "d0cc42f9",
+    "updated": "2026-12-19"
+  },
+  "shuzi-explore-model": {
+    "version": "17a3ff57",
+    "updated": "2026-12-19"
+  },
+  "shuzi-find-report": {
+    "version": "c27f8b52",
+    "updated": "2026-12-19"
+  },
+  "shuzi-run-query": {
+    "version": "a9a4dedc",
+    "updated": "2026-12-19"
+  },
+  "shuzi-start": {
+    "version": "783f1120",
+    "updated": "2026-12-19"
+  }
+}

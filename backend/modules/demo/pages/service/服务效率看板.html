@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN" data-style="business-blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>服务效率看板</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_regions": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_service_orders",
+      "view": "order_overview",
+      "query": {
+        "measures": [
+          "order_overview.order_count"
+        ],
+        "dimensions": [
+          "order_overview.region"
+        ],
+        "order": [
+          [
+            "order_overview.region",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_monthly": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_service_orders",
+      "view": "order_overview",
+      "query": {
+        "measures": [
+          "order_overview.order_count",
+          "order_overview.avg_response_minutes",
+          "order_overview.sla_rate",
+          "order_overview.online_share"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "order_overview.created_date",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "order_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "order_overview.created_date",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_staff": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_service_staffing",
+      "view": "staffing_overview",
+      "query": {
+        "measures": [
+          "staffing_overview.per_head",
+          "staffing_overview.headcount_total"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "staffing_overview.month_end",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "staffing_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "staffing_overview.month_end",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_channels": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_service_orders",
+      "view": "order_overview",
+      "query": {
+        "measures": [
+          "order_overview.order_count"
+        ],
+        "dimensions": [
+          "order_overview.channel"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "order_overview.created_date",
+            "dateRange": {
+              "$param": "month"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "order_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "order_overview.order_count",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_categories": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_service_orders",
+      "view": "order_overview",
+      "query": {
+        "measures": [
+          "order_overview.order_count",
+          "order_overview.avg_resolve_hours"
+        ],
+        "dimensions": [
+          "order_overview.category"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "order_overview.created_date",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "order_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "order_overview.order_count",
+            "desc"
+          ]
+        ]
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">服务效率看板</h1><div class="sz-subtitle">截至 {{最新月}} · 响应时长从报修到首次响应，人均处理量 = 处理工单 ÷ 人月，按你能看的区域显示 · 指标卡是区间最后一个月，渠道看止月</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="月份" data-label="月份" data-param="period" data-precision="month" data-range="{{最新月-11}}~{{最新月}}" data-min="{{最新月-23}}" data-max="{{最新月}}" data-presets="none" data-end-param="month"></section>
+    <section data-sz="filter@1" data-card="f_region" data-card-title="区域" data-label="区域" data-param="region" data-mode="chips" data-query="q_regions" data-field="order_overview.region"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_orders" data-card-title="当月工单量" data-query="q_monthly" data-x="order_overview.created_date" data-y="order_overview.order_count" data-format="number" data-unit="单" data-kind="bar" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_response" data-card-title="平均首次响应" data-query="q_monthly" data-x="order_overview.created_date" data-y="order_overview.avg_response_minutes" data-format="number" data-decimals="1" data-unit="分钟" data-kind="line" data-good="down" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_sla" data-card-title="SLA 达成率" data-query="q_monthly" data-x="order_overview.created_date" data-y="order_overview.sla_rate" data-format="percent" data-kind="line" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_per_head" data-card-title="月人均处理量" data-query="q_staff" data-x="staffing_overview.month_end" data-y="staffing_overview.per_head" data-format="number" data-decimals="1" data-unit="单/人" data-kind="line" data-compare-label="较上月"></section>
+    <section class="sz-col-8" data-sz="combo@1" data-card="c_online" data-card-title="各月线上报修占比与响应时长" data-query="q_monthly" data-x="order_overview.created_date" data-bars="order_overview.avg_response_minutes" data-lines="order_overview.online_share" data-y-title="分钟"></section>
+    <section class="sz-col-4" data-sz="donut@1" data-card="d_channels" data-card-title="当月报修渠道" data-query="q_channels" data-name="order_overview.channel" data-value="order_overview.order_count" data-format="number"></section>
+    <section class="sz-col-6" data-sz="combo@1" data-card="c_staff" data-card-title="各月人数与月人均处理量" data-query="q_staff" data-x="staffing_overview.month_end" data-bars="staffing_overview.headcount_total" data-lines="staffing_overview.per_head" data-line-format="number" data-y-title="人"></section>
+    <section class="sz-col-6" data-sz="bar@1" data-card="b_categories" data-card-title="区间各类别工单" data-query="q_categories" data-x="order_overview.category" data-y="order_overview.order_count" data-format="number" data-highlight="max"></section>
+  </div>
+</main>
+</body>
+</html>

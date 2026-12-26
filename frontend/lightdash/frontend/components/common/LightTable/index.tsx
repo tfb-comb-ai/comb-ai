@@ -1,0 +1,598 @@
+// @ts-nocheck
+// SHUZI-I18N:
+import { biTranslate as shuziBiTranslate, useBiLocale as shuziBiUseLocale } from "@/lightdash/adapter/i18n";
+import {
+    assertUnreachable,
+    type ConditionalFormattingTextStyle,
+} from '@lightdash/common';
+import {
+    Box,
+    type BoxProps as BoxPropsBase,
+    type PolymorphicComponentProps,
+    Text,
+    Tooltip,
+} from '@mantine/core';
+import { getHotkeyHandler, useClipboard, useId } from '@mantine/hooks';
+import { clsx } from 'clsx';
+import debounce from 'lodash/debounce';
+import { darken } from 'polished';
+import {
+    createContext,
+    forwardRef,
+    useCallback,
+    useContext,
+    useEffect,
+    useMemo,
+    useState,
+    type FC,
+    type ForwardRefExoticComponent,
+    type ForwardRefRenderFunction,
+    type PropsWithoutRef,
+    type ReactNode,
+    type RefAttributes,
+} from 'react';
+import { useScroll } from 'react-use';
+import useToaster from '../../../hooks/toaster/useToaster';
+import { SMALL_TEXT_LENGTH } from './constants'; // SHUZI-PATCH
+import classes from './styles.module.css';
+import { CellType, SectionType } from './types';
+import { tableDisplayStyle } from '@/lightdash/adapter/table-display'; // SHUZI-PATCH
+import { tableDisplayClassName, useTableDisplay } from '@/lightdash/adapter/table-display-context'; // SHUZI-PATCH
+
+const SECTION_TYPE_ATTRS = {
+    [SectionType.Head]: 'head',
+    [SectionType.Body]: 'body',
+    [SectionType.Footer]: 'footer',
+} as const;
+
+type BoxProps = Omit<BoxPropsBase, 'component' | 'children'>;
+
+type TableProps = PolymorphicComponentProps<'table', BoxProps> & {
+    containerRef: React.RefObject<HTMLDivElement | null>;
+    isDashboard?: boolean;
+};
+type TableSectionProps = PolymorphicComponentProps<
+    'thead' | 'tbody' | 'tfoot',
+    BoxProps
+> & {
+    withSticky?: boolean;
+};
+type TableRowProps = PolymorphicComponentProps<'tr', BoxProps> & {
+    index: number;
+};
+type TableCellProps = PolymorphicComponentProps<'th' | 'td', BoxProps> & {
+    isMinimal?: boolean;
+    withMinimalWidth?: boolean;
+    withAlignRight?: boolean;
+    withBoldFont?: boolean;
+    withInteractions?: boolean;
+    withColor?: false | string;
+    withBackground?: false | string;
+    withTextStyle?: false | ConditionalFormattingTextStyle;
+    withTooltip?: false | string;
+    withMenu?:
+        | false
+        | ((
+              props: {
+                  isOpen: boolean;
+                  onClose: () => void;
+                  onCopy: () => void;
+              },
+              renderFn: () => ReactNode,
+          ) => ReactNode);
+    withValue?: string;
+
+    withUrls?: boolean;
+};
+
+interface TableCompoundComponents {
+    Head: ForwardRefExoticComponent<
+        PropsWithoutRef<TableSectionProps> &
+            RefAttributes<HTMLTableSectionElement>
+    >;
+    Body: ForwardRefExoticComponent<
+        PropsWithoutRef<TableSectionProps> &
+            RefAttributes<HTMLTableSectionElement>
+    >;
+    Footer: ForwardRefExoticComponent<
+        PropsWithoutRef<TableSectionProps> &
+            RefAttributes<HTMLTableSectionElement>
+    >;
+    Row: ForwardRefExoticComponent<
+        PropsWithoutRef<TableRowProps> & RefAttributes<HTMLTableRowElement>
+    >;
+    Cell: ForwardRefExoticComponent<
+        PropsWithoutRef<TableCellProps> & RefAttributes<HTMLTableCellElement>
+    >;
+    CellHead: ForwardRefExoticComponent<
+        PropsWithoutRef<TableCellProps> & RefAttributes<HTMLTableCellElement>
+    >;
+}
+
+type TableContextType = {
+    selectedCell: string | null;
+    toggleCell: (cellId: string | null) => void;
+
+    scrollPositions: {
+        isAtTop: boolean;
+        isAtBottom: boolean;
+    };
+};
+
+const TableContext = createContext<TableContextType | null>(null);
+
+const useTableContext = () => {
+    const context = useContext(TableContext);
+    if (context === null) {
+        throw new Error(
+            'component cannot be rendered outside the TableProvider',
+        );
+    }
+    return context;
+};
+
+const TableProvider: FC<
+    React.PropsWithChildren<Pick<TableContextType, 'scrollPositions'>>
+> = ({ children, scrollPositions }) => {
+    const [selectedCell, setSelectedCell] = useState<string | null>(null);
+
+    const handleToggleCell = useCallback(
+        (cellId: string | null) => {
+            setSelectedCell(cellId);
+        },
+        [setSelectedCell],
+    );
+
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const handleDebouncedToggleCell = useMemo(() => {
+        return debounce(handleToggleCell, 300, {
+            leading: true,
+            trailing: false,
+        });
+    }, [handleToggleCell]);
+
+    return (
+        <TableContext.Provider
+            value={{
+                selectedCell,
+                toggleCell: handleDebouncedToggleCell,
+                scrollPositions,
+            }}
+        >
+            {children}
+        </TableContext.Provider>
+    );
+};
+
+const TableComponent = forwardRef<HTMLTableElement, TableProps>(
+    (
+        {
+            children,
+            component = 'table',
+            containerRef,
+            isDashboard = false,
+            ...rest
+        },
+        ref,
+    ) => {
+        const shouldRemoveBorders = isDashboard;
+        const tableDisplay = useTableDisplay(); // SHUZI-PATCH
+
+        const [isContainerInitialized, setIsContainerInitialized] =
+            useState(false);
+        const containerScroll = useScroll(
+            containerRef as React.RefObject<HTMLElement>,
+        );
+
+        useEffect(() => {
+            if (!containerRef.current) return;
+            setIsContainerInitialized(true);
+        }, [containerRef]);
+
+        const { isAtTop, isAtBottom } = useMemo(() => {
+            if (!isContainerInitialized || !containerRef.current) {
+                return {
+                    isAtTop: false,
+                    isAtBottom: false,
+                };
+            }
+
+            const { clientHeight, scrollHeight } = containerRef.current;
+            const containerScrollPosY = containerScroll.y;
+
+            return {
+                isAtTop: containerScrollPosY === 0,
+                isAtBottom:
+                    containerScrollPosY + clientHeight === scrollHeight ||
+                    containerScrollPosY + clientHeight === scrollHeight,
+            };
+        }, [containerScroll, containerRef, isContainerInitialized]);
+
+        return (
+            <Box
+                ref={containerRef}
+                miw="inherit"
+                mah="100%"
+                pos="relative"
+                className={tableDisplayClassName} // SHUZI-PATCH
+                style={{
+                    ...tableDisplayStyle(tableDisplay), // SHUZI-PATCH
+                    overflow: 'auto',
+                    border: '1px solid var(--mantine-color-ldGray-3)',
+                    borderRadius: shouldRemoveBorders ? '0' : '4px',
+                    ...(shouldRemoveBorders && {
+                        borderLeft: 'none',
+                        borderRight: 'none',
+                    }),
+                }}
+            >
+                <Box
+                    ref={ref}
+                    component={component}
+                    {...rest}
+                    className={clsx(classes.table, rest.className)}
+                >
+                    <TableProvider scrollPositions={{ isAtBottom, isAtTop }}>
+                        {children}
+                    </TableProvider>
+                </Box>
+            </Box>
+        );
+    },
+);
+
+type SectionContextType = {
+    sectionType: SectionType;
+    withSticky?: boolean;
+};
+
+const SectionContext = createContext<SectionContextType | null>(null);
+
+const SectionProvider: FC<React.PropsWithChildren<SectionContextType>> = ({
+    children,
+    sectionType,
+    withSticky = false,
+}) => {
+    return (
+        <SectionContext.Provider value={{ sectionType, withSticky }}>
+            {children}
+        </SectionContext.Provider>
+    );
+};
+
+const useSectionContext = () => {
+    const context = useContext(SectionContext);
+    if (context === null) {
+        throw new Error(
+            'component cannot be rendered outside the SectionProvider',
+        );
+    }
+    return context;
+};
+
+type RowContextType = { index: number };
+
+const RowContext = createContext<RowContextType | null>(null);
+
+const RowProvider: FC<React.PropsWithChildren<RowContextType>> = ({
+    children,
+    index,
+}) => {
+    return (
+        <RowContext.Provider value={{ index }}>{children}</RowContext.Provider>
+    );
+};
+
+const useRowContext = () => {
+    const context = useContext(RowContext);
+    if (context === null) {
+        throw new Error(
+            'Row components cannot be rendered outside the RowContext component',
+        );
+    }
+    return context;
+};
+
+const SectionBase = (
+    sectionType: SectionType,
+): ForwardRefExoticComponent<
+    PropsWithoutRef<TableSectionProps> & RefAttributes<HTMLTableSectionElement>
+> => {
+    const SectionComponent: ForwardRefRenderFunction<
+        HTMLTableSectionElement,
+        TableSectionProps
+    > = ({ children, withSticky = false, ...rest }, ref) => {
+        const { scrollPositions } = useTableContext();
+        const showStickyShadow =
+            sectionType === SectionType.Head
+                ? !scrollPositions.isAtTop
+                : sectionType === SectionType.Footer
+                  ? !scrollPositions.isAtBottom
+                  : false;
+
+        const component = useMemo(() => {
+            switch (sectionType) {
+                case SectionType.Head:
+                    return 'thead';
+                case SectionType.Body:
+                    return 'tbody';
+                case SectionType.Footer:
+                    return 'tfoot';
+                default:
+                    return assertUnreachable(
+                        sectionType,
+                        `Unknown cell type: ${sectionType}`,
+                    );
+            }
+        }, []);
+
+        return (
+            <Box
+                component={component}
+                ref={ref}
+                {...rest}
+                data-section-type={SECTION_TYPE_ATTRS[sectionType]}
+                data-sticky={withSticky}
+                data-shadow={withSticky && showStickyShadow}
+                className={clsx(classes.section, rest.className, {
+                    [classes.sectionSticky]: withSticky,
+                })}
+            >
+                <SectionProvider
+                    sectionType={sectionType}
+                    withSticky={withSticky}
+                >
+                    {children}
+                </SectionProvider>
+            </Box>
+        );
+    };
+
+    SectionComponent.displayName = `LightTable.${SectionType[sectionType]}`;
+    return forwardRef(SectionComponent);
+};
+
+const Row = forwardRef<HTMLTableRowElement, TableRowProps>(
+    ({ children, component = 'tr', index, ...rest }, ref) => {
+        const { withSticky } = useSectionContext();
+        const { rowHeight } = useTableDisplay(); // SHUZI-PATCH
+
+        return (
+            <RowProvider index={index}>
+                <Box
+                    component={component}
+                    ref={ref}
+                    {...rest}
+                    style={[
+                        rest.style,
+                        { '--lt-sticky-offset': `${index * rowHeight}px` }, // SHUZI-PATCH
+                    ]}
+                    className={clsx(classes.row, rest.className, {
+                        [classes.rowSticky]: withSticky,
+                    })}
+                >
+                    {children}
+                </Box>
+            </RowProvider>
+        );
+    },
+);
+
+const BaseCell = (
+    cellType: CellType,
+): ForwardRefExoticComponent<
+    PropsWithoutRef<TableCellProps> & RefAttributes<HTMLTableCellElement>
+> => {
+    const CellComponent = forwardRef<HTMLTableCellElement, TableCellProps>(
+        (
+            {
+                children,
+                isMinimal = false,
+                withMinimalWidth = false,
+                withAlignRight = false,
+                withTooltip = false,
+                withBoldFont = false,
+                withInteractions = false,
+                withColor = false,
+                withBackground = false,
+                withTextStyle = false,
+                withMenu = false,
+                withValue = undefined,
+                withUrls = false,
+                ...rest
+            },
+            ref,
+        ) => {
+const shuziBiLocale = shuziBiUseLocale();
+
+            const cellId = useId();
+            const clipboard = useClipboard({ timeout: 200 });
+
+            const { selectedCell, toggleCell } = useTableContext();
+            const { index } = useRowContext();
+            const { sectionType, withSticky } = useSectionContext();
+            const { rowHeight } = useTableDisplay(); // SHUZI-PATCH
+
+            const isSelected = selectedCell === cellId;
+
+            const { showToastSuccess } = useToaster();
+
+            const handleCopy = useCallback(() => {
+                clipboard.copy(withValue === undefined ? '' : withValue);
+                showToastSuccess({ title: shuziBiTranslate("lightdash:ui_copied_to_clipboard_e287255d") });
+            }, [clipboard, withValue, showToastSuccess, shuziBiLocale]);
+
+            useEffect(() => {
+                const handleKeyDown = getHotkeyHandler([['mod+C', handleCopy]]);
+                if (isSelected) {
+                    document.body.addEventListener('keydown', handleKeyDown);
+                }
+
+                return () => {
+                    document.body.removeEventListener('keydown', handleKeyDown);
+                };
+            }, [handleCopy, isSelected]);
+
+            const cellStyleVars = useMemo(() => {
+                const vars: Record<string, string> = {
+                    '--lt-sticky-offset': `${index * rowHeight}px`, // SHUZI-PATCH
+                };
+                if (withColor) {
+                    vars['--lt-cell-color'] = withColor;
+                }
+                if (withBackground) {
+                    vars['--lt-cell-bg'] = withBackground;
+                    vars['--lt-cell-bg-selected'] = darken(
+                        0.05,
+                        withBackground,
+                    );
+                    vars['--lt-cell-bg-border'] = darken(0.03, withBackground);
+                    vars['--lt-cell-bg-border-selected'] = darken(
+                        0.2,
+                        withBackground,
+                    );
+                }
+                return vars;
+            }, [index, rowHeight, withColor, withBackground]); // SHUZI-PATCH
+
+            const cellHasLargeContent = useMemo(() => {
+                return !!(
+                    sectionType === SectionType.Body &&
+                    withValue &&
+                    typeof withValue === 'string' &&
+                    withValue.length > SMALL_TEXT_LENGTH
+                );
+            }, [sectionType, withValue]);
+
+            const component = useMemo(() => {
+                switch (cellType) {
+                    case CellType.Head:
+                        return 'th';
+                    case CellType.Data:
+                        return 'td';
+                    default:
+                        return assertUnreachable(
+                            cellType,
+                            `Unknown cell type: ${cellType}`,
+                        );
+                }
+            }, []);
+
+            const cellElement = useMemo(
+                () => (
+                    <Box
+                        component={component}
+                        ref={ref}
+                        {...rest}
+                        data-is-selected={isSelected}
+                        style={[rest.style, cellStyleVars]}
+                        className={clsx(classes.cell, rest.className, {
+                            [classes.cellHead]: cellType === CellType.Head,
+                            [classes.cellSticky]: withSticky,
+                            [classes.withLargeContent]:
+                                cellHasLargeContent && !isMinimal,
+                            [classes.withMinimalWidth]: withMinimalWidth,
+                            [classes.withAlignRight]: withAlignRight,
+                            [classes.withBoldFont]: withBoldFont,
+                            [classes.withColor]: !!withColor,
+                            [classes.cfBold]:
+                                !!withTextStyle && !!withTextStyle.bold,
+                            [classes.cfItalic]:
+                                !!withTextStyle && !!withTextStyle.italic,
+                            [classes.cfUnderline]:
+                                !!withTextStyle && !!withTextStyle.underline,
+                            [classes.withInteractions]: withInteractions,
+                            [classes.withUrls]: withUrls,
+                            [classes.withBackground]: !!withBackground,
+                            [classes.withCopying]: clipboard.copied,
+                        })}
+                        onClick={
+                            withInteractions
+                                ? () => {
+                                      toggleCell(isSelected ? null : cellId);
+                                  }
+                                : undefined
+                        }
+                    >
+                        {children && withTooltip ? (
+                            <Tooltip
+                                position="top"
+                                disabled={isSelected}
+                                maw={400}
+                                label={withTooltip}
+                                openDelay={500}
+                            >
+                                <Text span inherit>
+                                    {children}
+                                </Text>
+                            </Tooltip>
+                        ) : (
+                            <>{children}</>
+                        )}
+                    </Box>
+                ),
+                [
+                    component,
+                    ref,
+                    rest,
+                    isSelected,
+                    cellStyleVars,
+                    withSticky,
+                    cellHasLargeContent,
+                    isMinimal,
+                    withMinimalWidth,
+                    withAlignRight,
+                    withBoldFont,
+                    withColor,
+                    withTextStyle,
+                    withInteractions,
+                    withUrls,
+                    withBackground,
+                    clipboard.copied,
+                    children,
+                    withTooltip,
+                    toggleCell,
+                    cellId,
+                ],
+            );
+
+            return withMenu
+                ? withMenu(
+                      {
+                          isOpen: isSelected,
+                          onClose: () => toggleCell(null),
+                          onCopy: handleCopy,
+                      },
+                      () => cellElement,
+                  )
+                : cellElement;
+        },
+    );
+
+    CellComponent.displayName = `LightTable.${CellType[cellType]}`;
+    return CellComponent;
+};
+
+const Table = TableComponent as typeof TableComponent & TableCompoundComponents;
+const Head = SectionBase(SectionType.Head);
+const Body = SectionBase(SectionType.Body);
+const Footer = SectionBase(SectionType.Footer);
+const CellHead = BaseCell(CellType.Head);
+const Cell = BaseCell(CellType.Data);
+
+Table.Head = Head;
+Table.Body = Body;
+Table.Footer = Footer;
+Table.Row = Row;
+Table.CellHead = CellHead;
+Table.Cell = Cell;
+
+Table.displayName = 'LightTable';
+Table.Head.displayName = 'LightTable.Head';
+Table.Body.displayName = 'LightTable.Body';
+Table.Footer.displayName = 'LightTable.Footer';
+Table.Row.displayName = 'LightTable.Row';
+Table.CellHead.displayName = 'LightTable.CellHead';
+Table.Cell.displayName = 'LightTable.Cell';
+
+export default Table;

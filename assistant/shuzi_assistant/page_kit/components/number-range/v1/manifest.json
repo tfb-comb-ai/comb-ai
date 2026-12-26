@@ -1,0 +1,51 @@
+{
+  "id": "number-range",
+  "name": "数值区间筛选",
+  "description": "填一个最小值、一个最大值，各写进一个筛选参数（只填一头也行）。不绑查询；查询里用两条筛选引用：gte 最小值、lte 最大值",
+  "libs": [],
+  "query": {
+    "measures": [
+      0,
+      0
+    ],
+    "time": false,
+    "dimensions": [
+      0,
+      0
+    ]
+  },
+  "props": [
+    {
+      "name": "param-min",
+      "type": "string",
+      "required": true,
+      "label": "最小值的参数",
+      "description": "最小值写进这个筛选参数（查询里 operator 用 gte）",
+      "maxLength": 64
+    },
+    {
+      "name": "param-max",
+      "type": "string",
+      "required": true,
+      "label": "最大值的参数",
+      "description": "最大值写进这个筛选参数（查询里 operator 用 lte）",
+      "maxLength": 64
+    },
+    {
+      "name": "label",
+      "type": "string",
+      "default": "",
+      "label": "名称",
+      "description": "输入框前面的字；不写用图卡标题",
+      "maxLength": 40
+    },
+    {
+      "name": "unit",
+      "type": "string",
+      "default": "",
+      "label": "单位",
+      "description": "输入框后面的字，如 元",
+      "maxLength": 20
+    }
+  ]
+}

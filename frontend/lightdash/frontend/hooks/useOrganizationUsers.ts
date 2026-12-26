@@ -1,0 +1,314 @@
+// @ts-nocheck
+// SHUZI-I18N:
+import { biTranslate as shuziBiTranslate, useBiLocale as shuziBiUseLocale } from "@/lightdash/adapter/i18n";
+import {
+    type ApiError,
+    type ApiOrganizationMemberProfiles,
+    type ApiReassignUserDashboardsResponse,
+    type ApiReassignUserSchedulersResponse,
+    type ApiUserDashboardsSummaryResponse,
+    type ApiUserSchedulersSummaryResponse,
+    type KnexPaginateArgs,
+} from '@lightdash/common';
+import {
+    useInfiniteQuery,
+    useMutation,
+    useQuery,
+    useQueryClient,
+    type UseInfiniteQueryOptions,
+} from '@tanstack/react-query-v4';
+import Fuse from 'fuse.js';
+import { useMemo } from 'react';
+import { lightdashApi } from '../api';
+import useToaster from './toaster/useToaster';
+import useQueryError from './useQueryError';
+
+type OrganizationUser =
+    ApiOrganizationMemberProfiles['results']['data'][number];
+
+const getOrganizationUsersQuery = async (params?: {
+    includeGroups?: number;
+    paginateArgs?: KnexPaginateArgs;
+    searchQuery?: string;
+    projectUuid?: string;
+    googleOidcOnly?: boolean;
+}) => {
+    const urlParams = new URLSearchParams({
+        ...(params?.paginateArgs
+            ? {
+                  page: String(params.paginateArgs.page),
+                  pageSize: String(params.paginateArgs.pageSize),
+              }
+            : {}),
+        ...(params?.includeGroups
+            ? { includeGroups: String(params?.includeGroups) }
+            : {}),
+        ...(params?.searchQuery ? { searchQuery: params.searchQuery } : {}),
+        ...(params?.projectUuid ? { projectUuid: params.projectUuid } : {}),
+        ...(params?.googleOidcOnly
+            ? { googleOidcOnly: String(params.googleOidcOnly) }
+            : {}),
+    }).toString();
+
+    return lightdashApi<ApiOrganizationMemberProfiles['results']>({
+        url: `/org/users${urlParams ? `?${urlParams}` : ''}`,
+        method: 'GET',
+        body: undefined,
+    });
+};
+
+const deleteUserQuery = async (id: string) =>
+    lightdashApi<null>({
+        url: `/org/user/${id}`,
+        method: 'DELETE',
+        body: undefined,
+    });
+
+export const useOrganizationUsers = (params?: {
+    searchInput?: string;
+    includeGroups?: number;
+    projectUuid?: string;
+    enabled?: boolean;
+    paginateArgs?: KnexPaginateArgs;
+}) => {
+    const setErrorResponse = useQueryError();
+    return useQuery<ApiOrganizationMemberProfiles['results']['data'], ApiError>(
+        {
+            queryKey: [
+                'organization_users',
+                params?.includeGroups,
+                params?.searchInput,
+            ],
+            queryFn: async () => {
+                return (
+                    await getOrganizationUsersQuery({
+                        includeGroups: params?.includeGroups,
+                        searchQuery: params?.searchInput,
+                        projectUuid: params?.projectUuid,
+                        paginateArgs: params?.paginateArgs,
+                    })
+                ).data;
+            },
+            onError: (result) => setErrorResponse(result),
+            enabled: params?.enabled !== false,
+            select: (data) => {
+                if (params?.searchInput) {
+                    return new Fuse(Object.values(data), {
+                        keys: ['firstName', 'lastName', 'email', 'role'],
+                        ignoreLocation: true,
+                        threshold: 0.3,
+                    })
+                        .search(params.searchInput)
+                        .map((result) => result.item);
+                }
+                return data;
+            },
+        },
+    );
+};
+
+export const useOrgUsersByUuid = () => {
+    const { data: orgUsers = [] } = useOrganizationUsers();
+
+    return useMemo(
+        () =>
+            new Map<string, OrganizationUser>(
+                orgUsers.map((orgUser) => [orgUser.userUuid, orgUser]),
+            ),
+        [orgUsers],
+    );
+};
+
+export const useInfiniteOrganizationUsers = (
+    {
+        searchInput,
+        includeGroups,
+        pageSize,
+        projectUuid,
+        googleOidcOnly,
+    }: {
+        searchInput?: string;
+        includeGroups?: number;
+        projectUuid?: string;
+        pageSize: number;
+        googleOidcOnly?: boolean;
+    },
+    infinityQueryOpts: UseInfiniteQueryOptions<
+        ApiOrganizationMemberProfiles['results'],
+        ApiError
+    > = {},
+) => {
+    const setErrorResponse = useQueryError();
+    return useInfiniteQuery<ApiOrganizationMemberProfiles['results'], ApiError>(
+        {
+            queryKey: [
+                'organization_users',
+                includeGroups,
+                pageSize,
+                searchInput,
+                projectUuid,
+                googleOidcOnly,
+            ],
+            queryFn: ({ pageParam }) => {
+                return getOrganizationUsersQuery({
+                    includeGroups,
+                    paginateArgs: {
+                        pageSize: pageSize,
+                        page: pageParam ?? 1,
+                    },
+                    searchQuery: searchInput,
+                    projectUuid,
+                    googleOidcOnly,
+                });
+            },
+            onError: (result) => setErrorResponse(result),
+            getNextPageParam: (lastPage) => {
+                if (lastPage.pagination) {
+                    return lastPage.pagination.page <
+                        lastPage.pagination.totalPageCount
+                        ? lastPage.pagination.page + 1
+                        : undefined;
+                }
+            },
+            ...infinityQueryOpts,
+        },
+    );
+};
+
+export const useDeleteOrganizationUserMutation = () => {
+const shuziBiLocale = shuziBiUseLocale();
+
+    const queryClient = useQueryClient();
+    const { showToastSuccess, showToastApiError } = useToaster();
+    return useMutation<null, ApiError, string>(deleteUserQuery, {
+        mutationKey: ['organization_users_delete'],
+        onSuccess: async () => {
+            await queryClient.invalidateQueries(['organization_users']);
+            showToastSuccess({
+                title: shuziBiTranslate("lightdash:template_32007fbe7dbd"),
+            });
+        },
+        onError: ({ error }) => {
+            showToastApiError({
+                title: shuziBiTranslate("lightdash:template_f157441549fd"),
+                apiError: error,
+            });
+        },
+    });
+};
+
+const getUserSchedulersSummaryQuery = async (userUuid: string) =>
+    lightdashApi<ApiUserSchedulersSummaryResponse['results']>({
+        url: `/org/user/${userUuid}/schedulers-summary`,
+        method: 'GET',
+        body: undefined,
+    });
+
+export const useUserSchedulersSummary = (
+    userUuid: string,
+    enabled: boolean = true,
+) => {
+    const setErrorResponse = useQueryError();
+    return useQuery<ApiUserSchedulersSummaryResponse['results'], ApiError>({
+        queryKey: ['user_schedulers_summary', userUuid],
+        queryFn: () => getUserSchedulersSummaryQuery(userUuid),
+        onError: (result) => setErrorResponse(result),
+        enabled,
+    });
+};
+
+const reassignUserSchedulersQuery = async ({
+    userUuid,
+    newOwnerUserUuid,
+}: {
+    userUuid: string;
+    newOwnerUserUuid: string;
+}) =>
+    lightdashApi<ApiReassignUserSchedulersResponse['results']>({
+        url: `/org/user/${userUuid}/reassign-schedulers`,
+        method: 'PATCH',
+        body: JSON.stringify({ newOwnerUserUuid }),
+    });
+
+const getUserDashboardsSummaryQuery = async (userUuid: string) =>
+    // prettier-ignore
+    lightdashApi<ApiUserDashboardsSummaryResponse['results']>({
+        url: `/org/user/${userUuid}/dashboards-summary`,
+        method: 'GET',
+        body: undefined,
+    });
+
+export const useUserDashboardsSummary = (
+    userUuid: string,
+    enabled: boolean = true,
+) => {
+    const setErrorResponse = useQueryError();
+    return useQuery<ApiUserDashboardsSummaryResponse['results'], ApiError>({
+        queryKey: ['user_dashboards_summary', userUuid],
+        queryFn: () => getUserDashboardsSummaryQuery(userUuid),
+        onError: (result) => setErrorResponse(result),
+        enabled,
+    });
+};
+
+const reassignUserDashboardsQuery = async ({
+    userUuid,
+    newOwnerUserUuid,
+}: {
+    userUuid: string;
+    newOwnerUserUuid: string;
+}) =>
+    // prettier-ignore
+    lightdashApi<ApiReassignUserDashboardsResponse['results']>({
+        url: `/org/user/${userUuid}/reassign-dashboards`,
+        method: 'PATCH',
+        body: JSON.stringify({ newOwnerUserUuid }),
+    });
+
+export const useReassignUserDashboardsMutation = () => {
+const shuziBiLocale = shuziBiUseLocale();
+
+    const { showToastSuccess, showToastApiError } = useToaster();
+    return useMutation<
+        ApiReassignUserDashboardsResponse['results'],
+        ApiError,
+        { userUuid: string; newOwnerUserUuid: string }
+    >(reassignUserDashboardsQuery, {
+        mutationKey: ['reassign_user_dashboards'],
+        onSuccess: async (data) => {
+            showToastSuccess({
+                title: shuziBiTranslate("lightdash:template_2ddad1ac05c9", {v0: String(data.reassignedCount), v1: String((data.reassignedCount === 1 ? shuziBiTranslate("lightdash:ui_dashboard_5c94fff8") : 'dashboards'))}),
+            });
+        },
+        onError: ({ error }) => {
+            showToastApiError({
+                title: shuziBiTranslate("lightdash:template_dda0144caaa2"),
+                apiError: error,
+            });
+        },
+    });
+};
+
+export const useReassignUserSchedulersMutation = () => {
+const shuziBiLocale = shuziBiUseLocale();
+
+    const { showToastSuccess, showToastApiError } = useToaster();
+    return useMutation<
+        ApiReassignUserSchedulersResponse['results'],
+        ApiError,
+        { userUuid: string; newOwnerUserUuid: string }
+    >(reassignUserSchedulersQuery, {
+        mutationKey: ['reassign_user_schedulers'],
+        onSuccess: async (data) => {
+            showToastSuccess({
+                title: shuziBiTranslate("lightdash:template_1c79555bbce0", {v0: String(data.reassignedCount), v1: String((data.reassignedCount === 1 ? 'delivery' : 'deliveries'))}),
+            });
+        },
+        onError: ({ error }) => {
+            showToastApiError({
+                title: shuziBiTranslate("lightdash:template_6850625ba277"),
+                apiError: error,
+            });
+        },
+    });
+};

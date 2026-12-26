@@ -1,0 +1,27 @@
+// @ts-nocheck
+import {
+    createPolymorphicComponent,
+    Group,
+    type GroupProps,
+} from '@mantine/core';
+import { forwardRef, type Ref } from 'react';
+import classes from './PolymorphicGroupButton.module.css';
+
+
+
+
+
+export const PolymorphicGroupButton = createPolymorphicComponent<
+    'button',
+    GroupProps
+>(
+    forwardRef<HTMLDivElement, GroupProps>(
+        ({ className, ...props }: GroupProps, ref: Ref<HTMLDivElement>) => (
+            <Group
+                ref={ref}
+                {...props}
+                className={`${classes.reset} ${className ?? ''}`}
+            />
+        ),
+    ),
+);

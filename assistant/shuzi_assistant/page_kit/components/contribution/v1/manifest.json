@@ -1,0 +1,101 @@
+{
+  "id": "contribution",
+  "name": "贡献拆解",
+  "description": "把一个指标的变化拆到各个因子（渠道、品类、新老客）：每行一个因子，从中线向右是正贡献、向左是负贡献，按影响大小排；顶上写净变化和最大驱动。查询每个因子一行、一个可正可负的度量（本期 − 上期在查询里算好）",
+  "libs": [],
+  "query": {
+    "measures": [
+      1,
+      1
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "name",
+      "type": "field",
+      "required": true,
+      "label": "贡献因子",
+      "description": "每一行的因子名（维度，如渠道）"
+    },
+    {
+      "name": "value",
+      "type": "field",
+      "required": true,
+      "label": "贡献值",
+      "description": "每个因子带来的变化（度量，可正可负）"
+    },
+    {
+      "name": "sort",
+      "type": "enum",
+      "enum": [
+        "impact",
+        "none"
+      ],
+      "default": "impact",
+      "label": "排序",
+      "description": "impact 按影响的绝对值从大到小；none 照查询返回的顺序"
+    },
+    {
+      "name": "net-label",
+      "type": "string",
+      "default": "净变化",
+      "maxLength": 20,
+      "label": "净变化的名字",
+      "description": "右上角那个合计的名字；写空就不显示净变化和最大驱动"
+    },
+    {
+      "name": "format",
+      "type": "enum",
+      "enum": [
+        "amount",
+        "number",
+        "integer",
+        "currency",
+        "percent"
+      ],
+      "default": "amount",
+      "label": "数字格式",
+      "description": "amount 带千分位和小数；number 默认不带小数；integer 一律不带小数；currency 带币种符号；percent 把比率显示成百分比"
+    },
+    {
+      "name": "currency",
+      "type": "string",
+      "default": "CNY",
+      "maxLength": 3,
+      "pattern": "[A-Z]{3}",
+      "patternHint": "三位大写币种代码，如 CNY、USD、EUR",
+      "label": "币种",
+      "description": "format=currency 时用：三位大写币种代码，只管显示的符号"
+    },
+    {
+      "name": "decimals",
+      "type": "number",
+      "min": 0,
+      "max": 6,
+      "step": 1,
+      "label": "小数位",
+      "description": "0–6；不写时 amount / currency 两位、number / integer 零位"
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "default": "",
+      "maxLength": 200,
+      "label": "口径说明",
+      "description": "标题旁的一行小字"
+    }
+  ]
+}

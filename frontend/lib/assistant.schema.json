@@ -1,0 +1,6875 @@
+{
+  "$defs": {
+    "AccessLogOut": {
+      "description": "`memory_view`（管理员打开了某人的记忆）没有会话，`session_id` 是 null。",
+      "properties": {
+        "action": {
+          "enum": [
+            "view",
+            "export",
+            "memory_view"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "admin_id": {
+          "title": "Admin Id",
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "owner_id": {
+          "title": "Owner Id",
+          "type": "string"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Session Id"
+        }
+      },
+      "required": [
+        "id",
+        "admin_id",
+        "owner_id",
+        "session_id",
+        "action",
+        "at"
+      ],
+      "title": "AccessLogOut",
+      "type": "object"
+    },
+    "AdminFeedbackRow": {
+      "properties": {
+        "comment": {
+          "title": "Comment",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "llm_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Llm Model"
+        },
+        "message_id": {
+          "format": "uuid",
+          "title": "Message Id",
+          "type": "string"
+        },
+        "prompt_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Prompt Version"
+        },
+        "question": {
+          "title": "Question",
+          "type": "string"
+        },
+        "rating": {
+          "enum": [
+            "up",
+            "down"
+          ],
+          "title": "Rating",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "wrong_number",
+                "wrong_definition",
+                "misunderstood",
+                "slow",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "session_id": {
+          "format": "uuid",
+          "title": "Session Id",
+          "type": "string"
+        },
+        "user_id": {
+          "title": "User Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "message_id",
+        "user_id",
+        "rating",
+        "reason",
+        "comment",
+        "llm_model",
+        "prompt_version",
+        "question",
+        "created_at"
+      ],
+      "title": "AdminFeedbackRow",
+      "type": "object"
+    },
+    "AdminSessionDetail": {
+      "description": "审阅看到的会话：和用户自己看到的同形，外加所有者；**不含**工具结果原文。",
+      "properties": {
+        "hidden": {
+          "title": "Hidden",
+          "type": "boolean"
+        },
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/MessageOut"
+          },
+          "title": "Messages",
+          "type": "array"
+        },
+        "owner_id": {
+          "title": "Owner Id",
+          "type": "string"
+        },
+        "session": {
+          "$ref": "#/$defs/SessionOut"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Summary"
+        },
+        "usage_total": {
+          "$ref": "#/$defs/UsageTotal"
+        }
+      },
+      "required": [
+        "session",
+        "messages",
+        "owner_id",
+        "hidden"
+      ],
+      "title": "AdminSessionDetail",
+      "type": "object"
+    },
+    "AdminSessionOut": {
+      "properties": {
+        "archived": {
+          "title": "Archived",
+          "type": "boolean"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "failed_steps": {
+          "default": 0,
+          "description": "助手回复里出错的工具步数（含被拦下的重复调用）",
+          "title": "Failed Steps",
+          "type": "integer"
+        },
+        "hidden": {
+          "description": "用户删除过（合规保留下只是对本人隐藏）",
+          "title": "Hidden",
+          "type": "boolean"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "last_message_at": {
+          "format": "date-time",
+          "title": "Last Message At",
+          "type": "string"
+        },
+        "message_count": {
+          "title": "Message Count",
+          "type": "integer"
+        },
+        "owner_id": {
+          "title": "Owner Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "owner_id",
+        "title",
+        "created_at",
+        "last_message_at",
+        "message_count",
+        "archived",
+        "hidden"
+      ],
+      "title": "AdminSessionOut",
+      "type": "object"
+    },
+    "ArtifactDetail": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "report",
+            "html",
+            "svg",
+            "mermaid",
+            "office"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "latest_version": {
+          "title": "Latest Version",
+          "type": "integer"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "saved_to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageSaved"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "secret_warning": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Secret Warning"
+        },
+        "space_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Space Id"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "versions": {
+          "items": {
+            "$ref": "#/$defs/ArtifactVersionOut"
+          },
+          "title": "Versions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "latest_version",
+        "created_at",
+        "updated_at",
+        "versions"
+      ],
+      "title": "ArtifactDetail",
+      "type": "object"
+    },
+    "ArtifactPublishCheck": {
+      "description": "「保存到平台」之前的检查：页面里写死的、本会话查询结果里的数值（`hardcoded.py`，最多 5 个）。\n副本只算相对第 1 版新增的。它认“照抄”，认不出四舍五入 / 换算单位，所以界面另有提示。",
+      "properties": {
+        "hardcoded": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Hardcoded",
+          "type": "array"
+        },
+        "space_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Space Id"
+        }
+      },
+      "required": [
+        "hardcoded"
+      ],
+      "title": "ArtifactPublishCheck",
+      "type": "object"
+    },
+    "ArtifactSavedRequest": {
+      "additionalProperties": false,
+      "description": "「保存到平台」写成功之后记下：存成了哪个数据应用、存的是第几版。",
+      "properties": {
+        "code": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "space_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Space Id",
+          "type": "string"
+        },
+        "state": {
+          "default": "live",
+          "enum": [
+            "live",
+            "draft",
+            "request"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "space_id",
+        "code",
+        "name",
+        "version"
+      ],
+      "title": "ArtifactSavedRequest",
+      "type": "object"
+    },
+    "ArtifactSummary": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "report",
+            "html",
+            "svg",
+            "mermaid",
+            "office"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "latest_version": {
+          "title": "Latest Version",
+          "type": "integer"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "saved_to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageSaved"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "space_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Space Id"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "latest_version",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "ArtifactSummary",
+      "type": "object"
+    },
+    "ArtifactVersionOut": {
+      "properties": {
+        "actor_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actor Id"
+        },
+        "actor_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actor Name"
+        },
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "marked": {
+          "default": false,
+          "title": "Marked",
+          "type": "boolean"
+        },
+        "message_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message Id"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        },
+        "present": {
+          "items": {
+            "$ref": "#/$defs/OfficePresentUser"
+          },
+          "title": "Present",
+          "type": "array"
+        },
+        "remark": {
+          "default": "",
+          "title": "Remark",
+          "type": "string"
+        },
+        "request": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Request"
+        },
+        "source": {
+          "default": "assistant",
+          "title": "Source",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "content",
+        "created_at"
+      ],
+      "title": "ArtifactVersionOut",
+      "type": "object"
+    },
+    "AttachmentMeta": {
+      "description": "会话附件的元信息。原件在 `/raw`、解析文字在 `/text`，这里从不带。",
+      "properties": {
+        "has_text": {
+          "title": "Has Text",
+          "type": "boolean"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "image",
+            "document",
+            "binary"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "media_type": {
+          "title": "Media Type",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        },
+        "source": {
+          "enum": [
+            "upload",
+            "generated"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "thumbnail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thumbnail"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "media_type",
+        "size",
+        "kind",
+        "source",
+        "has_text"
+      ],
+      "title": "AttachmentMeta",
+      "type": "object"
+    },
+    "CapabilityOut": {
+      "description": "能力注册表里的一项。一期只有内置工具；`risk` 为二期的审批规则预留。",
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "kind": {
+          "const": "tool",
+          "title": "Kind",
+          "type": "string"
+        },
+        "risk": {
+          "enum": [
+            "read",
+            "write",
+            "egress"
+          ],
+          "title": "Risk",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "key",
+        "risk",
+        "enabled"
+      ],
+      "title": "CapabilityOut",
+      "type": "object"
+    },
+    "CapabilityPut": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "title": "CapabilityPut",
+      "type": "object"
+    },
+    "ChartStyle": {
+      "additionalProperties": false,
+      "properties": {
+        "donut": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Donut"
+        },
+        "legend": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Legend"
+        },
+        "number_format": {
+          "anyOf": [
+            {
+              "enum": [
+                "number",
+                "currency",
+                "percent",
+                "compact_cn"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Number Format"
+        },
+        "palette": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "#rrggbb colors in series order",
+          "title": "Palette"
+        },
+        "show_labels": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Show Labels"
+        },
+        "smooth": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Smooth"
+        },
+        "x_title": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "X Title"
+        },
+        "y_title": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Y Title"
+        }
+      },
+      "title": "ChartStyle",
+      "type": "object"
+    },
+    "ChartYSeries": {
+      "additionalProperties": false,
+      "properties": {
+        "axis": {
+          "default": "left",
+          "enum": [
+            "left",
+            "right"
+          ],
+          "title": "Axis",
+          "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "bar",
+                "line"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "combo only: draw this series as bar or line",
+          "title": "Kind"
+        },
+        "member": {
+          "description": "Measure member, `view.measure`",
+          "maxLength": 200,
+          "title": "Member",
+          "type": "string"
+        },
+        "stack": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Series with the same stack name are stacked",
+          "title": "Stack"
+        }
+      },
+      "required": [
+        "member"
+      ],
+      "title": "ChartYSeries",
+      "type": "object"
+    },
+    "ChatContextItem": {
+      "additionalProperties": false,
+      "description": "页面登记的「当前对象」（语义模型、视图、报表……）。只是提示，工具侧照常校验权限。\n\n`query` / `queries` 是用户**眼下看到的**查询（已叠加看板筛选与日期缩放的\n`NativeQueryRequest`），不是图上的数据：助手要看数得自己用 `cube_query` 经平台、\n按调用者授权重跑。太大就不接收（422），绝不截断成一个错的查询。",
+      "properties": {
+        "element": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContextElement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "maxLength": 200,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "maxLength": 32,
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 200,
+          "title": "Label",
+          "type": "string"
+        },
+        "office": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContextOffice"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "queries": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/ContextQuery"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Queries"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query"
+        },
+        "report": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Report"
+        },
+        "snippet": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContextSnippet"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "label"
+      ],
+      "title": "ChatContextItem",
+      "type": "object"
+    },
+    "ChatOptions": {
+      "description": "`GET /api/v1/assistant/options`：输入框旁的大模型选择器和空状态的示例问题。",
+      "properties": {
+        "auto_apply_allowed": {
+          "default": true,
+          "title": "Auto Apply Allowed",
+          "type": "boolean"
+        },
+        "default_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Default Model"
+        },
+        "examples": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Examples",
+          "type": "array"
+        },
+        "models": {
+          "items": {
+            "$ref": "#/$defs/ModelChoice"
+          },
+          "title": "Models",
+          "type": "array"
+        },
+        "page_sources": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Page Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "models",
+        "default_model",
+        "examples"
+      ],
+      "title": "ChatOptions",
+      "type": "object"
+    },
+    "ChatRequest": {
+      "additionalProperties": false,
+      "description": "`POST /api/v1/assistant/chat`。\n\n历史由服务端持有：请求里**只能带这一条新的用户消息**，不接受客户端回传的历史\n（否则谁都能伪造一条「助手说过」的话塞进上下文）。\n\n三种用法：\n- 普通提交：`messages` 一条新用户消息，接在 `parent_message_id`（缺省 = 当前分支末端）后面；\n- 编辑：同上，再加 `edit_message_id`——新消息接在被编辑那条用户消息的父消息后面，成为它的兄弟；\n- 重新生成：`trigger = \"regenerate-message\"` 加 `message_id`（要从它重来的**用户消息**），\n  不带 `messages`。\n新用户消息的 id 取 `messages[0].id`（是 UUID 就用它，前端据此引用到这条消息）。\n消息部件只认文字和附件引用 `{\"type\": \"data-attachment\", \"data\": {\"id\": …}}`（先上传到本会话），\n别的（如 `file` 部件）丢掉；有附件时可以没有文字。",
+      "properties": {
+        "analysis_tag": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Analysis Tag"
+        },
+        "context": {
+          "items": {
+            "$ref": "#/$defs/ChatContextItem"
+          },
+          "title": "Context",
+          "type": "array"
+        },
+        "edit_message_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Edit Message Id"
+        },
+        "id": {
+          "description": "会话 id；先 POST /sessions 取得",
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "locale": {
+          "default": "zh-CN",
+          "maxLength": 16,
+          "title": "Locale",
+          "type": "string"
+        },
+        "memory": {
+          "default": true,
+          "title": "Memory",
+          "type": "boolean"
+        },
+        "message_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "重新生成时，要从它重来的用户消息",
+          "title": "Message Id"
+        },
+        "messages": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Messages",
+          "type": "array"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mode"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "page_style": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page Style"
+        },
+        "page_template": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page Template"
+        },
+        "parent_message_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Message Id"
+        },
+        "plan": {
+          "default": false,
+          "title": "Plan",
+          "type": "boolean"
+        },
+        "skills": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Skills",
+          "type": "array"
+        },
+        "style_tag": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Style Tag"
+        },
+        "thinking": {
+          "anyOf": [
+            {
+              "maxLength": 20,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thinking"
+        },
+        "trigger": {
+          "default": "submit-message",
+          "enum": [
+            "submit-message",
+            "regenerate-message"
+          ],
+          "title": "Trigger",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "ChatRequest",
+      "type": "object"
+    },
+    "CompactRequest": {
+      "additionalProperties": false,
+      "description": "手动压缩时可以写一句“要保留什么”，摘要一定会留着它。",
+      "properties": {
+        "keep": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Keep"
+        }
+      },
+      "title": "CompactRequest",
+      "type": "object"
+    },
+    "ComponentApplied": {
+      "description": "`already`：这个提议存过了；`conflict`：提议之后这个版本被占了 / 团队里有了同名的；\n`invalid`：提议本身过不了检查。只有 `applied` 写了东西。",
+      "properties": {
+        "component": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComponentOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "applied",
+            "already",
+            "conflict",
+            "invalid"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "message"
+      ],
+      "title": "ComponentApplied",
+      "type": "object"
+    },
+    "ComponentApply": {
+      "additionalProperties": false,
+      "description": "批准 / 预览对话里的一次 `propose_component`：只认会话 + 消息 + 调用编号\n（服务端按库里存的入参）。",
+      "properties": {
+        "call_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Call Id",
+          "type": "string"
+        },
+        "message_id": {
+          "format": "uuid",
+          "title": "Message Id",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "title": "Session Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "message_id",
+        "call_id"
+      ],
+      "title": "ComponentApply",
+      "type": "object"
+    },
+    "ComponentOut": {
+      "description": "用户组件库里的一版（不含运行脚本）。",
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "tenant",
+            "user"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "key",
+        "code",
+        "version",
+        "name",
+        "description",
+        "scope",
+        "enabled",
+        "created_at"
+      ],
+      "title": "ComponentOut",
+      "type": "object"
+    },
+    "ComponentPreview": {
+      "description": "卡片上的预览：例子 + 这个组件的定义拼成的整页（和保存页面时同一条注入），由浏览器放进页面沙箱\n用查看者自己的令牌取数画出来。`problems` 非空时 `html` 是空的（提议过不了检查）。",
+      "properties": {
+        "html": {
+          "title": "Html",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Problems",
+          "type": "array"
+        }
+      },
+      "required": [
+        "key",
+        "html",
+        "problems"
+      ],
+      "title": "ComponentPreview",
+      "type": "object"
+    },
+    "ConfigAuditOut": {
+      "properties": {
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "actor_id": {
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        },
+        "detail": {
+          "additionalProperties": true,
+          "title": "Detail",
+          "type": "object"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "actor_id",
+        "action",
+        "target",
+        "detail",
+        "at"
+      ],
+      "title": "ConfigAuditOut",
+      "type": "object"
+    },
+    "ContextElement": {
+      "additionalProperties": false,
+      "description": "用户在 HTML 页面上点选 / 框选到的一个元素（`ChatContextItem.kind == \"element\"`）。\n\n**只是定位的线索**：路径和文字是拾取那一刻的样子，页面在那之后可能被改过，助手按标签和文字自己在最新版本里找。\n不收整段 HTML 和数据行——浏览器那边只发图卡编号、路径、标签、可见文字前 200 字。",
+      "properties": {
+        "artifact_id": {
+          "format": "uuid",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "attachment": {
+          "default": false,
+          "title": "Attachment",
+          "type": "boolean"
+        },
+        "card": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Card"
+        },
+        "component": {
+          "anyOf": [
+            {
+              "maxLength": 48,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Component"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "path": {
+          "maxLength": 300,
+          "title": "Path",
+          "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "maxLength": 700,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selector"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "styles": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "maxLength": 120,
+                "type": "string"
+              },
+              "maxProperties": 16,
+              "propertyNames": {
+                "maxLength": 32
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Styles"
+        },
+        "tag": {
+          "maxLength": 20,
+          "title": "Tag",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 200,
+          "title": "Text",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "version",
+        "path",
+        "tag",
+        "text"
+      ],
+      "title": "ContextElement",
+      "type": "object"
+    },
+    "ContextOffice": {
+      "additionalProperties": false,
+      "description": "用户在 Office 页签里选中、「加进对话」的一处（`ChatContextItem.kind == \"office\"`，标准\nOffice 第 3 阶段）。\n\n同页面元素：**只是定位的线索**（选的那一刻、那一版的样子），助手要看内容用 `office_read` 读。\n位置按格式各写一种：表格 `sheet` + `range`（A1）；文档 `paragraph`（段落号，从 1 数，到\n`paragraph_end`）；\n演示 `slide`（页编号）+ `page` + `elements`（元素编号）。`text` 是文字摘要（前 200 字）。\n**不带位置 = 整份文件**：右侧开着的 Office 页签这样把文件带进对话（文件不属于会话，\n带着它发消息这个对话才引用它，迁移 0024）。",
+      "properties": {
+        "artifact_id": {
+          "format": "uuid",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "elements": {
+          "items": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "title": "Elements",
+          "type": "array"
+        },
+        "format": {
+          "enum": [
+            "xlsx",
+            "docx",
+            "pptx",
+            "md"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page"
+        },
+        "paragraph": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Paragraph"
+        },
+        "paragraph_end": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Paragraph End"
+        },
+        "range": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Range"
+        },
+        "sheet": {
+          "anyOf": [
+            {
+              "maxLength": 31,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sheet"
+        },
+        "slide": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Slide"
+        },
+        "text": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Text",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "version",
+        "format"
+      ],
+      "title": "ContextOffice",
+      "type": "object"
+    },
+    "ContextQuery": {
+      "additionalProperties": false,
+      "description": "看板上一个图块眼下的查询（标签是别人起的名字，进提示词前要单行化）。",
+      "properties": {
+        "label": {
+          "maxLength": 200,
+          "title": "Label",
+          "type": "string"
+        },
+        "query": {
+          "additionalProperties": true,
+          "title": "Query",
+          "type": "object"
+        }
+      },
+      "required": [
+        "label",
+        "query"
+      ],
+      "title": "ContextQuery",
+      "type": "object"
+    },
+    "ContextSnippet": {
+      "additionalProperties": false,
+      "description": "用户在文件 / 代码里选中、「加进对话」的一段（`ChatContextItem.kind == \"snippet\"`，\n代码阅读设计 §5.4）。\n\n**只带位置，正文由服务端取**（不信浏览器给的文字）：附件、产物在助手库里，助手服务按 `lines`\n自己切；仓库文件由助手服务用用户的令牌经平台 `code_get(kind=\"doc\")` 读那几行，平台照同一道遮蔽\n疑似密钥。\n`preview` 只给界面显示。超上限的不收（422），不截断。",
+      "properties": {
+        "artifact_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Artifact Id"
+        },
+        "attachment_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attachment Id"
+        },
+        "lines": {
+          "prefixItems": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "minimum": 1,
+              "type": "integer"
+            }
+          ],
+          "title": "Lines",
+          "type": "array"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "maxLength": 400,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "preview": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Preview",
+          "type": "string"
+        },
+        "read": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "pattern": "^(live|change:[\\w-]{1,64})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Read"
+        },
+        "side": {
+          "anyOf": [
+            {
+              "enum": [
+                "before",
+                "after"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Side"
+        },
+        "source": {
+          "enum": [
+            "repo",
+            "attachment",
+            "artifact"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        }
+      },
+      "required": [
+        "source",
+        "lines"
+      ],
+      "title": "ContextSnippet",
+      "type": "object"
+    },
+    "CustomChart": {
+      "additionalProperties": false,
+      "description": "Custom chart: `spec` is a Vega-Lite spec **without data**; styling goes in `spec.config`.",
+      "properties": {
+        "spec": {
+          "additionalProperties": true,
+          "title": "Spec",
+          "type": "object"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "type": {
+          "const": "custom",
+          "title": "Type",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "default": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "spec"
+      ],
+      "title": "CustomChart",
+      "type": "object"
+    },
+    "DatabaseMigrateOut": {
+      "properties": {
+        "kind": {
+          "enum": [
+            "system",
+            "external"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "migrated_at": {
+          "format": "date-time",
+          "title": "Migrated At",
+          "type": "string"
+        },
+        "tables": {
+          "items": {
+            "$ref": "#/$defs/DatabaseTable"
+          },
+          "title": "Tables",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "label",
+        "tables",
+        "migrated_at"
+      ],
+      "title": "DatabaseMigrateOut",
+      "type": "object"
+    },
+    "DatabaseMigrateRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "overwrite": {
+          "default": false,
+          "title": "Overwrite",
+          "type": "boolean"
+        },
+        "url": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "DatabaseMigrateRequest",
+      "type": "object"
+    },
+    "DatabaseResetRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "overwrite": {
+          "default": false,
+          "title": "Overwrite",
+          "type": "boolean"
+        }
+      },
+      "title": "DatabaseResetRequest",
+      "type": "object"
+    },
+    "DatabaseStatus": {
+      "description": "当前助手连的库。`label` 是脱敏后的地址（不含口令）。",
+      "properties": {
+        "kind": {
+          "enum": [
+            "system",
+            "external"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "last_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Error"
+        },
+        "migrated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Migrated At"
+        },
+        "migrating": {
+          "title": "Migrating",
+          "type": "boolean"
+        },
+        "schema_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Schema Version"
+        },
+        "secret_key_configured": {
+          "title": "Secret Key Configured",
+          "type": "boolean"
+        },
+        "tables": {
+          "items": {
+            "$ref": "#/$defs/DatabaseTable"
+          },
+          "title": "Tables",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "label",
+        "schema_version",
+        "tables",
+        "migrated_at",
+        "last_error",
+        "secret_key_configured",
+        "migrating"
+      ],
+      "title": "DatabaseStatus",
+      "type": "object"
+    },
+    "DatabaseTable": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "rows": {
+          "title": "Rows",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "rows"
+      ],
+      "title": "DatabaseTable",
+      "type": "object"
+    },
+    "DatabaseTestOut": {
+      "description": "目标库能不能连、里面有没有助手的数据。错误信息是脱敏的固定文案，不回显地址和口令。",
+      "properties": {
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "schema_state": {
+          "enum": [
+            "absent",
+            "empty",
+            "has_data"
+          ],
+          "title": "Schema State",
+          "type": "string"
+        },
+        "server_version": {
+          "title": "Server Version",
+          "type": "string"
+        },
+        "tables": {
+          "items": {
+            "$ref": "#/$defs/DatabaseTable"
+          },
+          "title": "Tables",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ok",
+        "server_version",
+        "schema_state",
+        "tables",
+        "message"
+      ],
+      "title": "DatabaseTestOut",
+      "type": "object"
+    },
+    "DatabaseTestRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "DatabaseTestRequest",
+      "type": "object"
+    },
+    "ElementSource": {
+      "additionalProperties": false,
+      "description": "拾取到的元素在那一版源码里的起止（字符位置，`end` 是整个元素结束处）",
+      "properties": {
+        "end": {
+          "minimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "ElementSource",
+      "type": "object"
+    },
+    "ErrorLogEntry": {
+      "description": "助手的一条报错，形状和平台 `/admin/error-logs` 的一样，前端合在一起显示\n（来源 assistant）。",
+      "properties": {
+        "event": {
+          "title": "Event",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "level": {
+          "title": "Level",
+          "type": "string"
+        },
+        "logger": {
+          "default": "",
+          "title": "Logger",
+          "type": "string"
+        },
+        "message": {
+          "default": "",
+          "title": "Message",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "request_id": {
+          "default": "",
+          "title": "Request Id",
+          "type": "string"
+        },
+        "source": {
+          "const": "assistant",
+          "default": "assistant",
+          "title": "Source",
+          "type": "string"
+        },
+        "traceback": {
+          "default": "",
+          "title": "Traceback",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "occurred_at",
+        "level",
+        "event"
+      ],
+      "title": "ErrorLogEntry",
+      "type": "object"
+    },
+    "EvalCaseOut": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "expected_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Expected At"
+        },
+        "expected_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Expected By"
+        },
+        "expected_preview": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Expected Preview",
+          "type": "array"
+        },
+        "expects": {
+          "enum": [
+            "answer",
+            "ask",
+            "missing"
+          ],
+          "title": "Expects",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "phrases": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Phrases",
+          "type": "array"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query"
+        },
+        "question": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        },
+        "source_message_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Message Id"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "question",
+        "expects",
+        "id",
+        "source_message_id",
+        "expected_preview",
+        "expected_at",
+        "expected_by",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "EvalCaseOut",
+      "type": "object"
+    },
+    "EvalCaseResult": {
+      "properties": {
+        "case_id": {
+          "title": "Case Id",
+          "type": "string"
+        },
+        "expected": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Expected",
+          "type": "array"
+        },
+        "failures": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Failures",
+          "type": "array"
+        },
+        "outcome": {
+          "enum": [
+            "passed",
+            "failed",
+            "not_scored"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "stale": {
+          "anyOf": [
+            {
+              "const": "model_unavailable",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stale"
+        }
+      },
+      "required": [
+        "case_id",
+        "outcome",
+        "failures",
+        "expected"
+      ],
+      "title": "EvalCaseResult",
+      "type": "object"
+    },
+    "EvalCaseSave": {
+      "additionalProperties": false,
+      "description": "评测题。`expects=\"answer\"` 存的是助手当时执行的那份查询（`NativeQueryRequest`），\n**不存数字**：期望值每次运行时用运行者的令牌现算。`ask` / `missing` 题存回答里必须出现的话。",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "expects": {
+          "enum": [
+            "answer",
+            "ask",
+            "missing"
+          ],
+          "title": "Expects",
+          "type": "string"
+        },
+        "phrases": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Phrases",
+          "type": "array"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query"
+        },
+        "question": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Question",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "expects"
+      ],
+      "title": "EvalCaseSave",
+      "type": "object"
+    },
+    "EvalRunOut": {
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Finished At"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "memory": {
+          "default": true,
+          "title": "Memory",
+          "type": "boolean"
+        },
+        "not_scored": {
+          "title": "Not Scored",
+          "type": "integer"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "integer"
+        },
+        "prompt_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Prompt Version"
+        },
+        "results": {
+          "items": {
+            "$ref": "#/$defs/EvalCaseResult"
+          },
+          "title": "Results",
+          "type": "array"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "started_by": {
+          "title": "Started By",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "running",
+            "done",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "total": {
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "started_by",
+        "started_at",
+        "finished_at",
+        "prompt_version",
+        "total",
+        "passed",
+        "not_scored",
+        "results",
+        "error"
+      ],
+      "title": "EvalRunOut",
+      "type": "object"
+    },
+    "EvalRunStart": {
+      "additionalProperties": false,
+      "description": "`memory` = 带不带运行者自己的个人记忆和项目说明\n（衡量“越用越聪明”：两种各跑一遍比通过率）。",
+      "properties": {
+        "memory": {
+          "default": true,
+          "title": "Memory",
+          "type": "boolean"
+        }
+      },
+      "title": "EvalRunStart",
+      "type": "object"
+    },
+    "FeedbackOut": {
+      "properties": {
+        "comment": {
+          "title": "Comment",
+          "type": "string"
+        },
+        "rating": {
+          "enum": [
+            "up",
+            "down"
+          ],
+          "title": "Rating",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "wrong_number",
+                "wrong_definition",
+                "misunderstood",
+                "slow",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rating",
+        "reason",
+        "comment",
+        "updated_at"
+      ],
+      "title": "FeedbackOut",
+      "type": "object"
+    },
+    "FeedbackSave": {
+      "additionalProperties": false,
+      "description": "给一条助手回答点赞 / 点踩。原因只有踩的时候才有；再点同一个等于撤回（走 DELETE）。",
+      "properties": {
+        "comment": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Comment",
+          "type": "string"
+        },
+        "rating": {
+          "enum": [
+            "up",
+            "down"
+          ],
+          "title": "Rating",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "wrong_number",
+                "wrong_definition",
+                "misunderstood",
+                "slow",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        }
+      },
+      "required": [
+        "rating"
+      ],
+      "title": "FeedbackSave",
+      "type": "object"
+    },
+    "FileCreateMeta": {
+      "additionalProperties": false,
+      "description": "新建一份 Office 文件（`POST /files`，multipart 的 `meta`）。不需要对话。\n\n- `session_id`：在某个对话里建的（在线编辑附件、图存成表格）——文件随**对话的空间**\n  （忽略 `space_id`），建完这个对话就引用它；\n- `attachment_id` 要和 `session_id` 一起给（附件在那个会话里）；我已经有取自这份附件的文件\n  就返回那一份（以先到的为准）。",
+      "properties": {
+        "attachment_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attachment Id"
+        },
+        "format": {
+          "enum": [
+            "xlsx",
+            "docx",
+            "pptx",
+            "md"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "lossy": {
+          "items": {
+            "$ref": "#/$defs/OfficeLossy"
+          },
+          "title": "Lossy",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Note",
+          "type": "string"
+        },
+        "report": {
+          "$ref": "#/$defs/OfficeReport"
+        },
+        "saved_as": {
+          "default": "original",
+          "enum": [
+            "original",
+            "patch",
+            "rewrite",
+            "new"
+          ],
+          "title": "Saved As",
+          "type": "string"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "space_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Space Id"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "name",
+        "title"
+      ],
+      "title": "FileCreateMeta",
+      "type": "object"
+    },
+    "FileSummary": {
+      "description": "资产库里的一份 Office 文件（`GET /files`）：归“人 + 空间”，不属于哪个对话（迁移 0024）。\n`space_id` 为空 = 老对话里建的、没有空间，在哪个空间都列出。后三项取自最新一版。",
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "format": {
+          "enum": [
+            "xlsx",
+            "docx",
+            "pptx",
+            "md"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "report",
+            "html",
+            "svg",
+            "mermaid",
+            "office"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "latest_version": {
+          "title": "Latest Version",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "pinned": {
+          "default": false,
+          "title": "Pinned",
+          "type": "boolean"
+        },
+        "saved_to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageSaved"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        },
+        "space_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Space Id"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "latest_version",
+        "created_at",
+        "updated_at",
+        "format",
+        "name",
+        "size"
+      ],
+      "title": "FileSummary",
+      "type": "object"
+    },
+    "GeneralSave": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "body"
+      ],
+      "title": "GeneralSave",
+      "type": "object"
+    },
+    "HeadSet": {
+      "additionalProperties": false,
+      "properties": {
+        "message_id": {
+          "format": "uuid",
+          "title": "Message Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "message_id"
+      ],
+      "title": "HeadSet",
+      "type": "object"
+    },
+    "MemberMemorySummary": {
+      "description": "管理员「成员记忆」的列表一行：不含正文（打开才看得到，打开会留访问记录）。",
+      "properties": {
+        "general_version": {
+          "description": "通用说明的版本；没有通用说明是 0",
+          "title": "General Version",
+          "type": "integer"
+        },
+        "owner_id": {
+          "title": "Owner Id",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "work_count": {
+          "title": "Work Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "owner_id",
+        "general_version",
+        "work_count",
+        "updated_at"
+      ],
+      "title": "MemberMemorySummary",
+      "type": "object"
+    },
+    "MemoryApplied": {
+      "description": "`already`：这个提议写过了；\n`conflict`：提议之后那份说明被改过 / 删掉了（或新建的标题被占了）；\n`invalid`：提议本身套不上。只有 `applied` 写了东西。",
+      "properties": {
+        "memory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MemoryOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "applied",
+            "already",
+            "conflict",
+            "invalid"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "message"
+      ],
+      "title": "MemoryApplied",
+      "type": "object"
+    },
+    "MemoryApply": {
+      "additionalProperties": false,
+      "description": "批准对话里的一次 `propose_memory`：只认会话 + 消息 + 调用编号（服务端按库里存的入参写）；\n`body` 是用户“先改再批”改成的最终正文（删除不收）。",
+      "properties": {
+        "body": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Body"
+        },
+        "call_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Call Id",
+          "type": "string"
+        },
+        "message_id": {
+          "format": "uuid",
+          "title": "Message Id",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "title": "Session Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "message_id",
+        "call_id"
+      ],
+      "title": "MemoryApply",
+      "type": "object"
+    },
+    "MemoryBinding": {
+      "additionalProperties": false,
+      "description": "工作说明绑定的对象：空间 + 种类 + 编码（绑编码，对象改名不影响）。",
+      "properties": {
+        "code": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "dataset",
+            "model",
+            "chart",
+            "dashboard",
+            "dataapp",
+            "graphic",
+            "perspective",
+            "table",
+            "workflow"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "space_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Space Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "space_id",
+        "kind",
+        "code"
+      ],
+      "title": "MemoryBinding",
+      "type": "object"
+    },
+    "MemoryEnabledPut": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "title": "MemoryEnabledPut",
+      "type": "object"
+    },
+    "MemoryList": {
+      "description": "`GET /memories`：我的通用说明、工作说明；`enabled` 是租户有没有开着个人记忆。",
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "general": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MemoryOut"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notice": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MemoryNotice"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "work": {
+          "items": {
+            "$ref": "#/$defs/MemoryOut"
+          },
+          "title": "Work",
+          "type": "array"
+        }
+      },
+      "required": [
+        "general",
+        "work",
+        "enabled"
+      ],
+      "title": "MemoryList",
+      "type": "object"
+    },
+    "MemoryNotice": {
+      "description": "管理员改过你的记忆、你还没看到。",
+      "properties": {
+        "admin_id": {
+          "title": "Admin Id",
+          "type": "string"
+        },
+        "at": {
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "admin_id",
+        "at"
+      ],
+      "title": "MemoryNotice",
+      "type": "object"
+    },
+    "MemoryOut": {
+      "properties": {
+        "bindings": {
+          "items": {
+            "$ref": "#/$defs/MemoryBinding"
+          },
+          "title": "Bindings",
+          "type": "array"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "general",
+            "work"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "last_used_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Used At"
+        },
+        "source": {
+          "$ref": "#/$defs/MemorySource"
+        },
+        "stale_bindings": {
+          "items": {
+            "$ref": "#/$defs/MemoryStaleBinding"
+          },
+          "title": "Stale Bindings",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "use_count": {
+          "title": "Use Count",
+          "type": "integer"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "description",
+        "body",
+        "enabled",
+        "version",
+        "bindings",
+        "use_count",
+        "last_used_at",
+        "updated_at",
+        "source"
+      ],
+      "title": "MemoryOut",
+      "type": "object"
+    },
+    "MemoryRollback": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "title": "MemoryRollback",
+      "type": "object"
+    },
+    "MemorySource": {
+      "description": "这一版是从哪来的：设置页、对话（哪个会话的哪条消息）、管理员、迁移、回滚（从第几版）。",
+      "properties": {
+        "actor_id": {
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "from_version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From Version"
+        },
+        "message_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message Id"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "via": {
+          "enum": [
+            "settings",
+            "chat",
+            "admin",
+            "migration",
+            "rollback"
+          ],
+          "title": "Via",
+          "type": "string"
+        }
+      },
+      "required": [
+        "via",
+        "actor_id"
+      ],
+      "title": "MemorySource",
+      "type": "object"
+    },
+    "MemoryStaleBinding": {
+      "description": "绑定的对象现在用不上了（agent#5）：`retired` 模型已下线（在平台回收站里，恢复后\n自动回到正常）；`missing` 已删除或你看不到（平台不区分，不泄露存在性）。\n按**查看者**的令牌问平台，读的时候算、不存库。",
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "dataset",
+            "model",
+            "chart",
+            "dashboard",
+            "dataapp",
+            "graphic",
+            "perspective",
+            "table",
+            "workflow"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "space_id": {
+          "title": "Space Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "retired",
+            "missing"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "space_id",
+        "kind",
+        "code",
+        "status"
+      ],
+      "title": "MemoryStaleBinding",
+      "type": "object"
+    },
+    "MemoryUse": {
+      "description": "一条回复用到的一份工作说明：哪一份、哪一版、怎么带上的（按对象绑定 / 大模型自己读的）。",
+      "properties": {
+        "how": {
+          "enum": [
+            "bound",
+            "loaded"
+          ],
+          "title": "How",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "title",
+        "how"
+      ],
+      "title": "MemoryUse",
+      "type": "object"
+    },
+    "MemoryVersionOut": {
+      "properties": {
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "created_by": {
+          "title": "Created By",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/MemorySource"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "title",
+        "description",
+        "body",
+        "note",
+        "source",
+        "created_by",
+        "created_at"
+      ],
+      "title": "MemoryVersionOut",
+      "type": "object"
+    },
+    "MenuItem": {
+      "description": "输入框 `/` 菜单的一项：启用的租户 + 本人的技能和模板。模板带正文（浏览器要展开），技能不带\n（技能正文只经 load_skill 的工具结果进对话）。",
+      "properties": {
+        "body": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Body"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "skill",
+            "template"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "tenant",
+            "user"
+          ],
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "kind",
+        "scope"
+      ],
+      "title": "MenuItem",
+      "type": "object"
+    },
+    "MessageOut": {
+      "description": "parts 是 AI SDK 的 UI 消息部件；cube_query 的输出是引用，不含数据行。",
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "feedback": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FeedbackOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "llm_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Llm Model"
+        },
+        "llm_model_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Llm Model Id"
+        },
+        "memories": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/MemoryUse"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Memories"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mode"
+        },
+        "parent_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Parent Id"
+        },
+        "parts": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Parts",
+          "type": "array"
+        },
+        "role": {
+          "enum": [
+            "user",
+            "assistant"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "siblings": {
+          "items": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": "Siblings",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "complete",
+            "interrupted",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "thinking": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thinking"
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Usage"
+        }
+      },
+      "required": [
+        "id",
+        "parent_id",
+        "role",
+        "parts",
+        "status",
+        "created_at"
+      ],
+      "title": "MessageOut",
+      "type": "object"
+    },
+    "ModelChoice": {
+      "description": "对话里可选的大模型（来自平台，已按当前用户的可见范围过滤）。",
+      "properties": {
+        "context_window": {
+          "title": "Context Window",
+          "type": "integer"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "input_modalities": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Input Modalities",
+          "type": "array"
+        },
+        "is_default": {
+          "default": false,
+          "title": "Is Default",
+          "type": "boolean"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "max_output_tokens": {
+          "title": "Max Output Tokens",
+          "type": "integer"
+        },
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        },
+        "thinking": {
+          "items": {
+            "$ref": "#/$defs/ThinkingOption"
+          },
+          "title": "Thinking",
+          "type": "array"
+        },
+        "thinking_default": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Thinking Default"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "provider",
+        "context_window",
+        "max_output_tokens"
+      ],
+      "title": "ModelChoice",
+      "type": "object"
+    },
+    "ModelSettingOut": {
+      "properties": {
+        "instructions": {
+          "title": "Instructions",
+          "type": "string"
+        },
+        "model_id": {
+          "title": "Model Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_id",
+        "instructions"
+      ],
+      "title": "ModelSettingOut",
+      "type": "object"
+    },
+    "ModelSettingPut": {
+      "additionalProperties": false,
+      "properties": {
+        "instructions": {
+          "maxLength": 2000,
+          "title": "Instructions",
+          "type": "string"
+        }
+      },
+      "required": [
+        "instructions"
+      ],
+      "title": "ModelSettingPut",
+      "type": "object"
+    },
+    "MyArtifact": {
+      "description": "我在各个对话里的产物（不含 Office 文件——它们归人 + 空间，另有 `/files`），工作台左侧列它。",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "report",
+            "html",
+            "svg",
+            "mermaid"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "latest_version": {
+          "title": "Latest Version",
+          "type": "integer"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "saved_to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageSaved"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "session_id": {
+          "format": "uuid",
+          "title": "Session Id",
+          "type": "string"
+        },
+        "session_title": {
+          "title": "Session Title",
+          "type": "string"
+        },
+        "space_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Space Id"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "latest_version",
+        "updated_at",
+        "session_id",
+        "session_title"
+      ],
+      "title": "MyArtifact",
+      "type": "object"
+    },
+    "OfficeBridgeClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "tab_id": {
+          "maxLength": 64,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Tab Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tab_id"
+      ],
+      "title": "OfficeBridgeClaim",
+      "type": "object"
+    },
+    "OfficeBridgeCommand": {
+      "additionalProperties": false,
+      "description": "一条界面命令：`target` 是位置（表格 `{range}`、文档 `{paragraph}`、\n演示 `{slide, element?}`），\n`expires_at` 之前没领取 / 没回执就算超时。",
+      "properties": {
+        "action": {
+          "enum": [
+            "select",
+            "scroll_to"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "target": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "title": "Target",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "action",
+        "target",
+        "expires_at"
+      ],
+      "title": "OfficeBridgeCommand",
+      "type": "object"
+    },
+    "OfficeBridgePoll": {
+      "additionalProperties": false,
+      "description": "开着这份 Office 文件的页签来领命令（长轮询）：`tab_id` 是这个页签自己起的编号。",
+      "properties": {
+        "tab_id": {
+          "maxLength": 64,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Tab Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tab_id"
+      ],
+      "title": "OfficeBridgePoll",
+      "type": "object"
+    },
+    "OfficeBridgePollOut": {
+      "additionalProperties": false,
+      "properties": {
+        "commands": {
+          "items": {
+            "$ref": "#/$defs/OfficeBridgeCommand"
+          },
+          "title": "Commands",
+          "type": "array"
+        },
+        "latest_version": {
+          "title": "Latest Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "commands",
+        "latest_version"
+      ],
+      "title": "OfficeBridgePollOut",
+      "type": "object"
+    },
+    "OfficeBridgeResult": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "default": "",
+          "maxLength": 300,
+          "title": "Message",
+          "type": "string"
+        },
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "tab_id": {
+          "maxLength": 64,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Tab Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tab_id",
+        "ok"
+      ],
+      "title": "OfficeBridgeResult",
+      "type": "object"
+    },
+    "OfficeContent": {
+      "additionalProperties": false,
+      "description": "Office 产物每一版的 `content`（JSON 文本）。字节不在这里：\n`sha256` 指 `office_blob` 里那一份。\n\n- `saved_as`：这份字节是怎么来的——`original` 原样取进来的文件；\n`patch` 在原文件包上只改了动过的部分；\n  `rewrite` 整份重写（改了结构，只能整份写出）；`new` 新建的空白文件。\n- `from_attachment`：取自会话里哪份附件（只有第 1 版有；同一会话同一附件只取一份）。",
+      "properties": {
+        "format": {
+          "enum": [
+            "xlsx",
+            "docx",
+            "pptx",
+            "md"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "from_attachment": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From Attachment"
+        },
+        "lossy": {
+          "items": {
+            "$ref": "#/$defs/OfficeLossy"
+          },
+          "title": "Lossy",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "report": {
+          "$ref": "#/$defs/OfficeReport"
+        },
+        "saved_as": {
+          "default": "original",
+          "enum": [
+            "original",
+            "patch",
+            "rewrite",
+            "new"
+          ],
+          "title": "Saved As",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size": {
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "format",
+        "name",
+        "sha256",
+        "size"
+      ],
+      "title": "OfficeContent",
+      "type": "object"
+    },
+    "OfficeCreateMeta": {
+      "additionalProperties": false,
+      "description": "新建一份 Office 产物（`POST …/office`，multipart 的 `meta` 字段）：取自附件、导入的文件、\n新建的空白文件。\n字节在 `file` 字段里（浏览器已经转成 xlsx / docx / pptx：csv、ods、xls 导入时先转成 xlsx）。",
+      "properties": {
+        "attachment_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Attachment Id"
+        },
+        "format": {
+          "enum": [
+            "xlsx",
+            "docx",
+            "pptx",
+            "md"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "lossy": {
+          "items": {
+            "$ref": "#/$defs/OfficeLossy"
+          },
+          "title": "Lossy",
+          "type": "array"
+        },
+        "name": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Note",
+          "type": "string"
+        },
+        "report": {
+          "$ref": "#/$defs/OfficeReport"
+        },
+        "saved_as": {
+          "default": "original",
+          "enum": [
+            "original",
+            "patch",
+            "rewrite",
+            "new"
+          ],
+          "title": "Saved As",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "name",
+        "title"
+      ],
+      "title": "OfficeCreateMeta",
+      "type": "object"
+    },
+    "OfficeDryRunOut": {
+      "additionalProperties": false,
+      "description": "A proposal **dry-run on the file's latest version, not saved** (the card preview,\n`POST …/office/{id}/assistant/dry-run`). `ready` carries each command's output (for Markdown\nthe changed lines); `invalid`: `message` says which item and why (old-format proposals are\ninvalid too); `conflict` = the latest version is not the one the proposal read; `already` =\napplying it changes nothing (only detectable for Markdown); `failed` = the executor itself\nfailed. `ready` also carries `fidelity` / `lost` / `warnings`: what a full rewrite by the\ncommand line would drop. `lossy` can still be approved (the user decides); say what will be\nlost. `ready`'s `problems` match the execution result's (`OfficeExecOut.problems`): new\nformula errors (#DIV/0!, #REF!…), lost content, command-line warnings — shown before\napproval, not blocking it. Executor unavailable = HTTP 503.",
+      "properties": {
+        "fidelity": {
+          "anyOf": [
+            {
+              "enum": [
+                "clean",
+                "lossy",
+                "unchecked"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fidelity"
+        },
+        "latest_version": {
+          "title": "Latest Version",
+          "type": "integer"
+        },
+        "lost": {
+          "items": {
+            "$ref": "#/$defs/OfficeLost"
+          },
+          "title": "Lost",
+          "type": "array"
+        },
+        "message": {
+          "default": "",
+          "title": "Message",
+          "type": "string"
+        },
+        "output": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Output",
+          "type": "array"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Problems",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "ready",
+            "conflict",
+            "invalid",
+            "already",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "latest_version"
+      ],
+      "title": "OfficeDryRunOut",
+      "type": "object"
+    },
+    "OfficeExecOut": {
+      "additionalProperties": false,
+      "description": "Result of server-side execution (also the execution record, `GET …/assistant/execution`).\nChecked in the order already → conflict → invalid; `applied` carries the saved version and\nthe values read back after execution; `failed` = the executor itself failed (timeout, crash),\n`message` says why. `running` = another request is executing it; fetch again later.",
+      "properties": {
+        "fidelity": {
+          "anyOf": [
+            {
+              "enum": [
+                "clean",
+                "lossy",
+                "unchecked"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fidelity"
+        },
+        "latest_version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Version"
+        },
+        "lost": {
+          "items": {
+            "$ref": "#/$defs/OfficeLost"
+          },
+          "title": "Lost",
+          "type": "array"
+        },
+        "message": {
+          "default": "",
+          "title": "Message",
+          "type": "string"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Problems",
+          "type": "array"
+        },
+        "readback": {
+          "default": "",
+          "title": "Readback",
+          "type": "string"
+        },
+        "refreshable": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Refreshable",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "running",
+            "applied",
+            "already",
+            "conflict",
+            "invalid",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "OfficeExecOut",
+      "type": "object"
+    },
+    "OfficeExecRequest": {
+      "additionalProperties": false,
+      "description": "用户在卡片上批准了助手的一次 `office_propose`，\n交给**服务端**执行（`POST …/office/{id}/assistant/execute`，\n设计 §4.4）：只传是哪次提议（消息 + 调用编号），改法和文件都由服务端从库里取，浏览器不经手字节。\n`locale` 是回执文字（读回、问题清单）用的界面语言。",
+      "properties": {
+        "call_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Call Id",
+          "type": "string"
+        },
+        "locale": {
+          "default": "zh-CN",
+          "maxLength": 20,
+          "title": "Locale",
+          "type": "string"
+        },
+        "message_id": {
+          "format": "uuid",
+          "title": "Message Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "message_id",
+        "call_id"
+      ],
+      "title": "OfficeExecRequest",
+      "type": "object"
+    },
+    "OfficeFidelityItem": {
+      "additionalProperties": false,
+      "description": "转换器的还原度报告里的一条：什么东西、在哪（工作表 / 段落）、几处。",
+      "properties": {
+        "count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Count"
+        },
+        "feature": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Feature",
+          "type": "string"
+        },
+        "where": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Where"
+        }
+      },
+      "required": [
+        "feature"
+      ],
+      "title": "OfficeFidelityItem",
+      "type": "object"
+    },
+    "OfficeFileEvent": {
+      "description": "`GET /files/{id}/events` 的一条（SSE `data:`）。`type`：\n`hello` 连上时的现状、`version` 存了新的一版（或同一版被改写：`updated_at` 变了）、\n`presence` 在场的人变了。`version` 类带 `version` / `actor_*` / `source` / `note` / `at`。",
+      "properties": {
+        "actor_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actor Id"
+        },
+        "actor_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actor Name"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "people": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/OfficePerson"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "People"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "type": {
+          "enum": [
+            "hello",
+            "version",
+            "presence"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Updated At"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "OfficeFileEvent",
+      "type": "object"
+    },
+    "OfficeLossy": {
+      "additionalProperties": false,
+      "description": "打开时扫出来的、标准 Office 留不住的东西（宏、SmartArt、嵌入对象……）：保存会丢掉它们。\n扫描在浏览器里做（我们自己的扫描，不靠转换器的报告），这里只存形状。",
+      "properties": {
+        "feature": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Feature",
+          "type": "string"
+        },
+        "parts": {
+          "items": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "title": "Parts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "feature"
+      ],
+      "title": "OfficeLossy",
+      "type": "object"
+    },
+    "OfficeLost": {
+      "additionalProperties": false,
+      "description": "Something present before that is gone (or reduced) in the new version after a dry run /\nexecution, although the proposal did not ask to delete it. `kind` is a stable kind name\n(chart, conditional_format_x14, tracked_change…), `where` is the location (a sheet, slide 2,\nthe body, the whole file), `text` is one sentence for the user.",
+      "properties": {
+        "after": {
+          "minimum": 0,
+          "title": "After",
+          "type": "integer"
+        },
+        "before": {
+          "minimum": 0,
+          "title": "Before",
+          "type": "integer"
+        },
+        "kind": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Kind",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 300,
+          "title": "Text",
+          "type": "string"
+        },
+        "where": {
+          "maxLength": 200,
+          "title": "Where",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "where",
+        "before",
+        "after",
+        "text"
+      ],
+      "title": "OfficeLost",
+      "type": "object"
+    },
+    "OfficePerson": {
+      "description": "推送里的一个在场者（一个页签一个；同一个人开着两个页签是两条）。",
+      "properties": {
+        "actor_id": {
+          "title": "Actor Id",
+          "type": "string"
+        },
+        "client_id": {
+          "title": "Client Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "user",
+            "assistant"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "mine": {
+          "default": false,
+          "title": "Mine",
+          "type": "boolean"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "position": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OfficePosition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "client_id",
+        "actor_id",
+        "name",
+        "kind"
+      ],
+      "title": "OfficePerson",
+      "type": "object"
+    },
+    "OfficePosition": {
+      "additionalProperties": false,
+      "description": "在场的人正在看哪里（粗粒度，设计 §2）：表格 = 表 + 区域，文档 = 段落，演示 = 页，\nMarkdown = 行。\n只是线索：浏览器报的，别的页签据此“跳过去”，不当作任何判断的依据。",
+      "properties": {
+        "line": {
+          "anyOf": [
+            {
+              "maximum": 1000000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page"
+        },
+        "paragraph": {
+          "anyOf": [
+            {
+              "maximum": 1000000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Paragraph"
+        },
+        "range": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9:$]{1,40}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Range"
+        },
+        "sheet": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sheet"
+        }
+      },
+      "title": "OfficePosition",
+      "type": "object"
+    },
+    "OfficePresenceIn": {
+      "additionalProperties": false,
+      "description": "`PUT /files/{id}/presence`：这个页签现在在看哪里（`null` = 没选中东西）。",
+      "properties": {
+        "client_id": {
+          "pattern": "^[A-Za-z0-9-]{8,64}$",
+          "title": "Client Id",
+          "type": "string"
+        },
+        "position": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OfficePosition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "client_id"
+      ],
+      "title": "OfficePresenceIn",
+      "type": "object"
+    },
+    "OfficePresentUser": {
+      "description": "存某一版时还开着这份文件的人（存的人自己不算；AI 执行时 `kind = assistant`）。",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "default": "user",
+          "enum": [
+            "user",
+            "assistant"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "OfficePresentUser",
+      "type": "object"
+    },
+    "OfficeReport": {
+      "additionalProperties": false,
+      "properties": {
+        "dropped": {
+          "items": {
+            "$ref": "#/$defs/OfficeFidelityItem"
+          },
+          "title": "Dropped",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/OfficeFidelityItem"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "title": "OfficeReport",
+      "type": "object"
+    },
+    "OfficeSaveMeta": {
+      "additionalProperties": false,
+      "description": "保存一版（`PUT …/office/{id}`，multipart 的 `meta` 字段），同 HTML 编辑模式的规矩：\n`base_version` 不是最新一版 409；同一个 `edit_id` 再存 = 改写它上一次存出来的那一版，\n不叠新版本。",
+      "properties": {
+        "base_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Sha256"
+        },
+        "base_version": {
+          "minimum": 1,
+          "title": "Base Version",
+          "type": "integer"
+        },
+        "edit_id": {
+          "pattern": "^[A-Za-z0-9-]{8,64}$",
+          "title": "Edit Id",
+          "type": "string"
+        },
+        "lossy": {
+          "items": {
+            "$ref": "#/$defs/OfficeLossy"
+          },
+          "title": "Lossy",
+          "type": "array"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Note",
+          "type": "string"
+        },
+        "report": {
+          "$ref": "#/$defs/OfficeReport"
+        },
+        "saved_as": {
+          "default": "patch",
+          "enum": [
+            "original",
+            "patch",
+            "rewrite",
+            "new"
+          ],
+          "title": "Saved As",
+          "type": "string"
+        }
+      },
+      "required": [
+        "base_version",
+        "edit_id"
+      ],
+      "title": "OfficeSaveMeta",
+      "type": "object"
+    },
+    "PageGallery": {
+      "description": "模板库的预览素材：内置分析模板的骨架、内置组件的例子。都是平台写的数据，不含任何查询结果。",
+      "properties": {
+        "examples": {
+          "items": {
+            "$ref": "#/$defs/PageGalleryExample"
+          },
+          "title": "Examples",
+          "type": "array"
+        },
+        "templates": {
+          "items": {
+            "$ref": "#/$defs/PageGalleryTemplate"
+          },
+          "title": "Templates",
+          "type": "array"
+        }
+      },
+      "required": [
+        "templates",
+        "examples"
+      ],
+      "title": "PageGallery",
+      "type": "object"
+    },
+    "PageGalleryExample": {
+      "description": "一个内置组件的例子（查询声明 + 组件标签的片段），模板库的组件页签拿它预览。",
+      "properties": {
+        "example": {
+          "title": "Example",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "example"
+      ],
+      "title": "PageGalleryExample",
+      "type": "object"
+    },
+    "PageGalleryTemplate": {
+      "description": "模板库里的一个内置分析模板：方法、步骤、组件，加整页骨架\n（预览用，根元素风格是占位 STYLE_ID）。",
+      "properties": {
+        "components": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Components",
+          "type": "array"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "html": {
+          "title": "Html",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "method": {
+          "title": "Method",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Steps",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "method",
+        "steps",
+        "components",
+        "html"
+      ],
+      "title": "PageGalleryTemplate",
+      "type": "object"
+    },
+    "PageOrigin": {
+      "additionalProperties": false,
+      "description": "副本取自哪个平台对象。只是“取自哪里”：读它、发布回去的权限照旧由平台判。",
+      "properties": {
+        "code": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        },
+        "kind": {
+          "const": "dataapp",
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "space_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Space Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "space_id",
+        "kind",
+        "code",
+        "name"
+      ],
+      "title": "PageOrigin",
+      "type": "object"
+    },
+    "PageSaved": {
+      "additionalProperties": false,
+      "description": "一份 HTML 产物存到了平台的哪个数据应用（用户点「保存到平台」后浏览器回报）。\n只是界面上的记号：写进平台走浏览器里现成的报表应用 / 草稿那条路，权限照旧由平台判。",
+      "properties": {
+        "code": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        },
+        "kind": {
+          "const": "dataapp",
+          "default": "dataapp",
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "saved_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Saved At"
+        },
+        "space_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Space Id",
+          "type": "string"
+        },
+        "state": {
+          "default": "live",
+          "enum": [
+            "live",
+            "draft",
+            "request"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "space_id",
+        "code",
+        "name",
+        "version"
+      ],
+      "title": "PageSaved",
+      "type": "object"
+    },
+    "PageTemplateCreate": {
+      "description": "把对话里一份 HTML 页面另存成我的模板：只认会话 + 产物，\n内容按库里最新一版（不信浏览器传来的页面）。",
+      "properties": {
+        "artifact_id": {
+          "format": "uuid",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Description",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "session_id": {
+          "format": "uuid",
+          "title": "Session Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "artifact_id",
+        "name"
+      ],
+      "title": "PageTemplateCreate",
+      "type": "object"
+    },
+    "PageTemplateOut": {
+      "description": "我的模板：骨架（版式 + 组件标签 + 查询结构，风格是占位 STYLE_ID），没有任何查询结果。",
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "html": {
+          "title": "Html",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "html",
+        "created_at"
+      ],
+      "title": "PageTemplateOut",
+      "type": "object"
+    },
+    "PromptBuiltin": {
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "text"
+      ],
+      "title": "PromptBuiltin",
+      "type": "object"
+    },
+    "PromptPreview": {
+      "description": "有效提示词预览：内置层 + 租户层 + 运行时层（不含个人层，那是每个人自己的）。",
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "PromptPreview",
+      "type": "object"
+    },
+    "PromptRollback": {
+      "additionalProperties": false,
+      "description": "回滚 = 把旧版的正文存成新的一版，历史不丢。",
+      "properties": {
+        "note": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Note",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "note"
+      ],
+      "title": "PromptRollback",
+      "type": "object"
+    },
+    "PromptSave": {
+      "additionalProperties": false,
+      "description": "租户层保存必须写变更说明；个人层不需要。",
+      "properties": {
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "body"
+      ],
+      "title": "PromptSave",
+      "type": "object"
+    },
+    "PromptState": {
+      "description": "某一层提示词的当前版本。`version = 0` 表示还没保存过（正文为空）。",
+      "properties": {
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "created_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Created At"
+        },
+        "created_by": {
+          "title": "Created By",
+          "type": "string"
+        },
+        "limit": {
+          "description": "正文的字符上限（服务端强制）",
+          "title": "Limit",
+          "type": "integer"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "body",
+        "note",
+        "created_by",
+        "created_at",
+        "limit"
+      ],
+      "title": "PromptState",
+      "type": "object"
+    },
+    "SessionContext": {
+      "description": "上下文用了多少：`used_tokens` 是最近一次请求的整个输入（它就是当前上下文的大小）。",
+      "properties": {
+        "compacted": {
+          "title": "Compacted",
+          "type": "boolean"
+        },
+        "kept_from": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kept From"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Summary"
+        },
+        "usage_total": {
+          "$ref": "#/$defs/UsageTotal"
+        },
+        "used_tokens": {
+          "title": "Used Tokens",
+          "type": "integer"
+        },
+        "window": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Window"
+        }
+      },
+      "required": [
+        "used_tokens",
+        "window",
+        "compacted"
+      ],
+      "title": "SessionContext",
+      "type": "object"
+    },
+    "SessionCreate": {
+      "additionalProperties": false,
+      "properties": {
+        "space_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Space Id"
+        }
+      },
+      "title": "SessionCreate",
+      "type": "object"
+    },
+    "SessionDetail": {
+      "properties": {
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/MessageOut"
+          },
+          "title": "Messages",
+          "type": "array"
+        },
+        "session": {
+          "$ref": "#/$defs/SessionOut"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Summary"
+        },
+        "usage_total": {
+          "$ref": "#/$defs/UsageTotal"
+        }
+      },
+      "required": [
+        "session",
+        "messages"
+      ],
+      "title": "SessionDetail",
+      "type": "object"
+    },
+    "SessionOut": {
+      "properties": {
+        "archived": {
+          "title": "Archived",
+          "type": "boolean"
+        },
+        "compacted_through": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Compacted Through"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "generating": {
+          "default": false,
+          "title": "Generating",
+          "type": "boolean"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "last_message_at": {
+          "format": "date-time",
+          "title": "Last Message At",
+          "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "enum": [
+                "office_mcp",
+                "mcp"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Origin"
+        },
+        "space_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Space Id"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "title_source": {
+          "enum": [
+            "auto",
+            "user"
+          ],
+          "title": "Title Source",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "title_source",
+        "space_id",
+        "archived",
+        "created_at",
+        "updated_at",
+        "last_message_at"
+      ],
+      "title": "SessionOut",
+      "type": "object"
+    },
+    "SessionPatch": {
+      "additionalProperties": false,
+      "description": "改名和归档至少给一个。",
+      "properties": {
+        "archived": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Archived"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        }
+      },
+      "title": "SessionPatch",
+      "type": "object"
+    },
+    "ShareArtifactRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "format": "uuid",
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "token": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Token",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        }
+      },
+      "required": [
+        "token",
+        "artifact_id"
+      ],
+      "title": "ShareArtifactRequest",
+      "type": "object"
+    },
+    "ShareCreate": {
+      "additionalProperties": false,
+      "description": "分享一段对话（截至 `message_id`，缺省 = 当前分支的最后一条）或一份产物的某个版本。",
+      "properties": {
+        "artifact_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Artifact Id"
+        },
+        "artifact_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Artifact Version"
+        },
+        "hide_author": {
+          "default": false,
+          "title": "Hide Author",
+          "type": "boolean"
+        },
+        "kind": {
+          "enum": [
+            "conversation",
+            "artifact"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "message_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message Id"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "ShareCreate",
+      "type": "object"
+    },
+    "ShareCreated": {
+      "description": "令牌只在创建时返回这一次，库里只存它的 sha256。",
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "token": {
+          "title": "Token",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "token",
+        "created_at"
+      ],
+      "title": "ShareCreated",
+      "type": "object"
+    },
+    "ShareOpen": {
+      "additionalProperties": false,
+      "description": "令牌放请求体里，不进路径：免得进反向代理的访问日志。",
+      "properties": {
+        "token": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Token",
+          "type": "string"
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "title": "ShareOpen",
+      "type": "object"
+    },
+    "ShareOut": {
+      "properties": {
+        "artifact_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Artifact Id"
+        },
+        "artifact_version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Artifact Version"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "hide_author": {
+          "default": false,
+          "title": "Hide Author",
+          "type": "boolean"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "conversation",
+            "artifact"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "last_opened_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Opened At"
+        },
+        "open_count": {
+          "title": "Open Count",
+          "type": "integer"
+        },
+        "revoked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Revoked At"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "created_at",
+        "revoked_at",
+        "artifact_id",
+        "artifact_version",
+        "open_count",
+        "last_opened_at"
+      ],
+      "title": "ShareOut",
+      "type": "object"
+    },
+    "SharedArtifact": {
+      "description": "产物分享打开时的摘要；内容要另用 `POST /shares/artifact` 取。",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "report",
+            "html",
+            "svg",
+            "mermaid"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "version"
+      ],
+      "title": "SharedArtifact",
+      "type": "object"
+    },
+    "SharedArtifactContent": {
+      "properties": {
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "report",
+            "html",
+            "svg",
+            "mermaid"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "text_removed": {
+          "title": "Text Removed",
+          "type": "boolean"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "version",
+        "content",
+        "text_removed"
+      ],
+      "title": "SharedArtifactContent",
+      "type": "object"
+    },
+    "SharedView": {
+      "description": "打开分享看到的东西。`show_text` 为假时，所有文字部件和产物正文都已经在服务端去掉。",
+      "properties": {
+        "artifact": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SharedArtifact"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "author_name": {
+          "title": "Author Name",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "conversation",
+            "artifact"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/MessageOut"
+          },
+          "title": "Messages",
+          "type": "array"
+        },
+        "show_text": {
+          "title": "Show Text",
+          "type": "boolean"
+        },
+        "text_written_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Text Written At"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "title",
+        "author_name",
+        "created_at",
+        "text_written_at",
+        "show_text",
+        "messages"
+      ],
+      "title": "SharedView",
+      "type": "object"
+    },
+    "SkillCreate": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "default": "skill",
+          "enum": [
+            "skill",
+            "template"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "markdown": {
+          "description": "SKILL.md 全文",
+          "maxLength": 60000,
+          "title": "Markdown",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Note",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "tenant",
+            "user"
+          ],
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scope",
+        "markdown"
+      ],
+      "title": "SkillCreate",
+      "type": "object"
+    },
+    "SkillDetail": {
+      "properties": {
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "created_by": {
+          "title": "Created By",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "default": "skill",
+          "enum": [
+            "skill",
+            "template"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "markdown": {
+          "description": "导出同一格式的 SKILL.md 全文",
+          "title": "Markdown",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "tenant",
+            "user"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "scope",
+        "name",
+        "description",
+        "enabled",
+        "version",
+        "updated_at",
+        "body",
+        "markdown",
+        "note",
+        "created_by"
+      ],
+      "title": "SkillDetail",
+      "type": "object"
+    },
+    "SkillEnable": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "title": "SkillEnable",
+      "type": "object"
+    },
+    "SkillRollback": {
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Note",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "title": "SkillRollback",
+      "type": "object"
+    },
+    "SkillSummary": {
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "default": "skill",
+          "enum": [
+            "skill",
+            "template"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "tenant",
+            "user"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "scope",
+        "name",
+        "description",
+        "enabled",
+        "version",
+        "updated_at"
+      ],
+      "title": "SkillSummary",
+      "type": "object"
+    },
+    "SkillUpdate": {
+      "additionalProperties": false,
+      "description": "存成新的一版；名称不能改。",
+      "properties": {
+        "markdown": {
+          "maxLength": 60000,
+          "title": "Markdown",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "markdown"
+      ],
+      "title": "SkillUpdate",
+      "type": "object"
+    },
+    "SkillVersionDetail": {
+      "properties": {
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "created_by": {
+          "title": "Created By",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "markdown": {
+          "title": "Markdown",
+          "type": "string"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "description",
+        "note",
+        "created_by",
+        "created_at",
+        "body",
+        "markdown"
+      ],
+      "title": "SkillVersionDetail",
+      "type": "object"
+    },
+    "SkillVersionOut": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "created_by": {
+          "title": "Created By",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "version",
+        "description",
+        "note",
+        "created_by",
+        "created_at"
+      ],
+      "title": "SkillVersionOut",
+      "type": "object"
+    },
+    "StandardChart": {
+      "additionalProperties": false,
+      "description": "Standard chart: `column` = vertical bars, `bar` = horizontal bars.",
+      "properties": {
+        "series_by": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dimension member that splits the data into series",
+          "title": "Series By"
+        },
+        "style": {
+          "$ref": "#/$defs/ChartStyle"
+        },
+        "subtitle": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subtitle"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "type": {
+          "enum": [
+            "column",
+            "bar",
+            "line",
+            "area",
+            "scatter",
+            "combo",
+            "pie",
+            "funnel",
+            "big_number",
+            "table"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "default": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "x": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Dimension member for the category / time axis",
+          "title": "X"
+        },
+        "y": {
+          "items": {
+            "$ref": "#/$defs/YSeries"
+          },
+          "title": "Y",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "StandardChart",
+      "type": "object"
+    },
+    "TenantSettings": {
+      "description": "租户级设置。`retention_days` 为空 = 永久保留。",
+      "properties": {
+        "auto_apply": {
+          "description": "允许用户打开“自动执行”：助手提议的改动一到就自动批准、写进用户自己的草稿。这只是界面上的开关，不是安全边界——写入永远是用户的浏览器用用户自己的令牌做的",
+          "title": "Auto Apply",
+          "type": "boolean"
+        },
+        "compliance_hold": {
+          "description": "打开后用户“删除”会话只是对本人隐藏，仍保留到保留期结束",
+          "title": "Compliance Hold",
+          "type": "boolean"
+        },
+        "max_tool_rounds": {
+          "description": "一轮回答里大模型最多请求几次（兜底上限，防失控）",
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Max Tool Rounds",
+          "type": "integer"
+        },
+        "memory_enabled": {
+          "default": true,
+          "description": "个人记忆：关了不装载、不提议，已有的记忆保留（用户仍能在设置页看、改、删）",
+          "title": "Memory Enabled",
+          "type": "boolean"
+        },
+        "page_sources": {
+          "description": "HTML 页面的可信来源：页面可以从这些主机加载脚本、样式、字体（流量走用户自己的浏览器）。名单里的主机能收到页面发出的请求，只放静态资源 CDN；空 = 只用平台托管的库",
+          "items": {
+            "type": "string"
+          },
+          "title": "Page Sources",
+          "type": "array"
+        },
+        "retention_days": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Retention Days"
+        }
+      },
+      "required": [
+        "max_tool_rounds",
+        "retention_days",
+        "compliance_hold",
+        "auto_apply"
+      ],
+      "title": "TenantSettings",
+      "type": "object"
+    },
+    "TenantSettingsPatch": {
+      "additionalProperties": false,
+      "description": "只改给出的字段；`retention_days` 显式给 null = 永久保留。",
+      "properties": {
+        "auto_apply": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Auto Apply"
+        },
+        "compliance_hold": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Compliance Hold"
+        },
+        "max_tool_rounds": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Tool Rounds"
+        },
+        "memory_enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Memory Enabled"
+        },
+        "page_sources": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page Sources"
+        },
+        "retention_days": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Retention Days"
+        }
+      },
+      "title": "TenantSettingsPatch",
+      "type": "object"
+    },
+    "ThinkingOption": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "ThinkingOption",
+      "type": "object"
+    },
+    "ToolStat": {
+      "description": "一个工具在一段时间里的调用与失败（管理员用量页的「工具调用」）。只有计数，没有会话内容。",
+      "properties": {
+        "calls": {
+          "title": "Calls",
+          "type": "integer"
+        },
+        "classes": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Classes",
+          "type": "object"
+        },
+        "failures": {
+          "title": "Failures",
+          "type": "integer"
+        },
+        "tool": {
+          "title": "Tool",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool",
+        "calls",
+        "failures",
+        "classes"
+      ],
+      "title": "ToolStat",
+      "type": "object"
+    },
+    "UsageTotal": {
+      "description": "会话里所有分支的用量合计（重新生成、编辑前的回答也花了）；`cost` 只在每一轮都有费用、\n且币种相同时给（十进制字符串），否则为 null。",
+      "properties": {
+        "cost": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost"
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Currency"
+        },
+        "input_tokens": {
+          "default": 0,
+          "title": "Input Tokens",
+          "type": "integer"
+        },
+        "output_tokens": {
+          "default": 0,
+          "title": "Output Tokens",
+          "type": "integer"
+        }
+      },
+      "title": "UsageTotal",
+      "type": "object"
+    },
+    "WorkSave": {
+      "additionalProperties": false,
+      "properties": {
+        "bindings": {
+          "items": {
+            "$ref": "#/$defs/MemoryBinding"
+          },
+          "title": "Bindings",
+          "type": "array"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Note",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "body"
+      ],
+      "title": "WorkSave",
+      "type": "object"
+    },
+    "YSeries": {
+      "additionalProperties": false,
+      "properties": {
+        "axis": {
+          "default": "left",
+          "enum": [
+            "left",
+            "right"
+          ],
+          "title": "Axis",
+          "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "bar",
+                "line"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "combo only: draw this series as bar or line",
+          "title": "Kind"
+        },
+        "member": {
+          "description": "Measure member, `view.measure`",
+          "maxLength": 200,
+          "title": "Member",
+          "type": "string"
+        },
+        "stack": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Series with the same stack name are stacked",
+          "title": "Stack"
+        }
+      },
+      "required": [
+        "member"
+      ],
+      "title": "ChartYSeries",
+      "type": "object"
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "description": "由 assistant/scripts/export_schema.py 自动生成，请勿手改",
+  "properties": {
+    "AccessLogOut": {
+      "$ref": "#/$defs/AccessLogOut"
+    },
+    "AdminFeedbackRow": {
+      "$ref": "#/$defs/AdminFeedbackRow"
+    },
+    "AdminSessionDetail": {
+      "$ref": "#/$defs/AdminSessionDetail"
+    },
+    "AdminSessionOut": {
+      "$ref": "#/$defs/AdminSessionOut"
+    },
+    "ArtifactDetail": {
+      "$ref": "#/$defs/ArtifactDetail"
+    },
+    "ArtifactPublishCheck": {
+      "$ref": "#/$defs/ArtifactPublishCheck"
+    },
+    "ArtifactSavedRequest": {
+      "$ref": "#/$defs/ArtifactSavedRequest"
+    },
+    "ArtifactSummary": {
+      "$ref": "#/$defs/ArtifactSummary"
+    },
+    "ArtifactVersionOut": {
+      "$ref": "#/$defs/ArtifactVersionOut"
+    },
+    "AttachmentMeta": {
+      "$ref": "#/$defs/AttachmentMeta"
+    },
+    "CapabilityOut": {
+      "$ref": "#/$defs/CapabilityOut"
+    },
+    "CapabilityPut": {
+      "$ref": "#/$defs/CapabilityPut"
+    },
+    "ChartStyle": {
+      "$ref": "#/$defs/ChartStyle"
+    },
+    "ChartYSeries": {
+      "$ref": "#/$defs/ChartYSeries"
+    },
+    "ChatContextItem": {
+      "$ref": "#/$defs/ChatContextItem"
+    },
+    "ChatOptions": {
+      "$ref": "#/$defs/ChatOptions"
+    },
+    "ChatRequest": {
+      "$ref": "#/$defs/ChatRequest"
+    },
+    "CompactRequest": {
+      "$ref": "#/$defs/CompactRequest"
+    },
+    "ComponentApplied": {
+      "$ref": "#/$defs/ComponentApplied"
+    },
+    "ComponentApply": {
+      "$ref": "#/$defs/ComponentApply"
+    },
+    "ComponentOut": {
+      "$ref": "#/$defs/ComponentOut"
+    },
+    "ComponentPreview": {
+      "$ref": "#/$defs/ComponentPreview"
+    },
+    "ConfigAuditOut": {
+      "$ref": "#/$defs/ConfigAuditOut"
+    },
+    "CustomChart": {
+      "$ref": "#/$defs/CustomChart"
+    },
+    "DatabaseMigrateOut": {
+      "$ref": "#/$defs/DatabaseMigrateOut"
+    },
+    "DatabaseMigrateRequest": {
+      "$ref": "#/$defs/DatabaseMigrateRequest"
+    },
+    "DatabaseResetRequest": {
+      "$ref": "#/$defs/DatabaseResetRequest"
+    },
+    "DatabaseStatus": {
+      "$ref": "#/$defs/DatabaseStatus"
+    },
+    "DatabaseTable": {
+      "$ref": "#/$defs/DatabaseTable"
+    },
+    "DatabaseTestOut": {
+      "$ref": "#/$defs/DatabaseTestOut"
+    },
+    "DatabaseTestRequest": {
+      "$ref": "#/$defs/DatabaseTestRequest"
+    },
+    "ErrorLogEntry": {
+      "$ref": "#/$defs/ErrorLogEntry"
+    },
+    "EvalCaseOut": {
+      "$ref": "#/$defs/EvalCaseOut"
+    },
+    "EvalCaseResult": {
+      "$ref": "#/$defs/EvalCaseResult"
+    },
+    "EvalCaseSave": {
+      "$ref": "#/$defs/EvalCaseSave"
+    },
+    "EvalRunOut": {
+      "$ref": "#/$defs/EvalRunOut"
+    },
+    "EvalRunStart": {
+      "$ref": "#/$defs/EvalRunStart"
+    },
+    "FeedbackOut": {
+      "$ref": "#/$defs/FeedbackOut"
+    },
+    "FeedbackSave": {
+      "$ref": "#/$defs/FeedbackSave"
+    },
+    "FileCreateMeta": {
+      "$ref": "#/$defs/FileCreateMeta"
+    },
+    "FileSummary": {
+      "$ref": "#/$defs/FileSummary"
+    },
+    "GeneralSave": {
+      "$ref": "#/$defs/GeneralSave"
+    },
+    "HeadSet": {
+      "$ref": "#/$defs/HeadSet"
+    },
+    "MemberMemorySummary": {
+      "$ref": "#/$defs/MemberMemorySummary"
+    },
+    "MemoryApplied": {
+      "$ref": "#/$defs/MemoryApplied"
+    },
+    "MemoryApply": {
+      "$ref": "#/$defs/MemoryApply"
+    },
+    "MemoryBinding": {
+      "$ref": "#/$defs/MemoryBinding"
+    },
+    "MemoryEnabledPut": {
+      "$ref": "#/$defs/MemoryEnabledPut"
+    },
+    "MemoryList": {
+      "$ref": "#/$defs/MemoryList"
+    },
+    "MemoryNotice": {
+      "$ref": "#/$defs/MemoryNotice"
+    },
+    "MemoryOut": {
+      "$ref": "#/$defs/MemoryOut"
+    },
+    "MemoryRollback": {
+      "$ref": "#/$defs/MemoryRollback"
+    },
+    "MemorySource": {
+      "$ref": "#/$defs/MemorySource"
+    },
+    "MemoryVersionOut": {
+      "$ref": "#/$defs/MemoryVersionOut"
+    },
+    "MenuItem": {
+      "$ref": "#/$defs/MenuItem"
+    },
+    "MessageOut": {
+      "$ref": "#/$defs/MessageOut"
+    },
+    "ModelChoice": {
+      "$ref": "#/$defs/ModelChoice"
+    },
+    "ModelSettingOut": {
+      "$ref": "#/$defs/ModelSettingOut"
+    },
+    "ModelSettingPut": {
+      "$ref": "#/$defs/ModelSettingPut"
+    },
+    "MyArtifact": {
+      "$ref": "#/$defs/MyArtifact"
+    },
+    "OfficeBridgeClaim": {
+      "$ref": "#/$defs/OfficeBridgeClaim"
+    },
+    "OfficeBridgeCommand": {
+      "$ref": "#/$defs/OfficeBridgeCommand"
+    },
+    "OfficeBridgePoll": {
+      "$ref": "#/$defs/OfficeBridgePoll"
+    },
+    "OfficeBridgePollOut": {
+      "$ref": "#/$defs/OfficeBridgePollOut"
+    },
+    "OfficeBridgeResult": {
+      "$ref": "#/$defs/OfficeBridgeResult"
+    },
+    "OfficeContent": {
+      "$ref": "#/$defs/OfficeContent"
+    },
+    "OfficeCreateMeta": {
+      "$ref": "#/$defs/OfficeCreateMeta"
+    },
+    "OfficeDryRunOut": {
+      "$ref": "#/$defs/OfficeDryRunOut"
+    },
+    "OfficeExecOut": {
+      "$ref": "#/$defs/OfficeExecOut"
+    },
+    "OfficeExecRequest": {
+      "$ref": "#/$defs/OfficeExecRequest"
+    },
+    "OfficeFileEvent": {
+      "$ref": "#/$defs/OfficeFileEvent"
+    },
+    "OfficePresenceIn": {
+      "$ref": "#/$defs/OfficePresenceIn"
+    },
+    "OfficeSaveMeta": {
+      "$ref": "#/$defs/OfficeSaveMeta"
+    },
+    "PageGallery": {
+      "$ref": "#/$defs/PageGallery"
+    },
+    "PageTemplateCreate": {
+      "$ref": "#/$defs/PageTemplateCreate"
+    },
+    "PageTemplateOut": {
+      "$ref": "#/$defs/PageTemplateOut"
+    },
+    "PromptBuiltin": {
+      "$ref": "#/$defs/PromptBuiltin"
+    },
+    "PromptPreview": {
+      "$ref": "#/$defs/PromptPreview"
+    },
+    "PromptRollback": {
+      "$ref": "#/$defs/PromptRollback"
+    },
+    "PromptSave": {
+      "$ref": "#/$defs/PromptSave"
+    },
+    "PromptState": {
+      "$ref": "#/$defs/PromptState"
+    },
+    "SessionContext": {
+      "$ref": "#/$defs/SessionContext"
+    },
+    "SessionCreate": {
+      "$ref": "#/$defs/SessionCreate"
+    },
+    "SessionDetail": {
+      "$ref": "#/$defs/SessionDetail"
+    },
+    "SessionOut": {
+      "$ref": "#/$defs/SessionOut"
+    },
+    "SessionPatch": {
+      "$ref": "#/$defs/SessionPatch"
+    },
+    "ShareArtifactRequest": {
+      "$ref": "#/$defs/ShareArtifactRequest"
+    },
+    "ShareCreate": {
+      "$ref": "#/$defs/ShareCreate"
+    },
+    "ShareCreated": {
+      "$ref": "#/$defs/ShareCreated"
+    },
+    "ShareOpen": {
+      "$ref": "#/$defs/ShareOpen"
+    },
+    "ShareOut": {
+      "$ref": "#/$defs/ShareOut"
+    },
+    "SharedArtifact": {
+      "$ref": "#/$defs/SharedArtifact"
+    },
+    "SharedArtifactContent": {
+      "$ref": "#/$defs/SharedArtifactContent"
+    },
+    "SharedView": {
+      "$ref": "#/$defs/SharedView"
+    },
+    "SkillCreate": {
+      "$ref": "#/$defs/SkillCreate"
+    },
+    "SkillDetail": {
+      "$ref": "#/$defs/SkillDetail"
+    },
+    "SkillEnable": {
+      "$ref": "#/$defs/SkillEnable"
+    },
+    "SkillRollback": {
+      "$ref": "#/$defs/SkillRollback"
+    },
+    "SkillSummary": {
+      "$ref": "#/$defs/SkillSummary"
+    },
+    "SkillUpdate": {
+      "$ref": "#/$defs/SkillUpdate"
+    },
+    "SkillVersionDetail": {
+      "$ref": "#/$defs/SkillVersionDetail"
+    },
+    "SkillVersionOut": {
+      "$ref": "#/$defs/SkillVersionOut"
+    },
+    "StandardChart": {
+      "$ref": "#/$defs/StandardChart"
+    },
+    "TenantSettings": {
+      "$ref": "#/$defs/TenantSettings"
+    },
+    "TenantSettingsPatch": {
+      "$ref": "#/$defs/TenantSettingsPatch"
+    },
+    "ToolStat": {
+      "$ref": "#/$defs/ToolStat"
+    },
+    "WorkSave": {
+      "$ref": "#/$defs/WorkSave"
+    }
+  },
+  "title": "ShuziAssistantContracts",
+  "type": "object"
+}

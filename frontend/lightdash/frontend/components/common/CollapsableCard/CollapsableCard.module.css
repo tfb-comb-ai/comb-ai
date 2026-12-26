@@ -1,0 +1,45 @@
+.inactiveCardHeading {
+    cursor: not-allowed;
+}
+
+.activeCardHeading {
+    cursor: pointer;
+}
+
+.activeCardHeading:hover {
+    background-color: color-mix(
+        in srgb,
+        var(--mantine-color-ldGray-1) 50%,
+        transparent
+    );
+}
+
+.leftHeader {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.title {
+    flex-shrink: 0;
+}
+
+.headerElement {
+    min-width: 0;
+}
+
+.rightHeaderElement {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-left: auto;
+    justify-content: flex-end;
+}
+
+.disabledButton {
+    cursor: not-allowed;
+    opacity: 0.5;
+    background-color: transparent;
+}
+
+.disabledButton:hover {
+    background-color: transparent;
+}

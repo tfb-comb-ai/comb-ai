@@ -1,0 +1,26 @@
+// @ts-nocheck
+// SHUZI-I18N:
+import { BiText as ShuziBiText } from "@/lightdash/adapter/i18n";
+import { type DataAppVizField } from '@lightdash/common';
+import { Box, Group, Text } from '@mantine/core';
+import { type FC } from 'react';
+import DataAppVizFieldTypeBadge from './DataAppVizFieldTypeBadge';
+
+
+const DataAppVizFieldsList: FC<{ fields: DataAppVizField[] }> = ({
+    fields,
+}) => (
+    <Box>
+        <Text fz={12} fw={600} c="ldGray.6" mb={4}> <ShuziBiText i18nKey="lightdash:ui_fields_7949e6be" /> </Text>
+        <Group gap="sm">
+            {fields.map((field) => (
+                <Group key={field.name} gap={4} wrap="nowrap">
+                    <DataAppVizFieldTypeBadge type={field.type} />
+                    <Text fz="sm">{field.label}</Text>
+                </Group>
+            ))}
+        </Group>
+    </Box>
+);
+
+export default DataAppVizFieldsList;

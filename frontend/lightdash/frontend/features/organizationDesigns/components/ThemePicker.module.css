@@ -1,0 +1,59 @@
+.dropdown {
+    font-family: var(--mantine-font-family);
+    padding: var(--mantine-spacing-xs) 0;
+}
+
+
+
+.option :global(.mantine-Menu-itemLabel),
+.option :global(.mantine-Menu-itemLabel) {
+    display: block;
+    min-width: 0;
+}
+
+
+
+
+.triggerWrap {
+    white-space: normal;
+    font-family: var(--mantine-font-family);
+}
+
+.swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    background: linear-gradient(
+        135deg,
+        var(--mantine-color-ldGray-3),
+        var(--mantine-color-ldGray-5)
+    );
+}
+
+
+
+
+.compactTrigger {
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+.compactTrigger[data-selected='true'] {
+    @mixin light {
+        color: var(--mantine-color-ldGray-9);
+        background-color: var(--mantine-color-ldGray-1);
+    }
+    @mixin dark {
+        color: var(--mantine-color-ldGray-8);
+        background-color: var(--mantine-color-ldDark-4);
+    }
+}
+
+.compactPrefix {
+    @mixin light {
+        color: var(--mantine-color-ldGray-7);
+    }
+    @mixin dark {
+        color: var(--mantine-color-ldGray-6);
+    }
+}

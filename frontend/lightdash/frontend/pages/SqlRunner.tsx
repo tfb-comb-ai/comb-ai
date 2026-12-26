@@ -1,0 +1,206 @@
+// @ts-nocheck
+// SHUZI-I18N:
+import { biTranslate as shuziBiTranslate, useBiLocale as shuziBiUseLocale } from "@/lightdash/adapter/i18n";
+import { getFieldQuoteChar } from '@lightdash/common';
+import { Stack } from '@mantine/core';
+import { useEffect } from 'react';
+import { Provider } from 'react-redux';
+import { useLocation, useNavigate, useParams } from 'react-router';
+import { useMount, useUnmount } from 'react-use';
+import ErrorState from '../components/common/ErrorState';
+import Page from '../components/common/Page/Page';
+import {
+    resetChartState,
+    setChartConfig,
+} from '../components/DataViz/store/actions/commonChartActions';
+import { Sidebar } from '../features/sqlRunner';
+import { ContentPanel } from '../features/sqlRunner/components/ContentPanel';
+import { Header } from '../features/sqlRunner/components/Header';
+import { useSavedSqlChart } from '../features/sqlRunner/hooks/useSavedSqlCharts';
+import { useSqlRunnerShareUrl } from '../features/sqlRunner/hooks/useSqlRunnerShareUrl';
+import { store } from '../features/sqlRunner/store';
+import {
+    useAppDispatch,
+    useAppSelector,
+} from '../features/sqlRunner/store/hooks';
+import {
+    resetState,
+    setFetchResultsOnLoad,
+    setMode,
+    setParameterValues,
+    setProjectUuid,
+    setQuoteChar,
+    setSavedChartData,
+    setSql,
+    setSqlLimit,
+    setState,
+    setWarehouseConnectionType,
+} from '../features/sqlRunner/store/sqlRunnerSlice';
+import { HeaderVirtualView } from '../features/virtualView';
+import { type VirtualViewState } from '../features/virtualView/components/HeaderVirtualView';
+import useToaster from '../hooks/toaster/useToaster';
+import { useProject } from '../hooks/useProject';
+import { useProjectUuid } from '../hooks/useProjectUuid';
+import useSearchParams from '../hooks/useSearchParams';
+
+const SqlRunner = ({
+    isEditMode,
+    virtualViewState,
+}: {
+    isEditMode?: boolean;
+    virtualViewState?: VirtualViewState;
+}) => {
+const shuziBiLocale = shuziBiUseLocale();
+
+    const dispatch = useAppDispatch();
+    const projectUuid = useAppSelector((state) => state.sqlRunner.projectUuid);
+    const mode = useAppSelector((state) => state.sqlRunner.mode);
+    const warehouseConnectionType = useAppSelector(
+        (state) => state.sqlRunner.warehouseConnectionType,
+    );
+
+    const routeProjectUuid = useProjectUuid();
+    const params = useParams<{ slug?: string }>();
+    const share = useSearchParams('share');
+    const shareState = useSqlRunnerShareUrl(share || undefined);
+
+    const location = useLocation();
+    const navigate = useNavigate();
+
+    const { data: project } = useProject(projectUuid);
+    const { showToastError } = useToaster();
+
+    useEffect(() => {
+        if (shareState.error) {
+            showToastError({
+                title: shuziBiTranslate("lightdash:template_eb755f563755"),
+                subtitle: shareState.error.message,
+            });
+            return;
+        }
+        if (shareState.sqlRunnerState) {
+            dispatch(
+                setState({
+                    ...shareState.sqlRunnerState,
+                    fetchResultsOnLoad: true,
+                }),
+            );
+            if (shareState.chartConfig) {
+                dispatch(setChartConfig(shareState.chartConfig));
+            }
+        }
+    }, [shareState, dispatch, showToastError]);
+    useUnmount(() => {
+        dispatch(resetState());
+        dispatch(resetChartState());
+    });
+
+    useMount(() => {
+        const shouldFetch = !!isEditMode || !!virtualViewState;
+
+        const shouldOpenChartOnLoad = !!isEditMode && !virtualViewState;
+
+        if (shouldFetch) {
+            dispatch(
+                setFetchResultsOnLoad({
+                    shouldFetch,
+                    shouldOpenChartOnLoad,
+                }),
+            );
+        }
+        if (virtualViewState) {
+
+            const sql = virtualViewState.sql.replace(/^[()]+|[()]+$/g, '');
+            dispatch(setSql(sql));
+            dispatch(setMode('virtualView'));
+
+            if (virtualViewState.savedParameterValues) {
+                dispatch(
+                    setParameterValues(virtualViewState.savedParameterValues),
+                );
+            }
+        }
+    });
+
+    useEffect(() => {
+        if (!projectUuid && routeProjectUuid) {
+            dispatch(setProjectUuid(routeProjectUuid));
+        }
+    }, [dispatch, routeProjectUuid, projectUuid]);
+
+
+    useEffect(() => {
+        if (location.state?.sql) {
+            dispatch(setSql(location.state.sql));
+            if (typeof location.state.limit === 'number') {
+                dispatch(setSqlLimit(location.state.limit));
+            }
+
+            void navigate({ ...location }, { replace: true, state: undefined });
+        }
+    }, [dispatch, location, navigate]);
+
+    const { data, error: chartError } = useSavedSqlChart({
+        projectUuid,
+        slug: params.slug,
+    });
+
+    useEffect(() => {
+        if (data) {
+            dispatch(setSavedChartData(data));
+            dispatch(setChartConfig(data.config));
+        }
+    }, [dispatch, data]);
+
+
+
+    const warehouseType = project?.warehouseConnection?.type;
+    useEffect(() => {
+        if (warehouseType && !warehouseConnectionType) {
+            dispatch(setWarehouseConnectionType(warehouseType));
+            dispatch(setQuoteChar(getFieldQuoteChar(warehouseType)));
+        }
+    }, [dispatch, warehouseType, warehouseConnectionType]);
+
+    if (chartError) {
+        return <ErrorState error={chartError.error} />;
+    }
+
+    return (
+        <Page
+            title={shuziBiTranslate("lightdash:ui_sql_runner_2a4ac19d")}
+            noContentPadding
+            flexContent
+            sidebar={<Sidebar />}
+            sidebarTitle="Tables"
+        >
+            <Stack gap={0} flex={1} miw={0}>
+                {mode === 'virtualView' && virtualViewState ? (
+                    <HeaderVirtualView virtualViewState={virtualViewState} />
+                ) : (
+                    <Header mode={params.slug ? 'edit' : 'create'} />
+                )}
+                <ContentPanel />
+            </Stack>
+        </Page>
+    );
+};
+
+const SqlRunnerNewPage = ({
+    isEditMode,
+    virtualViewState,
+}: {
+    isEditMode?: boolean;
+    virtualViewState?: VirtualViewState;
+}) => {
+    return (
+        <Provider store={store}>
+            <SqlRunner
+                isEditMode={isEditMode}
+                virtualViewState={virtualViewState}
+            />
+        </Provider>
+    );
+};
+
+export default SqlRunnerNewPage;

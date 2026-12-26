@@ -1,0 +1,20 @@
+{
+  "case_id": "val-top-portfolio",
+  "final_text": "现金管理三号最高，市值为 464879025.400394。",
+  "queries": [
+    {
+      "model_id": "demo_valuation",
+      "view": "valuation_overview",
+      "query": {
+        "measures": [
+          "valuation_overview.market_value_total"
+        ],
+        "dimensions": [
+          "valuation_overview.valuation_date",
+          "valuation_overview.portfolio"
+        ]
+      }
+    }
+  ],
+  "asked_user": false
+}

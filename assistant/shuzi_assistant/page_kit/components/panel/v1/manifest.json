@@ -1,0 +1,27 @@
+{
+  "id": "panel",
+  "name": "内容面板",
+  "description": "带标题和一行说明的卡片外框，里面放自由 HTML 或别的内容。不绑查询。",
+  "libs": [],
+  "query": {
+    "measures": [
+      0,
+      0
+    ],
+    "time": false,
+    "dimensions": [
+      0,
+      0
+    ]
+  },
+  "props": [
+    {
+      "name": "description",
+      "type": "string",
+      "default": "",
+      "label": "说明",
+      "description": "标题旁的一行小字",
+      "maxLength": 200
+    }
+  ]
+}

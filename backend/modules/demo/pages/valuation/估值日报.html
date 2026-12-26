@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN" data-style="dark-board">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>估值日报</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_portfolios": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_valuation",
+      "view": "valuation_overview",
+      "query": {
+        "measures": [
+          "valuation_overview.holding_count"
+        ],
+        "dimensions": [
+          "valuation_overview.portfolio"
+        ],
+        "order": [
+          [
+            "valuation_overview.portfolio",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_monthly": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_valuation",
+      "view": "valuation_overview",
+      "query": {
+        "measures": [
+          "valuation_overview.market_value_total",
+          "valuation_overview.unrealized_pnl_total",
+          "valuation_overview.pnl_ratio",
+          "valuation_overview.holding_count"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "valuation_overview.valuation_date",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "valuation_overview.portfolio",
+            "operator": "equals",
+            "values": {
+              "$param": "portfolio"
+            }
+          }
+        ],
+        "order": [
+          [
+            "valuation_overview.valuation_date",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_classes": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_valuation",
+      "view": "valuation_overview",
+      "query": {
+        "measures": [
+          "valuation_overview.market_value_total"
+        ],
+        "dimensions": [
+          "valuation_overview.asset_class"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "valuation_overview.valuation_date",
+            "dateRange": {
+              "$param": "month"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "valuation_overview.portfolio",
+            "operator": "equals",
+            "values": {
+              "$param": "portfolio"
+            }
+          }
+        ],
+        "order": [
+          [
+            "valuation_overview.market_value_total",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_sectors": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_valuation",
+      "view": "valuation_overview",
+      "query": {
+        "measures": [
+          "valuation_overview.market_value_total",
+          "valuation_overview.unrealized_pnl_total"
+        ],
+        "dimensions": [
+          "valuation_overview.sector"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "valuation_overview.valuation_date",
+            "dateRange": {
+              "$param": "month"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "valuation_overview.portfolio",
+            "operator": "equals",
+            "values": {
+              "$param": "portfolio"
+            }
+          }
+        ],
+        "order": [
+          [
+            "valuation_overview.market_value_total",
+            "desc"
+          ]
+        ],
+        "limit": 10
+      }
+    }
+  },
+  "q_holdings": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_valuation",
+      "view": "valuation_overview",
+      "query": {
+        "measures": [
+          "valuation_overview.market_value_total",
+          "valuation_overview.unrealized_pnl_total",
+          "valuation_overview.pnl_ratio"
+        ],
+        "dimensions": [
+          "valuation_overview.asset_name",
+          "valuation_overview.asset_class",
+          "valuation_overview.rating",
+          "valuation_overview.portfolio"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "valuation_overview.valuation_date",
+            "dateRange": {
+              "$param": "month"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "valuation_overview.portfolio",
+            "operator": "equals",
+            "values": {
+              "$param": "portfolio"
+            }
+          }
+        ],
+        "order": [
+          [
+            "valuation_overview.unrealized_pnl_total",
+            "desc"
+          ]
+        ],
+        "limit": 10
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">估值日报</h1><div class="sz-subtitle">估值日 {{最新月}} 月末 · 市值、成本与浮动盈亏同一套估值口径，按你管理的组合显示 · 指标卡和持仓看区间最后一个估值日，走势看区间</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="估值月" data-label="估值月" data-param="period" data-precision="month" data-range="{{最新月-11}}~{{最新月}}" data-min="{{最新月-11}}" data-max="{{最新月}}" data-presets="none" data-end-param="month"></section>
+    <section data-sz="filter@1" data-card="f_portfolio" data-card-title="组合" data-label="组合" data-param="portfolio" data-mode="chips" data-query="q_portfolios" data-field="valuation_overview.portfolio"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_market" data-card-title="总市值" data-query="q_monthly" data-x="valuation_overview.valuation_date" data-y="valuation_overview.market_value_total" data-units="wan" data-unit="元" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_pnl" data-card-title="浮动盈亏" data-query="q_monthly" data-x="valuation_overview.valuation_date" data-y="valuation_overview.unrealized_pnl_total" data-units="wan" data-unit="元" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_ratio" data-card-title="浮盈比例" data-query="q_monthly" data-x="valuation_overview.valuation_date" data-y="valuation_overview.pnl_ratio" data-format="percent" data-kind="line" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_count" data-card-title="持仓笔数" data-query="q_monthly" data-x="valuation_overview.valuation_date" data-y="valuation_overview.holding_count" data-format="number" data-unit="笔" data-kind="bar" data-compare-label="较上月"></section>
+    <section class="sz-col-8" data-sz="combo@1" data-card="c_market" data-card-title="各月末市值与浮盈比例" data-query="q_monthly" data-x="valuation_overview.valuation_date" data-bars="valuation_overview.market_value_total" data-lines="valuation_overview.pnl_ratio" data-units="wan" data-y-title="元"></section>
+    <section class="sz-col-4" data-sz="donut@1" data-card="d_classes" data-card-title="资产类别市值占比" data-query="q_classes" data-name="valuation_overview.asset_class" data-value="valuation_overview.market_value_total" data-units="wan"></section>
+    <section class="sz-col-12" data-sz="bar@1" data-card="b_sectors" data-card-title="行业市值与浮盈（前 10）" data-query="q_sectors" data-x="valuation_overview.sector" data-y="valuation_overview.market_value_total,valuation_overview.unrealized_pnl_total" data-units="wan" data-y-title="元"></section>
+    <section class="sz-col-12" data-sz="table@1" data-card="t_holdings" data-card-title="浮盈最多的持仓" data-query="q_holdings" data-columns="valuation_overview.asset_name,valuation_overview.asset_class,valuation_overview.rating,valuation_overview.portfolio,valuation_overview.market_value_total,valuation_overview.unrealized_pnl_total,valuation_overview.pnl_ratio" data-rank="true" data-percents="valuation_overview.pnl_ratio" data-badges="valuation_overview.rating" data-page-size="10"></section>
+  </div>
+</main>
+</body>
+</html>

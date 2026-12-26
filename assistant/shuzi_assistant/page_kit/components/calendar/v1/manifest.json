@@ -1,0 +1,44 @@
+{
+  "id": "calendar",
+  "name": "日历热力图",
+  "description": "按天的数排成日历，颜色越深数越大（看星期规律、节假日）。查询用按天粒度的时间维度，每天一行；最多画最近三年",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      1,
+      1
+    ],
+    "time": true,
+    "dimensions": [
+      0,
+      0
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "date",
+      "type": "field",
+      "required": true,
+      "label": "日期",
+      "description": "按天粒度的时间维度"
+    },
+    {
+      "name": "value",
+      "type": "field",
+      "required": true,
+      "label": "数值",
+      "description": "每天的度量"
+    }
+  ]
+}

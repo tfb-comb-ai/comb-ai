@@ -1,0 +1,38 @@
+{
+  "rows": [
+    { "v.gmv": "100.50", "v.orders": "2", "v.region": "华东" },
+    { "v.gmv": "200", "v.orders": "3", "v.region": "华南" },
+    { "v.gmv": "-50.5", "v.orders": "", "v.region": "华北" },
+    { "v.gmv": "50", "v.orders": null, "v.region": "西南" }
+  ],
+  "ok": [
+    { "formula": "sum(v.gmv)", "want": 300, "fields": ["v.gmv"] },
+    { "formula": "sum(v.gmv) / sum(v.orders)", "want": 60, "fields": ["v.gmv", "v.orders"] },
+    { "formula": "avg(v.gmv)", "want": 75, "fields": ["v.gmv"] },
+    { "formula": "count(v.orders)", "want": 2, "fields": ["v.orders"] },
+    { "formula": "count(v.region)", "want": 4, "fields": ["v.region"] },
+    { "formula": "sum(v.gmv) / count(v.region)", "want": 75, "fields": ["v.gmv", "v.region"] },
+    { "formula": "max(v.gmv) - min(v.gmv)", "want": 250.5, "fields": ["v.gmv", "v.gmv"] },
+    { "formula": "(sum(v.gmv) - 100) * 2 / 4", "want": 100, "fields": ["v.gmv"] },
+    { "formula": "-sum(v.orders) + 10", "want": 5, "fields": ["v.orders"] },
+    { "formula": "2 + 3 * 4", "want": 14, "fields": [] },
+    { "formula": "  sum( v.gmv )  ", "want": 300, "fields": ["v.gmv"] },
+    { "formula": "sum(v.gmv) / 0", "want": null, "fields": ["v.gmv"] },
+    { "formula": "max(v.missing)", "want": null, "fields": ["v.missing"] },
+    { "formula": "sum(v.missing)", "want": 0, "fields": ["v.missing"] }
+  ],
+  "bad": [
+    { "formula": "", "error": "空" },
+    { "formula": "v.gmv * 2", "error": "不能单独写" },
+    { "formula": "median(v.gmv)", "error": "不能单独写" },
+    { "formula": "sum(v.gmv", "error": "右括号" },
+    { "formula": "sum v.gmv", "error": "括号" },
+    { "formula": "(sum(v.gmv) + 1", "error": "括号" },
+    { "formula": "sum(v.gmv) +", "error": "没写完" },
+    { "formula": "sum(v.gmv) 2", "error": "多了" },
+    { "formula": "sum(1)", "error": "字段名" },
+    { "formula": "sum(v.gmv); alert(1)", "error": "不认识的字符" },
+    { "formula": "constructor.constructor('x')()", "error": "不认识的字符" },
+    { "formula": "sum(sum)", "error": "字段名" }
+  ]
+}

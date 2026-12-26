@@ -1,0 +1,257 @@
+// @ts-nocheck
+import { v4 as uuidv4 } from 'uuid';
+import { type AnyType } from './any';
+import { UnexpectedServerError } from './errors';
+import {
+    FilterOperator,
+    type MetricFilterRule,
+    type ModelRequiredFilterRule,
+} from './filter';
+import filterGrammar from './filterGrammar.grammar';
+
+
+
+import { filterGrammarParser } from './filterGrammar.parser';
+
+export type RequiredFilter = {
+    [key: string]: AnyType;
+} & {
+    required?: boolean;
+};
+
+export type ParsedFilter = {
+    type: string;
+    values: AnyType[];
+    is?: boolean;
+    date_interval?: string;
+};
+
+const parseOperator = (
+    operator: string,
+    isTrue: boolean,
+    fieldName: string,
+): FilterOperator => {
+    switch (operator) {
+        case FilterOperator.EQUALS:
+            return isTrue ? FilterOperator.EQUALS : FilterOperator.NOT_EQUALS;
+        case FilterOperator.INCLUDE:
+            return isTrue ? FilterOperator.INCLUDE : FilterOperator.NOT_INCLUDE;
+        case FilterOperator.STARTS_WITH:
+            return FilterOperator.STARTS_WITH;
+        case FilterOperator.ENDS_WITH:
+            return FilterOperator.ENDS_WITH;
+        case '>':
+            return FilterOperator.GREATER_THAN;
+        case '>=':
+            return FilterOperator.GREATER_THAN_OR_EQUAL;
+        case '<':
+            return FilterOperator.LESS_THAN;
+        case '<=':
+            return FilterOperator.LESS_THAN_OR_EQUAL;
+        case FilterOperator.IN_THE_PAST:
+            return FilterOperator.IN_THE_PAST;
+        case FilterOperator.IN_THE_NEXT:
+            return FilterOperator.IN_THE_NEXT;
+        case FilterOperator.IN_THE_CURRENT:
+            return FilterOperator.IN_THE_CURRENT;
+        case FilterOperator.NOT_IN_THE_CURRENT:
+            return FilterOperator.NOT_IN_THE_CURRENT;
+        case FilterOperator.IN_BETWEEN:
+            return isTrue
+                ? FilterOperator.IN_BETWEEN
+                : FilterOperator.NOT_IN_BETWEEN;
+        case 'null':
+        case 'NULL':
+            return isTrue ? FilterOperator.NULL : FilterOperator.NOT_NULL;
+        default:
+            throw new UnexpectedServerError(
+                `${fieldName} uses invalid filter operator type ${operator}`,
+            );
+    }
+};
+
+export const parseFilters = (
+    rawFilters: Record<string, AnyType>[] | undefined,
+): MetricFilterRule[] => {
+    if (!rawFilters || rawFilters.length === 0) {
+        return [];
+    }
+    const parser = filterGrammarParser;
+
+    return rawFilters.reduce<MetricFilterRule[]>((acc, filter) => {
+        if (Object.entries(filter).length !== 1) return acc;
+
+        const [key, value] = Object.entries(filter)[0];
+
+        if (value === null) {
+            return [
+                ...acc,
+                {
+                    id: uuidv4(),
+                    target: { fieldRef: key },
+                    operator: FilterOperator.NULL,
+                    values: [1],
+                },
+            ];
+        }
+        if (typeof value === 'string') {
+            const parsedFilter: ParsedFilter = parser.parse(value);
+
+            return [
+                ...acc,
+                {
+                    id: uuidv4(),
+                    target: { fieldRef: key },
+                    operator: parseOperator(
+                        parsedFilter.type,
+                        !!parsedFilter.is,
+                        key,
+                    ),
+                    values: parsedFilter.values || [1],
+                    ...(parsedFilter.date_interval
+                        ? {
+                              settings: {
+                                  unitOfTime: parsedFilter.date_interval,
+                              },
+                          }
+                        : null),
+                },
+            ];
+        }
+        if (typeof value === 'object') {
+            return [
+                ...acc,
+                {
+                    id: uuidv4(),
+                    target: { fieldRef: key },
+                    operator: FilterOperator.EQUALS,
+                    values: value,
+                },
+            ];
+        }
+        return [
+            ...acc,
+            {
+                id: uuidv4(),
+                target: { fieldRef: key },
+                operator: FilterOperator.EQUALS,
+                values: [value],
+            },
+        ];
+    }, []);
+};
+
+export const parseModelRequiredFilters = ({
+    requiredFilters,
+    defaultFilters,
+}: {
+    requiredFilters: RequiredFilter[] | undefined;
+    defaultFilters: RequiredFilter[] | undefined;
+}): ModelRequiredFilterRule[] => {
+    const rawFilters = [...(requiredFilters || []), ...(defaultFilters || [])];
+
+    if (!rawFilters || rawFilters.length === 0) {
+        return [];
+    }
+    const parser = filterGrammarParser;
+
+    return rawFilters.reduce<ModelRequiredFilterRule[]>((acc, filter) => {
+        const parseFilter = (): [boolean, RequiredFilter] => {
+            const requiredDefault = requiredFilters?.includes(filter) ?? false;
+
+            const filterHasMultipleKeys = Object.keys(filter).length > 1;
+            if (filterHasMultipleKeys) {
+
+                const { required, ...filterRule } = filter;
+
+                return [
+                    required === undefined ? requiredDefault : required,
+                    filterRule,
+                ];
+            }
+
+
+
+            return [requiredDefault, filter];
+        };
+        const [required, filterRule] = parseFilter();
+        if (Object.entries(filterRule).length !== 1) return acc;
+
+        const [key, value] = Object.entries(filterRule)[0];
+
+        if (acc.map((a) => a.target.fieldRef).includes(key)) {
+            // eslint-disable-next-line no-console
+            console.warn(`Duplicate filter key "${key}" in default filters`);
+            return acc;
+        }
+        const fieldRefParts = key.split('.');
+        const filterTarget: ModelRequiredFilterRule['target'] =
+            fieldRefParts.length !== 2
+                ? { fieldRef: key }
+                : { fieldRef: key, tableName: fieldRefParts[0] };
+
+        if (value === null) {
+            return [
+                ...acc,
+                {
+                    id: uuidv4(),
+                    target: filterTarget,
+                    operator: FilterOperator.NULL,
+                    values: [1],
+                    required,
+                },
+            ];
+        }
+        if (typeof value === 'string') {
+            const parsedFilter: ParsedFilter = parser.parse(value);
+
+            return [
+                ...acc,
+                {
+                    id: uuidv4(),
+                    target: filterTarget,
+                    operator: parseOperator(
+                        parsedFilter.type,
+                        !!parsedFilter.is,
+                        key,
+                    ),
+                    values: parsedFilter.values || [1],
+                    ...(parsedFilter.date_interval
+                        ? {
+                              settings: {
+                                  unitOfTime: parsedFilter.date_interval,
+                              },
+                          }
+                        : null),
+                    required,
+                },
+            ];
+        }
+        if (typeof value === 'object') {
+            return [
+                ...acc,
+                {
+                    id: uuidv4(),
+                    target: filterTarget,
+                    operator: FilterOperator.EQUALS,
+                    values: value,
+                    required,
+                },
+            ];
+        }
+        return [
+            ...acc,
+            {
+                id: uuidv4(),
+                target: filterTarget,
+                operator: FilterOperator.EQUALS,
+                values: [value],
+                required,
+            },
+        ];
+    }, []);
+};
+
+
+
+export default filterGrammar;

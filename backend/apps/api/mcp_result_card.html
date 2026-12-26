@@ -1,0 +1,1494 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>梳子 AI</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: var(--color-background-primary, #fff);
+        --soft: var(--color-background-secondary, #f5f5f4);
+        --ink: var(--color-text-primary, #191919);
+        --mute: var(--color-text-secondary, #666);
+        --line: var(--color-border-primary, #e3e3e1);
+        --s0: #257de0;
+        --s1: #f47230;
+        --s2: #00b894;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: var(--color-background-primary, #191919);
+        --soft: var(--color-background-secondary, #262626);
+        --ink: var(--color-text-primary, #efefef);
+        --mute: var(--color-text-secondary, #9c9c9c);
+        --line: var(--color-border-primary, #3a3a3a);
+        --s0: #338ced;
+        --s1: #e76624;
+        --s2: #00a888;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 13px/1.5 var(--font-sans, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif);
+      }
+      #card {
+        padding: 12px 14px;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 3px 10px;
+        cursor: pointer;
+      }
+      button:hover {
+        background: var(--soft);
+      }
+      button:focus-visible {
+        outline: 2px solid var(--s0);
+        outline-offset: 1px;
+      }
+      button[aria-pressed="true"] {
+        background: var(--soft);
+        font-weight: 600;
+      }
+      button:disabled {
+        cursor: default;
+        color: var(--mute);
+      }
+      .bar {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+        margin-bottom: 8px;
+      }
+      .mute {
+        color: var(--mute);
+      }
+      .warn {
+        border: 1px solid var(--line);
+        border-left: 3px solid var(--s1);
+        border-radius: 4px;
+        padding: 6px 10px;
+        margin-bottom: 10px;
+      }
+      .state {
+        padding: 18px 4px;
+      }
+      .state b {
+        display: block;
+        font-size: 15px;
+      }
+      .state p {
+        margin: 4px 0 0;
+        color: var(--mute);
+        overflow-wrap: anywhere;
+      }
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 10px;
+      }
+      .kpi {
+        background: var(--soft);
+        border-radius: 8px;
+        padding: 10px 12px;
+        min-width: 0;
+      }
+      .kpi b {
+        display: block;
+        font-size: 22px;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+      }
+      .about {
+        margin: 0 0 8px;
+      }
+      .panel {
+        margin-bottom: 14px;
+      }
+      .panel h2 {
+        font-size: 13px;
+        font-weight: 600;
+        margin: 0 0 6px;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        margin-bottom: 6px;
+        color: var(--mute);
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 5px;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: minmax(70px, 26%) 1fr auto;
+        gap: 2px 10px;
+        align-items: center;
+        padding: 3px 0;
+      }
+      .row:hover {
+        background: var(--soft);
+      }
+      .row .name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .track {
+        position: relative;
+        height: 12px;
+      }
+      .track i {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        border-radius: 0 4px 4px 0;
+        min-width: 1px;
+      }
+      .track i.neg {
+        border-radius: 4px 0 0 4px;
+      }
+      .small {
+        font-size: 11px;
+        line-height: 15px;
+      }
+      .num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .plot {
+        position: relative;
+      }
+      .plot svg {
+        display: block;
+        width: 100%;
+      }
+      .plot text {
+        fill: var(--mute);
+        font-size: 11px;
+      }
+      .tip {
+        position: absolute;
+        top: 0;
+        pointer-events: none;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 5px 9px;
+        box-shadow: 0 2px 8px #0002;
+        white-space: nowrap;
+      }
+      .scroll {
+        overflow: auto;
+        max-height: 380px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+      }
+      .full .scroll {
+        max-height: none;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        padding: 5px 10px;
+        text-align: left;
+        border-bottom: 1px solid var(--line);
+        white-space: nowrap;
+      }
+      th {
+        position: sticky;
+        top: 0;
+        background: var(--soft);
+        font-weight: 600;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      footer,
+      .note {
+        color: var(--mute);
+        font-size: 12px;
+        margin-top: 8px;
+      }
+      .asks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 10px;
+        align-items: center;
+      }
+      .asks button {
+        text-align: left;
+      }
+      .asks code {
+        font: inherit;
+        user-select: all;
+        border: 1px dashed var(--line);
+        border-radius: 6px;
+        padding: 3px 10px;
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="card"></main>
+    <script>
+      (function () {
+        "use strict";
+
+        var TEXT = {
+          zh: {
+            waiting: "正在取数…",
+            cancelled: "这次取数被取消了",
+            chart: "图",
+            table: "表",
+            full: "全屏",
+            exit: "退出全屏",
+            empty: "查询成功，但没有符合条件的数据",
+            emptyTip: "看看筛选值和时间范围是不是对的。",
+            noAccess: "你在这个模型上的行权限没有分配到任何值，所以看不到数据。请找空间管理员配置。",
+            near: function (a, b) {
+              return "数据里没有「" + a + "」，相近的有：" + b;
+            },
+            error: "没有取到数据",
+            running: "还在计算，暂时没有结果",
+            runningTip: "再问一次会接着等，不会重新计算。",
+            slow: "查询太慢，被停掉了",
+            slowTip: "缩小时间范围或加上筛选再查。",
+            asOf: function (t) {
+              return "数据截至 " + t;
+            },
+            live: "实时数据",
+            rows: function (n) {
+              return n + " 行";
+            },
+            complete: "已全部返回",
+            partial: function (n) {
+              return "结果不完整：只返回了前 " + n + " 行，合计和排名不能按这些行算。";
+            },
+            stale: "数据可能不是最新的：最近一次刷新没有成功，或已经超过应该更新的时间。",
+            firstBars: function (n) {
+              return "图里是前 " + n + " 项，其余的在表里。";
+            },
+            firstPanels: function (n) {
+              return "图里是前 " + n + " 个指标，其余的在表里。";
+            },
+            untimed: function (n) {
+              return "有 " + n + " 行的时间为空或认不出来，没有画进图里，在表里能看到。";
+            },
+            firstRows: function (n, m) {
+              return "先显示 " + n + " 行，共 " + m + " 行";
+            },
+            more: "再显示 200 行",
+            mainColumns: "这里只列主要的列，其余在对话的文字结果里。",
+            cur: "本期",
+            prev: "上期",
+            diff: "差值",
+            rate: "变化率",
+            share: "贡献占比",
+            asks: "接着问",
+            copy: "可以复制这些问题接着问：",
+            sent: "已发送",
+            period: "时间段",
+            askDrop: function (n, v, m) {
+              return "「" + v + "」（" + n + "）" + (m ? "的" + m : "") + "比上期减少得最多，按其他维度拆开看看差在哪里";
+            },
+            askRise: function (n, v, m) {
+              return "「" + v + "」（" + n + "）" + (m ? "的" + m : "") + "比上期增加得最多，按其他维度拆开看看来自哪里";
+            },
+            askTrend: function (v, m) {
+              return "看一下「" + v + "」的" + m + "按月的趋势";
+            },
+            askMove: function (d, m, down) {
+              return d + " 的" + m + "比前一个点" + (down ? "下降" : "上升") + "最多，拆开看看是哪些部分造成的";
+            },
+            askPrev: function (m, a, b) {
+              return m + "在 " + a + " 到 " + b + " 和前一个同样长的时期比，变化了多少？";
+            },
+            askRest: function (n) {
+              return "只返回了前 " + n + " 行，把其余的也查出来";
+            },
+            askValue: function (a, b) {
+              return "把筛选值「" + a + "」换成「" + b + "」再查一次";
+            },
+            factor: function (m) {
+              return m + "贡献";
+            },
+            mix: "结构效应",
+            effect: "比率效应",
+            points: " 个百分点",
+            askWait: "接着等刚才那个查询的结果",
+          },
+          en: {
+            waiting: "Loading…",
+            cancelled: "This query was cancelled",
+            chart: "Chart",
+            table: "Table",
+            full: "Full screen",
+            exit: "Exit full screen",
+            empty: "The query succeeded but matched no data",
+            emptyTip: "Check the filter values and the time range.",
+            noAccess: "Your row permissions on this model have no values assigned, so you see no data. Ask the space admin to set them up.",
+            near: function (a, b) {
+              return "“" + a + "” is not in the data. Closest values: " + b;
+            },
+            error: "Could not get the data",
+            running: "Still computing, no result yet",
+            runningTip: "Asking again keeps waiting for the same run; it does not start over.",
+            slow: "The query was too slow and was stopped",
+            slowTip: "Narrow the time range or add filters.",
+            asOf: function (t) {
+              return "Data as of " + t;
+            },
+            live: "Live data",
+            rows: function (n) {
+              return n + (n === 1 ? " row" : " rows");
+            },
+            complete: "all returned",
+            partial: function (n) {
+              return "Incomplete result: only the first " + n + " rows came back. Do not read totals or rankings from them.";
+            },
+            stale: "The data may be out of date: the latest refresh failed or is overdue.",
+            firstBars: function (n) {
+              return "The chart shows the first " + n + " items; the rest are in the table.";
+            },
+            firstPanels: function (n) {
+              return "The chart shows the first " + n + " measures; the rest are in the table.";
+            },
+            untimed: function (n) {
+              return n + (n === 1 ? " row has" : " rows have") + " no readable time and cannot be charted; see the table.";
+            },
+            firstRows: function (n, m) {
+              return "Showing " + n + " of " + m + " rows";
+            },
+            more: "Show 200 more",
+            mainColumns: "Only the main columns are shown; the rest are in the text result.",
+            cur: "Current",
+            prev: "Previous",
+            diff: "Difference",
+            rate: "Change",
+            share: "Contribution",
+            asks: "Ask next",
+            copy: "Copy a question to continue:",
+            sent: "Sent",
+            period: "Period",
+            askDrop: function (n, v, m) {
+              return (
+                (m ? m + " for " : "") +
+                "“" +
+                v +
+                "” (" +
+                n +
+                ") fell the most against the previous period. Break it down by other dimensions to see why"
+              );
+            },
+            askRise: function (n, v, m) {
+              return (
+                (m ? m + " for " : "") +
+                "“" +
+                v +
+                "” (" +
+                n +
+                ") rose the most against the previous period. Break it down by other dimensions to see why"
+              );
+            },
+            askTrend: function (v, m) {
+              return "Show the monthly trend of " + m + " for “" + v + "”";
+            },
+            askMove: function (d, m, down) {
+              return m + " had its largest " + (down ? "drop" : "rise") + " from the point before at " + d + ". Break it down to see what drove it";
+            },
+            askPrev: function (m, a, b) {
+              return "How did " + m + " from " + a + " to " + b + " change against the previous period of the same length?";
+            },
+            askRest: function (n) {
+              return "Only the first " + n + " rows came back. Get the rest too";
+            },
+            askValue: function (a, b) {
+              return "Run it again with the filter value “" + b + "” instead of “" + a + "”";
+            },
+            factor: function (m) {
+              return m + " contribution";
+            },
+            mix: "Mix effect",
+            effect: "Rate effect",
+            points: " pp",
+            askWait: "Keep waiting for the query that is still computing",
+          },
+        };
+        var ROWS = 200,
+          BARS = 30,
+          PANELS = 4,
+          SERIES = 3;
+        var card = document.getElementById("card");
+        var host = {},
+          caps = {},
+          args = {},
+          result = null,
+          cancelled = false;
+        var view = null,
+          shown = ROWS,
+          canSend = true,
+          sent = {},
+          width = 0;
+        var T = TEXT.zh;
+
+        /* ---------- 数字：十进制字符串直接处理，截断不进位，和平台页面同一套规则 ---------- */
+        function split(v) {
+          var t = String(v).trim();
+          if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(t)) return null;
+          var p = t.replace(/^[+-]/, "").split(".");
+          return {
+            sign: t.charAt(0) === "-" ? "-" : "",
+            int: p[0] || "0",
+            frac: p[1] || "",
+          };
+        }
+        // scale 不给：去掉末尾的 0，最多留 4 位
+        function amount(v, scale) {
+          if (v === null || v === undefined || v === "") return "—";
+          var p = split(v);
+          if (!p) return String(v);
+          var f = scale === undefined ? p.frac.slice(0, 4).replace(/0+$/, "") : (p.frac + "0000").slice(0, scale);
+          var body = p.int.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (f ? "." + f : "");
+          return (/[1-9]/.test(body) ? p.sign : "") + body;
+        }
+        function percent(v) {
+          if (v === null || v === undefined || v === "") return "—";
+          var p = split(v);
+          if (!p) return String(v);
+          return amount(p.sign + p.int + (p.frac + "00").slice(0, 2) + "." + p.frac.slice(2), 2) + "%";
+        }
+        // 只给图上的位置和比大小用，从不显示
+        function number(v) {
+          return v === null || v === undefined || !split(v) ? null : Number(v);
+        }
+        function when(v, gran) {
+          var s = String(v),
+            m = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d:\d\d))?/.exec(s);
+          if (v === null || v === undefined) return "—";
+          if (!m) return s;
+          if (gran === "year") return m[1];
+          if (gran === "quarter") return m[1] + " Q" + Math.ceil(Number(m[2]) / 3);
+          if (gran === "month") return m[1] + "-" + m[2];
+          var day = m[1] + "-" + m[2] + "-" + m[3];
+          return m[4] && m[4] !== "00:00" ? day + " " + m[4] : day;
+        }
+        function cell(col, v) {
+          if (v === null || v === undefined || v === "") return "—";
+          if (col.kind === "time") return when(v, col.gran);
+          if (col.key === "compareDateRange")
+            return String(v)
+              .split(" - ")
+              .map(function (x) {
+                return when(x).slice(0, 10);
+              })
+              .join(" ~ ");
+          if (col.kind === "dim" || !col.num) return typeof v === "object" ? JSON.stringify(v) : String(v);
+          // 两个百分比相减是百分点，写成 % 会被当成变化率
+          var out = col.points ? percent(v).replace("%", T.points) : col.pct ? percent(v) : amount(v, col.scale);
+          return col.signed && number(v) > 0 ? "+" + out : out;
+        }
+
+        /* ---------- 结果 → 列和行 ---------- */
+        function last(name) {
+          return String(name).split(".").pop();
+        }
+        function labels() {
+          var out = {};
+          [args, body() || {}].forEach(function (holder) {
+            [holder, holder.request || {}].forEach(function (q) {
+              ((q.overlay || {}).measures || []).concat((q.post || {}).calculations || []).forEach(function (m) {
+                if (m && m.label) out[m.name] = String(m.label);
+              });
+            });
+          });
+          return out;
+        }
+        function body() {
+          if (!result || result.isError) return null;
+          if (result.structuredContent) return result.structuredContent;
+          // 有的宿主只把文字块交给界面，两份内容本来就一样
+          try {
+            return JSON.parse(result.content[0].text);
+          } catch (e) {
+            return null;
+          }
+        }
+        function rowsOf(data) {
+          if (Array.isArray(data))
+            return {
+              keys: data.length ? Object.keys(data[0]) : [],
+              rows: data,
+            };
+          data = data || {};
+          var keys = data.members || [];
+          var sets =
+            data.dataset ||
+            (data.columns || [[]])[0].map(function (_, i) {
+              return data.columns.map(function (c) {
+                return c[i];
+              });
+            });
+          return {
+            keys: keys,
+            rows: sets.map(function (r) {
+              var o = {};
+              keys.forEach(function (k, i) {
+                o[k] = r[i];
+              });
+              return o;
+            }),
+          };
+        }
+        function read(out) {
+          var parts = out.results || [out],
+            keys = [],
+            rows = [],
+            ann = { measures: {}, dimensions: {}, timeDimensions: {} };
+          parts.forEach(function (part) {
+            var got = rowsOf(part.data);
+            got.keys.forEach(function (k) {
+              if (keys.indexOf(k) < 0) keys.push(k);
+            });
+            rows = rows.concat(got.rows);
+            Object.keys(ann).forEach(function (g) {
+              Object.assign(ann[g], (part.annotation || {})[g]);
+            });
+          });
+          var named = labels(),
+            names = keys.map(last),
+            has = function (n) {
+              return names.indexOf(n) >= 0;
+            };
+          var compare = has("x_cur") && has("x_prev"),
+            ratio = has("x_n1") && has("x_d1"),
+            hidden = false;
+          var fixed = {
+            x_cur: T.cur,
+            x_prev: T.prev,
+            x_c0: T.diff,
+            x_c1: T.rate,
+            x_c2: T.share,
+          };
+          if (ratio) Object.assign(fixed, { x_c10: T.cur, x_c11: T.prev, x_c12: T.diff, x_c15: T.mix, x_c16: T.effect });
+          // 原度量的显示名和格式。没有（旧结果、平台认不出来）就照旧显示技术名和普通数字
+          var known = out.measures || {},
+            title = function (m) {
+              return (known[m] || {}).title || last(m);
+            },
+            subject = ratio ? out.ratio || {} : known[args.measure] || {};
+          if (compare && !args.measure) subject = known[Object.keys(known)[0]] || {};
+          var periods = {};
+          (out.periods || []).forEach(function (p) {
+            var span = [].concat(p.dateRange).join(" ~ ");
+            Object.keys(p.columns || {}).forEach(function (m) {
+              periods[p.columns[m]] = {
+                of: m,
+                span: span,
+                title: title(m),
+                label: title(m) + " · " + span,
+              };
+            });
+          });
+          var cols = [];
+          keys.forEach(function (k) {
+            var n = last(k),
+              m = ann.measures[k],
+              t = ann.timeDimensions[k],
+              d = ann.dimensions[k];
+            // 带粒度的时间列会连着原列再给一次，留带粒度的那一份
+            if (
+              keys.some(function (o) {
+                return o !== k && o.indexOf(k + ".") === 0;
+              })
+            )
+              return;
+            if (compare && /^x_(c3|c4|f\d+_(cur|prev))$/.test(n)) {
+              hidden = hidden || n !== "x_c3";
+              return;
+            }
+            if (ratio && /^x_([nd][01]|c1[34789]|c2\d)$/.test(n)) {
+              hidden = true;
+              return;
+            }
+            var calc = /^x_c\d+$/.test(k),
+              col = {
+                key: k,
+                short: n,
+                label: (m || t || d || {}).shortTitle || n,
+              };
+            if (named[n] && !d) col.label = named[n];
+            if ((compare || ratio) && fixed[n]) col.label = fixed[n];
+            // 因子贡献的列名是用技术名拼的（第 i 个因子 / 前一个），有显示名就照同样的写法换掉
+            var link = /^x_c(\d+)$/.exec(n),
+              chain = (args.factors || []).concat(args.measure || []);
+            if (compare && link && link[1] >= 5 && args.factors && chain[link[1] - 5] && out.measures)
+              col.label = T.factor(title(chain[link[1] - 5]) + (link[1] > 5 ? "/" + title(chain[link[1] - 6]) : ""));
+            if (periods[k]) {
+              col.label = periods[k].label;
+              col.period = periods[k];
+            }
+            if (k === "compareDateRange") col.label = T.period;
+            if (m || calc) {
+              var share = compare && (n === "x_c1" || n === "x_c2"),
+                own = (compare && !share && /^x_(cur|prev|c\d+)$/.test(n)) || (ratio && /^x_c1[01256]$/.test(n)),
+                format = own ? subject.format : (m || {}).format || (known[periods[k] ? periods[k].of : k] || {}).format;
+              col.kind = "measure";
+              col.num = rows.every(function (r) {
+                return r[k] === null || r[k] === undefined || split(r[k]);
+              });
+              col.pct = format === "percent" || share;
+              col.points = own && format === "percent" && !/^x_(cur|prev|c10|c11)$/.test(n);
+              if (format === "currency") col.scale = 2;
+              col.signed = (compare && (n === "x_c0" || n === "x_c1")) || (ratio && /^x_c1[256]$/.test(n));
+            } else if (t || (d && d.type === "time")) {
+              col.kind = "time";
+              if (t) col.gran = (t.granularity || {}).name || (/\.(second|minute|hour|day|week|month|quarter|year)$/.exec(k) || [])[1];
+              if (t && k.split(".").length > 2 && !t.shortTitle) col.label = k.split(".")[1];
+            } else col.kind = "dim";
+            cols.push(col);
+          });
+          var of = function (kind) {
+            return cols.filter(function (c) {
+              return c.kind === kind;
+            });
+          };
+          var dims = of("dim"),
+            times = of("time"),
+            nums = of("measure").filter(function (c) {
+              return c.num;
+            });
+          var charts = compare
+            ? [
+                cols.filter(function (c) {
+                  return c.short === "x_cur" || c.short === "x_prev";
+                }),
+              ]
+            : ratio
+              ? [
+                  cols.filter(function (c) {
+                    return c.short === "x_c10" || c.short === "x_c11";
+                  }),
+                ]
+              : panelsOf(nums);
+          var shape = "table";
+          if (rows.length === 1 && !dims.length && !times.length) shape = "kpi";
+          else if (
+            !nums.length ||
+            charts.some(function (p) {
+              return p.length > SERIES;
+            })
+          )
+            shape = "table";
+          else if (times.length === 1 && !dims.length && rows.length > 1) shape = "line";
+          else if (dims.length === 1 && !times.length) shape = "bar";
+          return {
+            cols: cols,
+            rows: rows,
+            dims: dims,
+            times: times,
+            nums: nums,
+            charts: charts,
+            shape: shape,
+            title: ratio
+              ? subject.title || [(args.ratio || {}).numerator, (args.ratio || {}).denominator].map(title).join(" / ")
+              : title(args.measure),
+            subject: args.measure && known[args.measure] ? known[args.measure].title : subject.title,
+            compare: compare,
+            ratio: ratio,
+            hidden: hidden,
+            status: out.status || {},
+            hint: out.hint,
+            notes: out.notes || [],
+          };
+        }
+        // 一个指标一张小图：金额和比率不共用一根轴；同一指标的几个时间段画在一起
+        function panelsOf(nums) {
+          var groups = [],
+            at = {};
+          nums.forEach(function (c) {
+            var id = c.period ? c.period.of : c.key;
+            if (!at[id]) groups.push((at[id] = []));
+            at[id].push(c);
+          });
+          return groups;
+        }
+
+        /* ---------- 画。结果里的文字只经 textContent 进页面 ---------- */
+        function h(tag, attrs) {
+          var svg = /^(svg|path|line|circle|text|g)$/.test(tag);
+          var el = svg ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
+          Object.keys(attrs || {}).forEach(function (k) {
+            if (k === "style") Object.assign(el.style, attrs[k]);
+            else if (k === "onclick") el.addEventListener("click", attrs[k]);
+            else if (attrs[k] !== false && attrs[k] !== undefined) el.setAttribute(k, attrs[k] === true ? "" : attrs[k]);
+          });
+          for (var i = 2; i < arguments.length; i++) {
+            [].concat(arguments[i]).forEach(function (c) {
+              if (c !== null && c !== undefined && c !== false) el.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
+            });
+          }
+          return el;
+        }
+        function color(i) {
+          return "var(--s" + i + ")";
+        }
+        function legend(series) {
+          return (
+            series.length > 1 &&
+            h(
+              "div",
+              { class: "legend" },
+              series.map(function (c, i) {
+                return h("span", {}, h("i", { style: { background: color(i) } }), c.period ? c.period.span : c.label);
+              }),
+            )
+          );
+        }
+        // 对比的是哪个指标、哪两段时间：结果里没有，只有调用参数里写着
+        function about(data) {
+          var span = function (p) {
+            return p && p.start ? p.start + " ~ " + p.end : "";
+          };
+          if (!(data.compare || data.ratio) || !span(args.current)) return null;
+          return h(
+            "p",
+            { class: "about" },
+            h("b", {}, data.title),
+            h(
+              "span",
+              { class: "mute" },
+              "  " + T.cur + " " + span(args.current) + (T === TEXT.zh ? "，" : ", ") + T.prev + " " + span(args.previous),
+            ),
+          );
+        }
+        function titleOf(series) {
+          if (series[0].period) return series[0].period.title;
+          return series.length > 1
+            ? series
+                .map(function (c) {
+                  return c.label;
+                })
+                .join(" / ")
+            : series[0].label;
+        }
+        function kpis(data) {
+          var row = data.rows[0],
+            list = data.cols.filter(function (c) {
+              return c.kind === "measure";
+            });
+          return h(
+            "div",
+            { class: "kpis" },
+            list.map(function (c) {
+              return h("div", { class: "kpi" }, h("span", { class: "mute" }, c.label), h("b", {}, cell(c, row[c.key])));
+            }),
+          );
+        }
+        function bars(data, series) {
+          var dim = data.dims[0],
+            rows = data.rows.slice(0, BARS),
+            low = 0,
+            high = 0;
+          rows.forEach(function (r) {
+            series.forEach(function (c) {
+              var v = number(r[c.key]);
+              if (v !== null) {
+                low = Math.min(low, v);
+                high = Math.max(high, v);
+              }
+            });
+          });
+          var span = high - low || 1;
+          return h(
+            "div",
+            {},
+            rows.map(function (r) {
+              return h(
+                "div",
+                {
+                  class: "row",
+                  title:
+                    cell(dim, r[dim.key]) +
+                    "  " +
+                    series
+                      .map(function (c) {
+                        return (series.length > 1 ? c.label + " " : "") + cell(c, r[c.key]);
+                      })
+                      .join("  "),
+                },
+                h("span", { class: "name" }, cell(dim, r[dim.key])),
+                h(
+                  "div",
+                  {},
+                  series.map(function (c, i) {
+                    var v = number(r[c.key]);
+                    return h(
+                      "div",
+                      {
+                        class: "track",
+                        style: {
+                          height: series.length > 1 ? "9px" : "12px",
+                          margin: series.length > 1 ? "3px 0" : "0",
+                        },
+                      },
+                      v !== null &&
+                        h("i", {
+                          class: v < 0 ? "neg" : "",
+                          style: {
+                            background: color(i),
+                            left: ((Math.min(v, 0) - low) / span) * 100 + "%",
+                            width: (Math.abs(v) / span) * 100 + "%",
+                          },
+                        }),
+                    );
+                  }),
+                ),
+                h(
+                  "div",
+                  { class: "num" },
+                  series.map(function (c) {
+                    return h("div", series.length > 1 ? { class: "small" } : {}, cell(c, r[c.key]));
+                  }),
+                ),
+              );
+            }),
+          );
+        }
+        function ticks(low, high) {
+          if (low === high) {
+            low = Math.min(low, 0);
+            high = Math.max(high, 0);
+            if (low === high) high = 1;
+          }
+          var raw = (high - low) / 4,
+            base = Math.pow(10, Math.floor(Math.log10(raw)));
+          var step = [1, 2, 2.5, 5, 10]
+            .map(function (k) {
+              return k * base;
+            })
+            .find(function (k) {
+              return k >= raw * 0.999;
+            });
+          var out = [],
+            from = Math.floor(low / step),
+            to = Math.ceil(high / step);
+          for (var i = from; i <= to; i++) out.push(i * step);
+          return out;
+        }
+        function tickText(v, pct) {
+          // 12 位只为去掉浮点尾巴。位数留少了，数大差距小的时候几条刻度会写成同一个数
+          if (pct) return Number((v * 100).toPrecision(12)) + "%";
+          var units =
+            T === TEXT.zh
+              ? [
+                  [1e8, "亿"],
+                  [1e4, "万"],
+                ]
+              : [
+                  [1e9, "B"],
+                  [1e6, "M"],
+                  [1e3, "K"],
+                ];
+          var u = units.find(function (x) {
+            return Math.abs(v) >= x[0];
+          }) || [1, ""];
+          return Number((v / u[0]).toPrecision(12)) + u[1];
+        }
+        function at(v) {
+          // 只有日期时补全时间：“2026-06-01Z” 不是标准写法，有的浏览器解析不了
+          var s = String(v).replace(" ", "T");
+          return Date.parse(s.indexOf("T") < 0 ? s + "T00:00:00Z" : s.replace(/Z?$/, "Z"));
+        }
+        // 时间认得出来的行，按时间排好
+        function timed(data) {
+          var key = data.times[0].key;
+          return data.rows
+            .filter(function (r) {
+              return !isNaN(at(r[key]));
+            })
+            .sort(function (a, b) {
+              return at(a[key]) - at(b[key]);
+            });
+        }
+        function line(data, series) {
+          var time = data.times[0],
+            W = Math.max(width, 260),
+            H = 210,
+            top = 10,
+            bottom = 24;
+          var rows = timed(data);
+          var all = [];
+          rows.forEach(function (r) {
+            series.forEach(function (c) {
+              var v = number(r[c.key]);
+              if (v !== null) all.push(v);
+            });
+          });
+          if (!all.length) return h("p", { class: "mute" }, "—");
+          var marks = ticks(Math.min.apply(null, all), Math.max.apply(null, all)),
+            low = marks[0],
+            high = marks[marks.length - 1];
+          var left =
+              12 +
+              7 *
+                Math.max.apply(
+                  null,
+                  marks.map(function (m) {
+                    return tickText(m, series[0].pct).length;
+                  }),
+                ),
+            right = 14;
+          var t0 = at(rows[0][time.key]),
+            t1 = at(rows[rows.length - 1][time.key]);
+          var x = function (r) {
+            return left + (t1 === t0 ? 0.5 : (at(r[time.key]) - t0) / (t1 - t0)) * (W - left - right);
+          };
+          var y = function (v) {
+            return top + ((high - v) / (high - low)) * (H - top - bottom);
+          };
+          var svg = h("svg", {
+            width: W,
+            height: H,
+            viewBox: "0 0 " + W + " " + H,
+            role: "img",
+            "aria-label": titleOf(series),
+          });
+          marks.forEach(function (m) {
+            svg.appendChild(
+              h("line", {
+                x1: left,
+                x2: W - right,
+                y1: y(m),
+                y2: y(m),
+                stroke: "var(--line)",
+              }),
+            );
+            svg.appendChild(h("text", { x: left - 6, y: y(m) + 4, "text-anchor": "end" }, tickText(m, series[0].pct)));
+          });
+          var edge = -1e9;
+          rows.forEach(function (r, i) {
+            var label = when(r[time.key], time.gran),
+              half = label.length * 3.3,
+              cx = Math.min(Math.max(x(r), half), W - half);
+            if (cx - half < edge + 12) return;
+            edge = cx + half;
+            svg.appendChild(h("text", { x: cx, y: H - 6, "text-anchor": "middle" }, label));
+          });
+          series.forEach(function (c, i) {
+            var d = "",
+              pen = "M";
+            var gap = function (r) {
+              return !r || number(r[c.key]) === null;
+            };
+            rows.forEach(function (r, j) {
+              var v = number(r[c.key]);
+              if (v === null) {
+                pen = "M";
+                return;
+              }
+              d += pen + x(r).toFixed(1) + " " + y(v).toFixed(1);
+              pen = "L";
+              // 点多时只画线；前后都是空值的点连不成线，不画圆点就看不见
+              if (rows.length <= 24 || (gap(rows[j - 1]) && gap(rows[j + 1])))
+                svg.appendChild(
+                  h("circle", {
+                    cx: x(r),
+                    cy: y(v),
+                    r: 4,
+                    fill: color(i),
+                    stroke: "var(--bg)",
+                    "stroke-width": 2,
+                  }),
+                );
+            });
+            svg.insertBefore(
+              h("path", {
+                d: d,
+                fill: "none",
+                stroke: color(i),
+                "stroke-width": 2,
+                "stroke-linejoin": "round",
+              }),
+              svg.querySelector("circle"),
+            );
+          });
+          var rule = svg.appendChild(
+            h("line", {
+              y1: top,
+              y2: H - bottom,
+              stroke: "var(--mute)",
+              visibility: "hidden",
+            }),
+          );
+          var tip = h("div", { class: "tip", style: { display: "none" } }),
+            box = h("div", { class: "plot" }, svg, tip);
+          svg.addEventListener("pointermove", function (e) {
+            var px = e.clientX - svg.getBoundingClientRect().left;
+            var r = rows.reduce(function (a, b) {
+              return Math.abs(x(b) - px) < Math.abs(x(a) - px) ? b : a;
+            });
+            rule.setAttribute("x1", x(r));
+            rule.setAttribute("x2", x(r));
+            rule.setAttribute("visibility", "visible");
+            tip.replaceChildren(
+              h("div", { class: "mute" }, when(r[time.key], time.gran)),
+              h(
+                "div",
+                {},
+                series.map(function (c) {
+                  return h("div", { class: "num" }, (series.length > 1 ? (c.period ? c.period.span : c.label) + "  " : "") + cell(c, r[c.key]));
+                }),
+              ),
+            );
+            tip.style.display = "block";
+            tip.style.left = Math.max(0, x(r) > W / 2 ? x(r) - tip.offsetWidth - 10 : x(r) + 10) + "px";
+          });
+          svg.addEventListener("pointerleave", function () {
+            tip.style.display = "none";
+            rule.setAttribute("visibility", "hidden");
+          });
+          return box;
+        }
+        function charts(data) {
+          var untimed = data.shape === "line" ? data.rows.length - timed(data).length : 0;
+          return data.charts
+            .slice(0, PANELS)
+            .map(function (series) {
+              return h(
+                "section",
+                { class: "panel" },
+                h("h2", {}, titleOf(series)),
+                legend(series),
+                data.shape === "line" ? line(data, series) : bars(data, series),
+              );
+            })
+            .concat(
+              untimed ? h("p", { class: "note" }, T.untimed(untimed)) : [],
+              data.shape === "bar" && data.rows.length > BARS ? h("p", { class: "note" }, T.firstBars(BARS)) : [],
+              data.charts.length > PANELS ? h("p", { class: "note" }, T.firstPanels(PANELS)) : [],
+            );
+        }
+        function table(data) {
+          var rows = data.rows.slice(0, shown);
+          return [
+            h(
+              "div",
+              { class: "scroll", tabindex: "0" },
+              h(
+                "table",
+                {},
+                h(
+                  "thead",
+                  {},
+                  h(
+                    "tr",
+                    {},
+                    data.cols.map(function (c) {
+                      return h("th", { scope: "col", class: c.num ? "num" : "" }, c.label);
+                    }),
+                  ),
+                ),
+                h(
+                  "tbody",
+                  {},
+                  rows.map(function (r) {
+                    return h(
+                      "tr",
+                      {},
+                      data.cols.map(function (c) {
+                        return h("td", { class: c.num ? "num" : "" }, cell(c, r[c.key]));
+                      }),
+                    );
+                  }),
+                ),
+              ),
+            ),
+            rows.length < data.rows.length &&
+              h(
+                "p",
+                { class: "note" },
+                T.firstRows(rows.length, data.rows.length) + " ",
+                h(
+                  "button",
+                  {
+                    onclick: function () {
+                      shown += 200;
+                      render();
+                    },
+                  },
+                  T.more,
+                ),
+              ),
+            data.hidden && h("p", { class: "note" }, T.mainColumns),
+          ];
+        }
+
+        /* ---------- 接着问：只给能从这次结果直接推出来的 ---------- */
+        // 数据里的值会进用户发出去的话：压成一行、截短，用户点之前看得到全文
+        function quote(v) {
+          var s = String(v).replace(/\s+/g, " ").trim();
+          return s.length > 40 ? s.slice(0, 40) + "…" : s;
+        }
+        function extreme(rows, value) {
+          var best = null,
+            size = 0;
+          rows.forEach(function (r) {
+            var v = value(r);
+            if (v !== null && Math.abs(v) > size) {
+              best = r;
+              size = Math.abs(v);
+            }
+          });
+          return best;
+        }
+        function questions(data) {
+          var out = [],
+            query = args.query || {},
+            span = (query.timeDimensions || [])[0],
+            first = data.nums[0];
+          var whole = data.status.complete !== false;
+          if (!whole) out.push(T.askRest(data.rows.length));
+          if ((data.compare || data.ratio) && data.dims.length && whole) {
+            var key = data.compare ? "x_c0" : "x_c12",
+              name = data.dims
+                .map(function (d) {
+                  return d.label;
+                })
+                .join(" / ");
+            [-1, 1].forEach(function (way) {
+              var r = extreme(data.rows, function (x) {
+                var v = number(x[key]);
+                return v !== null && v * way > 0 ? v : null;
+              });
+              if (r)
+                out.push(
+                  (way < 0 ? T.askDrop : T.askRise)(
+                    name,
+                    quote(
+                      data.dims
+                        .map(function (d) {
+                          return cell(d, r[d.key]);
+                        })
+                        .join(" / "),
+                    ),
+                    data.subject,
+                  ),
+                );
+            });
+          } else if (data.shape === "line" && first && !first.period && whole) {
+            var t = data.times[0],
+              rows = timed(data),
+              moves = [];
+            rows.forEach(function (r, i) {
+              var a = i ? number(rows[i - 1][first.key]) : null,
+                b = number(r[first.key]);
+              if (a !== null && b !== null) moves.push({ row: r, by: b - a });
+            });
+            var m = extreme(moves, function (x) {
+              return x.by;
+            });
+            if (m) out.push(T.askMove(when(m.row[t.key], t.gran), first.label, m.by < 0));
+          } else if (data.shape === "bar" && first && !first.period && span && whole) {
+            var top = extreme(data.rows, function (r) {
+              return number(r[first.key]);
+            });
+            if (top) out.push(T.askTrend(quote(cell(data.dims[0], top[data.dims[0].key])), first.label));
+          } else if (
+            data.shape === "kpi" &&
+            first &&
+            !data.compare &&
+            !data.ratio &&
+            span &&
+            Array.isArray(span.dateRange) &&
+            span.dateRange.length === 2
+          ) {
+            out.push(T.askPrev(first.label, when(span.dateRange[0]), when(span.dateRange[1])));
+          }
+          return out;
+        }
+        function asks(list) {
+          if (!list.length) return null;
+          return h(
+            "div",
+            { class: "asks" },
+            h("span", { class: "mute" }, canSend ? T.asks : T.copy),
+            list.map(function (q) {
+              if (!canSend) return h("code", {}, q);
+              return h(
+                "button",
+                {
+                  disabled: !!sent[q],
+                  onclick: function () {
+                    sent[q] = true;
+                    render();
+                    var fallback = function () {
+                      sent = {};
+                      canSend = false;
+                      render();
+                    };
+                    // 有的宿主支持却没声明这项能力，所以一律先试；没声明的等 3 秒没回音就当不支持（声明了的可能在等用户点同意）
+                    var timer = caps.message ? 0 : setTimeout(fallback, 3000);
+                    request("ui/message", {
+                      role: "user",
+                      content: [{ type: "text", text: q }],
+                    }).then(
+                      function (r) {
+                        clearTimeout(timer);
+                        if (r && r.isError) fallback();
+                      },
+                      function () {
+                        clearTimeout(timer);
+                        fallback();
+                      },
+                    );
+                  },
+                },
+                sent[q] ? T.sent + "：" + q : q,
+              );
+            }),
+          );
+        }
+
+        function state(title, text, list) {
+          return [
+            h(
+              "div",
+              { class: "state" },
+              h("b", {}, title),
+              [].concat(text || []).map(function (t) {
+                return h("p", {}, t);
+              }),
+            ),
+            asks(list || []),
+          ];
+        }
+        function failure() {
+          var blocks = result.content || [],
+            error = {};
+          blocks.forEach(function (b) {
+            try {
+              error = JSON.parse(b.text).error || error;
+            } catch (e) {
+              /* 第一块是给人看的话，不是 JSON */
+            }
+          });
+          var details = error.details || {};
+          if (details.state === "running") return state(T.running, T.runningTip, [T.askWait]);
+          if (details.reason === "engine_timeout" || details.reason === "timeout") return state(T.slow, T.slowTip);
+          return state(
+            T.error,
+            String(error.message || (blocks[0] || {}).text || "")
+              .split("\n\n")[0]
+              .slice(0, 400),
+          );
+        }
+        function nothing(data) {
+          var access = data.status.access || {},
+            text = [],
+            list = [];
+          if (access.reason === "row_policy_no_values") return state(T.empty, T.noAccess);
+          ((data.hint || {}).filters || []).forEach(function (f) {
+            var near = (f.candidates || []).map(String),
+              from = (f.values || []).map(quote).join(", ");
+            if (!near.length) return;
+            text.push(T.near(from, near.slice(0, 5).map(quote).join("、")));
+            if ((f.values || []).length === 1) list.push(T.askValue(from, quote(near[0])));
+          });
+          return state(T.empty, text.length ? text : T.emptyTip, list);
+        }
+        function asOf(v) {
+          var d = new Date(v);
+          if (isNaN(d)) return String(v);
+          var opts = { dateStyle: "medium", timeStyle: "short" };
+          try {
+            return d.toLocaleString(host.locale, Object.assign({ timeZone: host.timeZone }, opts));
+          } catch (e) {
+            return d.toLocaleString(undefined, opts);
+          }
+        }
+        function render() {
+          T = /^zh/i.test(host.locale || navigator.language || "") ? TEXT.zh : TEXT.en;
+          document.documentElement.lang = T === TEXT.zh ? "zh-CN" : "en";
+          var full = host.displayMode === "fullscreen",
+            out,
+            data = null,
+            foot = [];
+          document.body.className = full ? "full" : "";
+          if (cancelled) out = state(T.cancelled);
+          else if (!result) out = [h("p", { class: "mute", role: "status" }, T.waiting)];
+          else if (result.isError) out = failure();
+          else if (!body()) out = state(T.error);
+          else {
+            data = read(body());
+            var s = data.status;
+            if (s.live) foot.push(T.live);
+            if (s.data_as_of) foot.push(T.asOf(asOf(s.data_as_of)));
+            if (!data.rows.length) out = nothing(data);
+            else {
+              var drawable = data.shape === "line" || data.shape === "bar";
+              var mode = drawable ? view || (data.compare || data.ratio ? "table" : "chart") : data.shape;
+              foot.push(T.rows(data.rows.length) + (s.complete === true ? (T === TEXT.zh ? "，" : ", ") + T.complete : ""));
+              var pick = function (to, text) {
+                return h(
+                  "button",
+                  {
+                    "aria-pressed": String(mode === to),
+                    onclick: function () {
+                      view = to;
+                      render();
+                    },
+                  },
+                  text,
+                );
+              };
+              var canFull = (host.availableDisplayModes || []).indexOf("fullscreen") >= 0;
+              out = [
+                (drawable || canFull) &&
+                  h(
+                    "div",
+                    { class: "bar" },
+                    drawable && [pick("chart", T.chart), pick("table", T.table)],
+                    canFull &&
+                      h(
+                        "button",
+                        {
+                          onclick: function () {
+                            request("ui/request-display-mode", {
+                              mode: full ? "inline" : "fullscreen",
+                            })
+                              .then(function (r) {
+                                if (r && r.mode) {
+                                  host.displayMode = r.mode;
+                                  render();
+                                }
+                              })
+                              .catch(function () {});
+                          },
+                        },
+                        full ? T.exit : T.full,
+                      ),
+                  ),
+                s.complete === false && h("div", { class: "warn" }, T.partial(data.rows.length)),
+                about(data),
+              ].concat(mode === "kpi" ? kpis(data) : mode === "chart" ? charts(data) : table(data), asks(questions(data)));
+            }
+            if (s.stale || s.refresh) out.unshift(h("div", { class: "warn" }, T.stale));
+            if (data.notes.length && data.rows.length)
+              out.push(
+                h(
+                  "details",
+                  { class: "note" },
+                  h("summary", {}, T === TEXT.zh ? "口径说明" : "Notes"),
+                  data.notes.map(function (n) {
+                    return h("p", {}, n);
+                  }),
+                ),
+              );
+          }
+          card.replaceChildren.apply(card, out.filter(Boolean).concat(foot.length ? h("footer", {}, foot.join(" · ")) : []));
+        }
+
+        /* ---------- 和宿主说话（MCP Apps）。只认父窗口发来的消息，不联网、不存任何东西 ---------- */
+        var next = 1,
+          waiting = {};
+        function post(message) {
+          message.jsonrpc = "2.0";
+          window.parent.postMessage(message, "*");
+        }
+        function request(method, params) {
+          return new Promise(function (ok, fail) {
+            waiting[next] = [ok, fail];
+            post({ id: next++, method: method, params: params });
+          });
+        }
+        function context(patch) {
+          Object.assign(host, patch);
+          var root = document.documentElement,
+            vars = (host.styles || {}).variables || {};
+          root.dataset.theme = host.theme || (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+          Object.keys(vars).forEach(function (k) {
+            if (k.indexOf("--") === 0 && vars[k]) root.style.setProperty(k, vars[k]);
+          });
+          render();
+        }
+        window.addEventListener("message", function (e) {
+          var m = e.data;
+          if (e.source !== window.parent || !m || m.jsonrpc !== "2.0") return;
+          if (!m.method) {
+            var pair = waiting[m.id];
+            delete waiting[m.id];
+            if (pair) m.error ? pair[1](m.error) : pair[0](m.result);
+            return;
+          }
+          var p = m.params || {};
+          if (m.method === "ui/notifications/tool-input") {
+            args = p.arguments || {};
+            if (result) render();
+          } else if (m.method === "ui/notifications/tool-result") {
+            result = p;
+            cancelled = false;
+            render();
+          } else if (m.method === "ui/notifications/tool-cancelled") {
+            cancelled = !result;
+            render();
+          } else if (m.method === "ui/notifications/host-context-changed") context(p);
+          if (m.id === undefined) return;
+          if (m.method === "ui/resource-teardown" || m.method === "ping") post({ id: m.id, result: {} });
+          else
+            post({
+              id: m.id,
+              error: { code: -32601, message: "Method not found" },
+            });
+        });
+
+        context({});
+        request("ui/initialize", {
+          protocolVersion: "2026-01-26",
+          appInfo: { name: "shuzi-result", title: "梳子 AI", version: "1.0.0" },
+          appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
+        })
+          .then(function (r) {
+            caps = r.hostCapabilities || {};
+            context(r.hostContext || {});
+            post({ method: "ui/notifications/initialized", params: {} });
+            if (window.ResizeObserver)
+              new ResizeObserver(function () {
+                var w = card.clientWidth - 28;
+                if (Math.abs(w - width) > 1) {
+                  width = w;
+                  render();
+                }
+                post({
+                  method: "ui/notifications/size-changed",
+                  params: {
+                    width: Math.ceil(card.scrollWidth),
+                    height: Math.ceil(card.getBoundingClientRect().height),
+                  },
+                });
+              }).observe(card);
+          })
+          .catch(function () {});
+      })();
+    </script>
+  </body>
+</html>

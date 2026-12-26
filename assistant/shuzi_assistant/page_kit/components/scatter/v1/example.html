@@ -1,0 +1,2 @@
+<script type="application/json" id="sz-queries">{"q_store": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv", "orders.margin", "orders.count"], "dimensions": ["orders.store", "orders.region"], "limit": 200}}}}</script>
+<section class="sz-col-8" data-sz="scatter@1" data-card="stores" data-card-title="门店：销售额与毛利率" data-query="q_store" data-x="orders.gmv" data-y="orders.margin" data-name="orders.store" data-size="orders.count" data-group="orders.region" data-x-format="amount" data-format="percent"></section>

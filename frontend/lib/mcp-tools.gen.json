@@ -1,0 +1,130 @@
+[
+  {
+    "name": "cube_list_models",
+    "group": "mcp:query"
+  },
+  {
+    "name": "cube_get_metadata",
+    "group": "mcp:query"
+  },
+  {
+    "name": "cube_query",
+    "group": "mcp:query"
+  },
+  {
+    "name": "cube_sql",
+    "group": "mcp:sql"
+  },
+  {
+    "name": "cube_sql_query",
+    "group": "mcp:sql"
+  },
+  {
+    "name": "cube_values",
+    "group": "mcp:query"
+  },
+  {
+    "name": "cube_profile",
+    "group": "mcp:query"
+  },
+  {
+    "name": "cube_validate_query",
+    "group": "mcp:query"
+  },
+  {
+    "name": "cube_compare",
+    "group": "mcp:query"
+  },
+  {
+    "name": "space_list",
+    "group": "mcp:query"
+  },
+  {
+    "name": "report_get",
+    "group": "mcp:reports"
+  },
+  {
+    "name": "report_search",
+    "group": "mcp:reports"
+  },
+  {
+    "name": "metric_search",
+    "group": "mcp:reports"
+  },
+  {
+    "name": "cube_my_access",
+    "group": "mcp:query"
+  },
+  {
+    "name": "table_describe",
+    "group": "mcp:query"
+  },
+  {
+    "name": "code_list",
+    "group": "mcp:factory"
+  },
+  {
+    "name": "code_get",
+    "group": "mcp:factory"
+  },
+  {
+    "name": "code_example",
+    "group": "mcp:factory"
+  },
+  {
+    "name": "code_validate",
+    "group": "mcp:factory"
+  },
+  {
+    "name": "change_get",
+    "group": "mcp:factory"
+  },
+  {
+    "name": "factory_status",
+    "group": "mcp:factory"
+  },
+  {
+    "name": "data_profile",
+    "group": "mcp:factory"
+  },
+  {
+    "name": "data_key_check",
+    "group": "mcp:factory"
+  },
+  {
+    "name": "code_save",
+    "group": "mcp:write"
+  },
+  {
+    "name": "code_apply_check",
+    "group": "mcp:write"
+  },
+  {
+    "name": "code_apply",
+    "group": "mcp:write"
+  },
+  {
+    "name": "code_apply_status",
+    "group": "mcp:write"
+  },
+  {
+    "name": "cube_pre_aggregations",
+    "group": "mcp:factory"
+  },
+  {
+    "name": "shuzi_overview",
+    "group": "mcp:query"
+  },
+  {
+    "name": "source_query",
+    "group": "mcp:source"
+  },
+  {
+    "name": "shuzi_find",
+    "group": "mcp:query"
+  },
+  {
+    "name": "shuzi_freshness",
+    "group": "mcp:query"
+  }
+]

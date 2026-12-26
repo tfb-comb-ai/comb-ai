@@ -1,0 +1,368 @@
+// @ts-nocheck
+// SHUZI-I18N:
+import { biTranslate as shuziBiTranslate, useBiLocale as shuziBiUseLocale } from "@/lightdash/adapter/i18n";
+import {
+    getItemId,
+    isCustomDimension,
+    isDimension,
+    type AdditionalMetric,
+    type CustomDimension,
+    type CompiledTable,
+    type Dimension,
+    type Explore,
+    type Metric,
+} from '@lightdash/common';
+import { TextInput, Loader, ActionIcon } from '@mantine/core';
+import { useDebouncedValue } from '@mantine/hooks';
+import { IconSearch, IconX } from '@tabler/icons-react';
+import {
+    memo,
+    useCallback,
+    useEffect,
+    useMemo,
+    useState,
+    useTransition,
+    type FC,
+} from 'react';
+import {
+    selectActiveFields,
+    selectAdditionalMetrics,
+    selectCustomDimensions,
+    selectDimensions,
+    selectMissingCustomDimensions,
+    selectMissingCustomMetrics,
+    selectMissingFieldIds,
+    useExplorerSelector,
+} from '../../../features/explorer/store';
+import { useModalHostedDashboardMetricIds } from '../../../providers/Explorer/useIsModalHosted';
+import MantineIcon from '../../common/MantineIcon';
+import { CustomMetricSourceContext } from './CustomMetricSourceContext';
+import SelectedFieldsSection, {
+    type SelectedField,
+} from './SelectedFieldsSection';
+import { type NodeItem } from './TableTree/Tree/types';
+import { getSearchResults } from './TableTree/Tree/utils';
+import {
+    flattenTreeForVirtualization,
+    getNodeMapsForVirtualization,
+} from './TableTree/Virtualization/flattenTree';
+import VirtualizedTreeList from './TableTree/Virtualization/VirtualizedTreeList';
+
+
+
+
+
+
+
+
+export type ExploreTreeSelection = {
+    activeFields: Set<string>;
+    selectedDimensions: string[];
+};
+
+type ExploreTreeProps = {
+    explore: Explore;
+    onSelectedFieldChange: (fieldId: string, isDimension: boolean) => void;
+    selection?: ExploreTreeSelection;
+    selectedFieldsOverride?: SelectedField[];
+    hideSelectedFields?: boolean;
+
+    customMetricSourceId?: string;
+};
+
+type Records = Record<string, AdditionalMetric | Dimension | Metric>;
+
+
+const EMPTY_METRICS: AdditionalMetric[] = [];
+const EMPTY_DIMENSIONS: CustomDimension[] = [];
+const EMPTY_IDS: string[] = [];
+
+const ExploreTreeComponent: FC<ExploreTreeProps> = ({
+    explore,
+    onSelectedFieldChange,
+    selection,
+    selectedFieldsOverride,
+    hideSelectedFields = false,
+    customMetricSourceId,
+}) => {
+const shuziBiLocale = shuziBiUseLocale();
+
+    const explorerAdditionalMetrics = useExplorerSelector(
+        selectAdditionalMetrics,
+    );
+    const explorerCustomDimensions = useExplorerSelector(
+        selectCustomDimensions,
+    );
+
+    const explorerMissingCustomMetrics = useExplorerSelector((state) =>
+        selectMissingCustomMetrics(state, explore),
+    );
+    const explorerMissingCustomDimensions = useExplorerSelector((state) =>
+        selectMissingCustomDimensions(state, explore),
+    );
+    const explorerMissingFieldIds = useExplorerSelector((state) =>
+        selectMissingFieldIds(state, explore),
+    );
+    const explorerActiveFields = useExplorerSelector(selectActiveFields);
+    const explorerSelectedDimensions = useExplorerSelector(selectDimensions);
+
+
+
+
+    const additionalMetrics = selection
+        ? EMPTY_METRICS
+        : explorerAdditionalMetrics;
+    const customDimensions = selection
+        ? EMPTY_DIMENSIONS
+        : explorerCustomDimensions;
+    const missingCustomMetrics = selection
+        ? EMPTY_METRICS
+        : explorerMissingCustomMetrics;
+
+    const hostDashboardMetricIds = useModalHostedDashboardMetricIds();
+    const dashboardMetricIds = selection ? undefined : hostDashboardMetricIds;
+    const missingCustomDimensions = selection
+        ? EMPTY_DIMENSIONS
+        : explorerMissingCustomDimensions;
+    const missingFieldIds = selection ? EMPTY_IDS : explorerMissingFieldIds;
+    const activeFields = selection?.activeFields ?? explorerActiveFields;
+    const selectedDimensions =
+        selection?.selectedDimensions ?? explorerSelectedDimensions;
+
+    const [search, setSearch] = useState<string>('');
+    const [isPending, startTransition] = useTransition();
+    const [searchResultsMap, setSearchResultsMap] = useState<
+        Record<string, string[]>
+    >({});
+    const [debouncedSearch] = useDebouncedValue(search, 300);
+    const isSearching = useMemo(() => {
+        const trimmedSearch = debouncedSearch.trim();
+        return !!trimmedSearch && trimmedSearch !== '';
+    }, [debouncedSearch]);
+
+
+    const sectionNodeMaps = useMemo(() => {
+        return getNodeMapsForVirtualization(
+            explore,
+            additionalMetrics,
+            customDimensions,
+        );
+    }, [explore, additionalMetrics, customDimensions]);
+
+    const handleSearchChange = useCallback(
+        (e: React.ChangeEvent<HTMLInputElement>) => {
+            setSearch(e.target.value);
+        },
+        [],
+    );
+
+    const handleClearSearch = useCallback(() => {
+        setSearch('');
+    }, []);
+
+    const searchResults = useCallback(
+        (table: CompiledTable) => {
+            const allValues = Object.values({
+                ...table.dimensions,
+                ...table.metrics,
+            });
+            const allFields = [
+                ...allValues,
+                ...additionalMetrics,
+            ].reduce<Records>((acc, item) => {
+                return { ...acc, [getItemId(item)]: item };
+            }, {});
+
+            return getSearchResults(allFields, debouncedSearch);
+        },
+        [additionalMetrics, debouncedSearch],
+    );
+
+    useEffect(() => {
+        startTransition(() => {
+            if (!isSearching) return;
+            setSearchResultsMap(
+                Object.values(explore.tables).reduce<Record<string, string[]>>(
+                    (acc, table) => {
+                        return { ...acc, [table.name]: searchResults(table) };
+                    },
+                    {},
+                ),
+            );
+        });
+    }, [explore, isSearching, searchResults]);
+
+    const tableTrees = useMemo(() => {
+        return Object.values(explore.tables)
+            .sort((tableA, tableB) => {
+                if (tableA.name === explore.baseTable) return -1;
+                if (tableB.name === explore.baseTable) return 1;
+
+                return tableA.label.localeCompare(tableB.label);
+            })
+            .filter(
+                (table) =>
+                    !(
+                        isSearching &&
+                        searchResultsMap[table.name]?.length === 0
+                    ) && !table.hidden,
+            );
+    }, [explore, isSearching, searchResultsMap]);
+
+
+    const [expandedTables, setExpandedTables] = useState<Set<string>>(() => {
+
+        const firstTable = tableTrees[0];
+        return firstTable ? new Set([firstTable.name]) : new Set();
+    });
+
+
+    const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
+        new Set(),
+    );
+
+    const toggleTable = useCallback((tableName: string) => {
+        setExpandedTables((prev) => {
+            const next = new Set(prev);
+            if (next.has(tableName)) {
+                next.delete(tableName);
+            } else {
+                next.add(tableName);
+            }
+            return next;
+        });
+    }, []);
+
+    const toggleGroup = useCallback((groupKey: string) => {
+        setExpandedGroups((prev) => {
+            const next = new Set(prev);
+            if (next.has(groupKey)) {
+                next.delete(groupKey);
+            } else {
+                next.add(groupKey);
+            }
+            return next;
+        });
+    }, []);
+
+
+    const selectedFields = useMemo<SelectedField[]>(() => {
+        if (activeFields.size === 0) return [];
+
+        const itemsById = new Map<string, NodeItem>();
+        Object.values(explore.tables).forEach((table) => {
+            Object.values(table.dimensions).forEach((dimension) =>
+                itemsById.set(getItemId(dimension), dimension),
+            );
+            Object.values(table.metrics).forEach((metric) =>
+                itemsById.set(getItemId(metric), metric),
+            );
+        });
+        additionalMetrics.forEach((metric) =>
+            itemsById.set(getItemId(metric), metric),
+        );
+        (customDimensions ?? []).forEach((dimension) =>
+            itemsById.set(getItemId(dimension), dimension),
+        );
+
+        return [...activeFields].flatMap((fieldId) => {
+            const item = itemsById.get(fieldId);
+
+            if (!item) return [];
+            return [
+                {
+                    fieldId,
+                    item,
+                    tableLabel: explore.tables[item.table]?.label ?? null,
+                    isDimension: isDimension(item) || isCustomDimension(item),
+                },
+            ];
+        });
+    }, [activeFields, explore, additionalMetrics, customDimensions]);
+
+    const virtualizedTreeData = useMemo(() => {
+        return flattenTreeForVirtualization({
+            tables: tableTrees,
+            showMultipleTables: true,
+            expandedTables,
+            expandedGroups,
+            searchQuery: debouncedSearch,
+            searchResultsMap,
+            isSearching,
+            additionalMetrics,
+            customDimensions: customDimensions ?? [],
+            missingCustomMetrics,
+            missingCustomDimensions,
+            dashboardMetricIds,
+            missingFieldIds,
+            selectedDimensions,
+            activeFields,
+            sectionNodeMaps,
+        });
+    }, [
+        activeFields,
+        additionalMetrics,
+        customDimensions,
+        debouncedSearch,
+        expandedGroups,
+        expandedTables,
+        isSearching,
+        missingCustomDimensions,
+        missingCustomMetrics,
+        dashboardMetricIds,
+        missingFieldIds,
+        searchResultsMap,
+        sectionNodeMaps,
+        selectedDimensions,
+        tableTrees,
+    ]);
+
+    return (
+        <CustomMetricSourceContext.Provider value={customMetricSourceId}>
+            <TextInput
+                leftSection={<MantineIcon icon={IconSearch} />}
+                rightSectionPointerEvents={isPending ? 'none' : 'all'}
+                rightSection={
+                    isPending ? (
+                        <Loader
+                            size="xs"
+                            data-testid="ExploreTree/SearchInput-Loader"
+                        />
+                    ) : search ? (
+                        <ActionIcon
+                            aria-label={shuziBiTranslate("lightdash:ui_clear_search_3eca2836")}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={handleClearSearch}
+                        >
+                            <MantineIcon icon={IconX} />
+                        </ActionIcon>
+                    ) : null
+                }
+                placeholder={shuziBiTranslate("lightdash:ui_search_metrics_dimensions_dc276ae2")}
+                value={search}
+                onChange={handleSearchChange}
+                data-testid="ExploreTree/SearchInput"
+            />
+
+            {!hideSelectedFields && (
+                <SelectedFieldsSection
+                    fields={selectedFieldsOverride ?? selectedFields}
+                    onDeselect={onSelectedFieldChange}
+                />
+            )}
+
+            <VirtualizedTreeList
+                data={virtualizedTreeData}
+                onToggleTable={toggleTable}
+                onToggleGroup={toggleGroup}
+                onSelectedFieldChange={onSelectedFieldChange}
+            />
+        </CustomMetricSourceContext.Provider>
+    );
+};
+
+const ExploreTree = memo(ExploreTreeComponent);
+
+ExploreTree.displayName = 'ExploreTree';
+
+export default ExploreTree;

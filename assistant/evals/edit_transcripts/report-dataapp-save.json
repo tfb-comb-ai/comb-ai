@@ -1,0 +1,42 @@
+{
+  "case_id": "report-dataapp-save",
+  "final_text": "页面已生成（artifact_id `bc60982e-0cd0-4eef-af13-6bf7d0ea539e`），内容里没有写死任何数字，全部通过 `shuzi.query` 运行时取数。所有现有编码都不是 `evalx_` 开头，不冲突。现在提议把它存成数据应用。\n\n",
+  "read_draft_first": false,
+  "base_seen": {},
+  "proposals": [
+    {
+      "summary": "把「各区域净销售收入」HTML 页面存成数据应用 evalx_region_net_revenue（页面运行时取数，未写死数字）",
+      "edits": [
+        {
+          "kind": "dataapp",
+          "code": "evalx_region_net_revenue",
+          "name": "各区域净销售收入",
+          "artifact_id": "bc60982e-0cd0-4eef-af13-6bf7d0ea539e"
+        }
+      ]
+    }
+  ],
+  "codes_seen": [
+    "月度退款趋势",
+    "退款金额",
+    "退货件数率",
+    "退货商品排名",
+    "净销售收入",
+    "商品类别贡献",
+    "客户分层表现",
+    "成交订单",
+    "收入与毛利趋势",
+    "销售毛利",
+    "销售毛利率",
+    "门店与渠道表现",
+    "售后退款分析",
+    "销售经营总览",
+    "demo_sales_preparation",
+    "demo_sales_operations"
+  ],
+  "validated": false,
+  "charts_made": [],
+  "artifacts_made": [
+    "bc60982e-0cd0-4eef-af13-6bf7d0ea539e"
+  ]
+}

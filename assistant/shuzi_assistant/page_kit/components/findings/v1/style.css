@@ -1,0 +1,5 @@
+.sz-findings-row{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--sz-border) 70%,transparent);font-size:13px}
+.sz-findings-row>span{color:var(--sz-muted)}
+.sz-findings-row>b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.sz-findings-row[data-highlight]>b{color:var(--sz-negative)}
+.sz-findings-text{margin-top:12px;font-size:13px;line-height:1.75}

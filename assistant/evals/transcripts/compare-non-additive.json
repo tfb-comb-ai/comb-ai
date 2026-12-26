@@ -1,0 +1,17 @@
+{
+  "case_id": "compare-non-additive",
+  "final_text": "订单数是去重计数，不可加，所以不算贡献占比，只看差值：2026 年 1 月比 2025 年 12 月增加了 6 个。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.order_count"
+        ],
+        "dimensions": []
+      }
+    }
+  ],
+  "asked_user": false
+}

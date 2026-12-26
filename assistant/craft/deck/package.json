@@ -1,0 +1,14 @@
+{
+  "name": "shuzi-deck-builder",
+  "private": true,
+  "version": "0.1.0",
+  "description": "deck_create 的固定构建器：按校验过的版面计划用 PptxGenJS 写 .pptx（不执行大模型写的代码）",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=20" },
+  "overrides": { "image-size": "2.1.0" },
+  "dependencies": {
+    "jszip": "3.10.1",
+    "pptxgenjs": "4.0.1"
+  }
+}

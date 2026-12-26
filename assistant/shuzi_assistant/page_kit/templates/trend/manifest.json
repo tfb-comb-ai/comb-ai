@@ -1,0 +1,21 @@
+{
+  "id": "trend",
+  "kind": "card",
+  "name": "趋势图",
+  "description": "按时间粒度的折线 / 面积图，一到三个度量",
+  "libs": [
+    "echarts"
+  ],
+  "styles": "all",
+  "query": {
+    "measures": [
+      1,
+      3
+    ],
+    "time": true,
+    "dimensions": [
+      0,
+      0
+    ]
+  }
+}

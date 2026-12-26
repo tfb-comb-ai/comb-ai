@@ -1,0 +1,32 @@
+<!-- 把 MODEL_ID / VIEW / VIEW.度量 / VIEW.维度 / VIEW.时间 换成 cube_get_metadata 里的真实名字；日期范围写绝对日期 -->
+<section class="sz-card sz-col-3" data-card="kpi-1" data-card-title="指标名称">
+  <div class="sz-kpi-label">指标名称</div>
+  <div class="sz-kpi-value" data-value>—</div>
+  <span class="sz-delta" data-delta hidden></span>
+  <script>
+  (async function () {
+    var card = document.querySelector('[data-card="kpi-1"]');
+    var M = "VIEW.度量";
+    var range = function (from, to) { return { model_id: "MODEL_ID", view: "VIEW", query: { measures: [M], timeDimensions: [{ dimension: "VIEW.时间", dateRange: [from, to] }] } } };
+    try {
+      var now = await shuzi.query(range("2026-10-01", "2026-10-31"), { card: "kpi-1" });
+      var value = now.data[0] ? now.data[0][M] : null;
+      card.querySelector("[data-value]").textContent = value == null ? "—" : shuzi.format.amount(value, 2);
+      // 角标：和上一期比。不需要就删掉这一段
+      var before = await shuzi.query(range("2026-09-01", "2026-09-30"), { card: "kpi-1" });
+      var prev = before.data[0] ? Number(before.data[0][M]) : 0;
+      if (value != null && prev) {
+        var rate = (Number(value) - prev) / Math.abs(prev);
+        var delta = card.querySelector("[data-delta]");
+        delta.hidden = false;
+        delta.dataset.trend = rate >= 0 ? "up" : "down";
+        delta.textContent = (rate >= 0 ? "▲ " : "▼ ") + shuzi.format.percent(String(Math.abs(rate))) + " 较上期";
+      }
+    } catch (error) {
+      card.querySelector("[data-value]").textContent = "—";
+      card.insertAdjacentHTML("beforeend", '<div class="sz-error"></div>');
+      card.querySelector(".sz-error").textContent = error.message;
+    }
+  })();
+  </script>
+</section>

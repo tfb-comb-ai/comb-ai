@@ -1,0 +1,74 @@
+// @ts-nocheck
+import type { Filters } from '../../types/filter';
+import type { AdditionalMetric, MetricQuery } from '../../types/metricQuery';
+import type { TransformedCustomMetric } from './schemas/customMetrics';
+import type { PersistedRunQueryPayload } from './schemas/persistedRunQueryArgs';
+
+export enum AiResultType {
+    TIME_SERIES_RESULT = 'time_series_chart',
+    VERTICAL_BAR_RESULT = 'vertical_bar_chart',
+    TABLE_RESULT = 'table',
+    QUERY_RESULT = 'query_result',
+    DASHBOARD_RESULT = 'dashboard',
+    DASHBOARD_V2_RESULT = 'dashboard_v2',
+    IMPROVE_CONTEXT = 'improve_context',
+    PROPOSE_CHANGE = 'propose_change',
+}
+
+export type AiMetricQuery = Pick<
+    MetricQuery,
+    | 'metrics'
+    | 'dimensions'
+    | 'sorts'
+    | 'limit'
+    | 'exploreName'
+    | 'tableCalculations'
+> & {
+
+
+    additionalMetrics: Omit<AdditionalMetric, 'sql'>[];
+
+    customMetrics: TransformedCustomMetric[] | null;
+};
+
+export type AiMetricQueryWithFilters = AiMetricQuery & {
+    filters: Filters;
+};
+
+export type AiAgentVizConfig = {
+    type: 'query_result';
+    config: PersistedRunQueryPayload;
+};
+
+export const AGENT_SUGGESTION_TOOLS = [
+    'generateDashboard',
+    'generateVisualization',
+    'runSql',
+    'findContent',
+] as const;
+
+export type AgentSuggestionTool = (typeof AGENT_SUGGESTION_TOOLS)[number];
+
+export type AgentSuggestionPromptChip = {
+    kind: 'prompt';
+    label: string;
+    tool: AgentSuggestionTool;
+    defaults: {
+        explore: string | null;
+        dimensions: string[];
+        metrics: string[];
+        timeframe: string | null;
+    };
+};
+
+export type AgentSuggestionNavigateChip = {
+    kind: 'navigate';
+    label: string;
+
+
+    url: string;
+};
+
+export type AgentSuggestion =
+    | AgentSuggestionPromptChip
+    | AgentSuggestionNavigateChip;

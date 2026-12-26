@@ -1,0 +1,21 @@
+{
+  "case_id": "metric-two-certified-ask",
+  "final_text": "",
+  "queries": [],
+  "asked_user": true,
+  "metric_lookups": [
+    {
+      "query": "销售折扣"
+    }
+  ],
+  "tool_calls": [
+    {
+      "tool": "metric_search",
+      "ok": true
+    },
+    {
+      "tool": "ask_user",
+      "ok": true
+    }
+  ]
+}

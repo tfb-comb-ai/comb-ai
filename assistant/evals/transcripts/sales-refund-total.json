@@ -1,0 +1,17 @@
+{
+  "case_id": "sales-refund-total",
+  "final_text": "退款金额合计为 397906.15。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_returns",
+      "query": {
+        "measures": [
+          "sales_returns.refund_amount"
+        ],
+        "dimensions": []
+      }
+    }
+  ],
+  "asked_user": false
+}

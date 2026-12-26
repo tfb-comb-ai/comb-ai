@@ -1,0 +1,36 @@
+{
+  "id": "kpi-trend",
+  "name": "指标卡（带迷你趋势）",
+  "description": "一个关键数字 + 下面一条迷你趋势（净现金流、活跃度、近 7 日订单）：查询按时间粒度、时间升序，每期一行。大数字默认是最后一期的值，变化是最后一期较前一期（同一份结果里两个数相除，不是聚合）；要显示整段的合计 / 平均用 value=sum / avg——在浏览器里相加，只在结果完整时出数。趋势可以画成面积、折线或小柱",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      1,
+      1
+    ],
+    "time": true,
+    "dimensions": [
+      0,
+      0
+    ]
+  },
+  "props": [
+    {"name": "query", "type": "string", "required": true, "label": "查询", "description": "页面里声明的查询名", "maxLength": 64},
+    {"name": "x", "type": "field", "required": true, "label": "时间", "description": "时间维度（查询里带粒度的那个），按时间升序"},
+    {"name": "y", "type": "field", "required": true, "label": "度量", "description": "要看的那个度量"},
+    {"name": "value", "type": "enum", "enum": ["last", "sum", "avg"], "default": "last", "label": "大数字", "description": "last 最后一期的值；sum 整段相加；avg 整段平均（sum / avg 在浏览器里算，结果被截断时不出数）"},
+    {"name": "compare", "type": "boolean", "default": true, "label": "较前一期", "description": "大数字下面写最后一期较前一期的变化率（value=last 时才有）"},
+    {"name": "compare-label", "type": "string", "default": "较上期", "maxLength": 40, "label": "变化率说明", "description": "如 较上月"},
+    {"name": "good", "type": "enum", "enum": ["up", "down"], "default": "up", "label": "哪个方向是好", "description": "down：下降是好事（成本、退款），涨了标红"},
+    {"name": "kind", "type": "enum", "enum": ["area", "line", "bar"], "default": "area", "label": "趋势画法", "description": "area 面积；line 折线；bar 小柱（期数少时）"},
+    {"name": "format", "type": "enum", "enum": ["amount", "number", "currency", "percent"], "default": "amount", "label": "格式", "description": "amount 带千分位和小数；number 默认不带小数；currency 带币种符号；percent 把比率显示成百分比"},
+    {"name": "currency", "type": "string", "default": "CNY", "maxLength": 3, "pattern": "[A-Z]{3}", "patternHint": "三位大写币种代码，如 CNY、USD、EUR", "label": "币种", "description": "format=currency 时的币种代码"},
+    {"name": "decimals", "type": "number", "min": 0, "max": 6, "step": 1, "label": "小数位", "description": "0–6；不写时 amount 两位、number 零位"},
+    {"name": "units", "type": "enum", "enum": ["auto", "none", "wan", "yi", "thousand", "million"], "default": "none", "label": "显示单位", "description": "大数字按万 / 亿 / 千（K）/ 百万（M）显示；auto 按数的大小选"},
+    {"name": "unit", "type": "string", "default": "", "maxLength": 20, "label": "单位", "description": "跟在数字后面的小字，如 元、单"},
+    {"name": "spark-height", "type": "number", "default": 72, "min": 40, "max": 240, "step": 1, "label": "趋势高度", "description": "迷你趋势的高度（像素），40–240"},
+    {"name": "description", "type": "string", "default": "", "maxLength": 200, "label": "口径说明", "description": "卡片底部的一行小字"}
+  ]
+}

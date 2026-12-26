@@ -1,0 +1,17 @@
+.editorPane {
+    border-top: 1px solid var(--mantine-color-default-border);
+}
+
+
+
+
+
+.editorPlaceholder {
+    pointer-events: none;
+    z-index: 100;
+    font-family: monospace;
+    margin-left: 33px;
+    font-size: 12px;
+    line-height: 19px;
+    letter-spacing: 0;
+}

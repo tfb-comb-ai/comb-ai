@@ -1,0 +1,44 @@
+{
+  "id": "sunburst",
+  "name": "层级旭日图",
+  "description": "两到三层维度的占比画成一圈套一圈（内圈是大类、外圈是小类）。查询按这几层维度分组，每条路径一行；内圈的大小 = 它外面各块相加",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      1,
+      1
+    ],
+    "time": false,
+    "dimensions": [
+      2,
+      3
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "path",
+      "type": "fields",
+      "required": true,
+      "label": "层级",
+      "description": "两到三个维度，从内圈到外圈，逗号分隔"
+    },
+    {
+      "name": "value",
+      "type": "field",
+      "required": true,
+      "label": "数值",
+      "description": "决定扇区大小的非负度量（要能相加）"
+    }
+  ]
+}

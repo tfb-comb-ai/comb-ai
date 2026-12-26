@@ -1,0 +1,19 @@
+{
+  "case_id": "val-market-value-total",
+  "final_text": "2026-09-30 的市值合计为 1280114804.616207。",
+  "queries": [
+    {
+      "model_id": "demo_valuation",
+      "view": "valuation_overview",
+      "query": {
+        "measures": [
+          "valuation_overview.market_value_total"
+        ],
+        "dimensions": [
+          "valuation_overview.valuation_date"
+        ]
+      }
+    }
+  ],
+  "asked_user": false
+}

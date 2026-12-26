@@ -1,0 +1,19 @@
+{
+  "id": "detail-table",
+  "kind": "card",
+  "name": "明细表",
+  "description": "几个维度加几个度量的汇总表，比率列显示成百分比",
+  "libs": [],
+  "styles": "all",
+  "query": {
+    "measures": [
+      1,
+      6
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      4
+    ]
+  }
+}

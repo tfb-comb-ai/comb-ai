@@ -1,0 +1,90 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+backend/.venv
+.venv
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 环境与密钥
+backend/.env
+backend/.env.bak
+# 切库时脚本留下的 .env 备份，里面有密钥。**通配不能只写 .env.bak**——
+# 实测 `.env.before-docker-<时间戳>` 就漏在外面了
+backend/.env.*
+# 模板要留着。`backend/.env.*` 会连它一起吞——现在没事（已跟踪的文件不受
+# gitignore 影响），但哪天有人删了再加就没了，而那时报出来的是
+# "新同事照 README 走却找不到 .env.example"
+!backend/.env.example
+.env
+/.production-db-admin.env
+/production.env
+/production.env.*
+!/production.env.example
+# 演示账号明文凭据默认存于仓库外；阻止误选本地文件后提交。
+demo-credentials*.json
+.demo-credentials*.json
+
+# 数据平面（版本化 Parquet，属派生数据，不进版本库）
+backend/data/
+data/
+
+# 前端
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
+*.tsbuildinfo
+
+# 编辑器
+.vscode/
+.idea/
+.DS_Store
+screenshots/
+
+# 异步导出产物（一次性派生文件，按 TTL 自动清理）
+backend/exports/
+exports/
+node_modules/
+# Temporary local Cube runtime probe (not application source).
+.cube-probe/
+.cube-probe-cache/
+/cube/.env
+# 改配置前的备份，同样含明文密钥——被 git add -A 误收过一次
+/cube/.env.bak.*
+/cube/api.env
+/cube/scheduler.env
+/cube/compose.standalone.yml
+/cube/compose.dev.yml
+/cube/init-snapshots.standalone.sql
+/.shuzi-cube-deployer-*/
+
+# 运行时解开的第三方插件包与它们各自的 venv（PLUGIN_ROOT）
+backend/plugins/
+# 内置代码仓库的本地 Git 对象（CODE_STORE_ROOT 默认 ./code）
+backend/code/
+
+# Reproducible Perspective browser bundles, copied from pinned npm dependencies.
+/frontend/public/vendor/perspective/
+# pdfjs 的 CMap / 标准字体，由 frontend/scripts/sync-pdfjs.mjs 从 npm 依赖拷出
+/frontend/public/pdfjs/
+# HTML 页面能用的库，由 frontend/scripts/sync-page-libs.mjs 从 npm 依赖拷出
+/frontend/public/page-libs/
+# Craft 套件的官方网页包和中文字体，由 frontend/scripts/sync-craft.mjs 按 assistant/craft/versions.yml 下载校验；nginx 的 /craft/ CSP 也是它生成的
+/frontend/public/craft/
+/frontend/craft-csp.conf
+
+# AI 助手服务
+assistant/.venv/
+assistant/.env
+
+# push_images.sh 写的提交号，deploy.sh 在没有 git 检出的部署机上读
+/REVISION
+
+# 激活码签发私钥（ee.issue_license keygen）：只能离线保管，绝不能进仓库
+*.pem
+
+# 旧的 Craft 命令行缓存（现在 assistant/scripts/sync_craft_cli.py 下载到 assistant/.cache/craft，assistant/.gitignore 忽略）
+/.cache/

@@ -1,0 +1,51 @@
+{
+  "id": "stack100",
+  "name": "百分比堆叠图",
+  "description": "每个类目里几个度量各占多少（每根柱子都是 100%）。查询每个类目一行、两个以上同单位的度量；比例按这一行里几个度量相加算",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      2,
+      6
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "x",
+      "type": "field",
+      "required": true,
+      "label": "类目",
+      "description": "作类目的维度"
+    },
+    {
+      "name": "y",
+      "type": "fields",
+      "required": true,
+      "label": "度量",
+      "description": "两到六个同单位的度量，逗号分隔"
+    },
+    {
+      "name": "horizontal",
+      "type": "boolean",
+      "default": false,
+      "label": "横放",
+      "description": "类目名长或类目多时横放"
+    }
+  ]
+}

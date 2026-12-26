@@ -1,0 +1,31 @@
+{
+  "id": "breakdown",
+  "name": "构成去向清单",
+  "description": "一个总量分到几个去处（资金去向、支出构成、品类构成）：每项一行，写名字、可选的一行说明、数值和占比，下面一根按占比画的条；标题行写合计。查询每项一行、一个非负度量，排序在查询里定。占比可以在查询里算好（share）；不写时按返回的这些行相加算，合计也是——只在结果完整时出数",
+  "libs": [],
+  "query": {
+    "measures": [
+      1,
+      2
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      2
+    ]
+  },
+  "props": [
+    {"name": "query", "type": "string", "required": true, "label": "查询", "description": "页面里声明的查询名", "maxLength": 64},
+    {"name": "name", "type": "field", "required": true, "label": "去向", "description": "每一项的名字（维度，如费用类别）"},
+    {"name": "value", "type": "field", "required": true, "label": "数值", "description": "每一项的数（度量，非负）"},
+    {"name": "note", "type": "field", "label": "说明", "description": "名字下面的一行小字（维度，可选，如“团队薪资与福利”）"},
+    {"name": "share", "type": "field", "label": "占比", "description": "查询里算好的占比（度量，比率 0.4 = 40%，可选）；不写时按返回的行相加算，结果被截断就不出数"},
+    {"name": "total-label", "type": "string", "default": "合计", "maxLength": 20, "label": "合计的名字", "description": "标题行右边那个合计的名字；写空就不显示合计"},
+    {"name": "format", "type": "enum", "enum": ["amount", "number", "integer", "currency"], "default": "currency", "label": "数字格式", "description": "amount 带千分位和小数；number 默认不带小数；integer 一律不带小数；currency 带币种符号"},
+    {"name": "currency", "type": "string", "default": "CNY", "maxLength": 3, "pattern": "[A-Z]{3}", "patternHint": "三位大写币种代码，如 CNY、USD、EUR", "label": "币种", "description": "format=currency 时用：三位大写币种代码，只管显示的符号"},
+    {"name": "decimals", "type": "number", "min": 0, "max": 6, "step": 1, "label": "小数位", "description": "0–6；不写时 amount / currency 两位、number / integer 零位"},
+    {"name": "units", "type": "enum", "enum": ["auto", "none", "wan", "yi", "thousand", "million"], "default": "none", "label": "显示单位", "description": "按万 / 亿 / 千（K）/ 百万（M）显示；auto 按数的大小选"},
+    {"name": "limit", "type": "number", "default": 8, "min": 1, "max": 20, "step": 1, "label": "最多几项", "description": "只列前几项（按查询返回的顺序），其余写在底部；占比和合计仍按全部返回的行算"},
+    {"name": "description", "type": "string", "default": "", "maxLength": 200, "label": "口径说明", "description": "标题下的一行小字"}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "case_id": "compare-total-change",
+  "final_text": "2026 年 1 月的净销售收入比 2025 年 12 月增加了 86197.01，变化率为 0.190521791199。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.net_revenue"
+        ],
+        "dimensions": []
+      }
+    }
+  ],
+  "asked_user": false
+}

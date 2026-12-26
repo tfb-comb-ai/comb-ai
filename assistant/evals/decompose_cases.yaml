@@ -1,0 +1,49 @@
+# 比率 / 乘积类指标的归因题（2026-12-09，平台 cube_compare 加了比率拆解 ratio、因子拆解 factors）。
+#
+# 转录在 evals/decompose_transcripts/（2026-12-09 用 deepseek-v4.1-flash 在开发栈上实跑录下，两题都过）。
+# 单独放一个文件、不进 cases.yaml，是因为平台主库的对账测试（backend/tests/test_assistant_eval_gold.py）
+# 只认得销售和估值两个演示模型，园区租赁模型的题放进 cases.yaml，agent-pull 之后它会先红。
+# 录制（要起好的平台 + 助手栈，平台要带上 cube_compare 的 ratio / factors，助手以 ASSISTANT_FIXED_TODAY=<demo_today> 启动、演示数据截至同一天，
+# 评测账号要能看到演示 · 园区租赁运营空间）：
+#   ASSISTANT_EVAL_BASE=… ASSISTANT_EVAL_TOKEN=… .venv/bin/python -m evals.run --live \
+#     --cases evals/decompose_cases.yaml --record evals/decompose_transcripts
+# 之后回放：.venv/bin/python -m evals.run --replay --cases evals/decompose_cases.yaml \
+#     --transcripts evals/decompose_transcripts
+# 金标准只核对用了哪种拆法（decomposed_as_gold），不核对具体的数。
+#
+# 数据（开发栈的演示数据截至 2026-11-19，园区月度经营，面积和出租率是月末存量；月份按这份数据定，
+# 2026-12-09 第一次按 10-18 写的月份在这份数据上前提不成立——8 月末其实是回升的，已改）：
+# - 9 月末出租率 96.30% 比 8 月末 96.89% 低（已租 2,818,000 → 2,800,900，可租 2,908,500 不变）；
+#   各区域可租面积两个月相同，所以结构效应为 0、变化全是比率效应。
+# - 10 月租金收入 115,272,495.00 比 9 月 112,509,324.00 多；已租面积 2,800,900 → 2,842,100，
+#   平均月租金 40.17 → 40.56 元/平方米，两环都涨。
+demo_today: 2026-11-19
+cases:
+- id: decompose-occupancy-ratio
+  question: 2026 年 9 月末的园区出租率比 8 月末为什么下降了？按区域拆开看看是哪里的原因。
+  tags:
+  - attribution
+  expects: decompose
+  gold:
+    model_id: demo_leasing_operations
+    view: leasing_overview
+    measures:
+    - leasing_overview.leased_total
+    - leasing_overview.gla_total
+    dimensions:
+    - leasing_overview.region
+    ratio:
+      numerator: leasing_overview.leased_total
+      denominator: leasing_overview.gla_total
+- id: decompose-rent-area-price
+  question: 2026 年 10 月的园区租金收入比 9 月多了，是已租面积增加还是单价上涨带来的？各贡献了多少？
+  tags:
+  - attribution
+  expects: decompose
+  gold:
+    model_id: demo_leasing_operations
+    view: leasing_overview
+    measures:
+    - leasing_overview.rental_income_total
+    factors:
+    - leasing_overview.leased_total

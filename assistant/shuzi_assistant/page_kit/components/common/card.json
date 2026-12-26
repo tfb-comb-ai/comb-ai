@@ -1,0 +1,3 @@
+[
+  { "name": "title-size", "type": "number", "min": 10, "max": 40, "step": 1, "label": "标题字号", "description": "图卡标题的字号（像素），10–40；不写跟风格走" }
+]

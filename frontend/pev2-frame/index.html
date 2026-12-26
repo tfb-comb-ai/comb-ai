@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- 纵深防御：页面不连任何地址（计划由宿主 postMessage 送进来）。meta 做不了 sandbox / frame-ancestors，
+         那两条在 nginx 给这个目录的响应头里（frontend/nginx.conf） -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'none'" />
+    <title>PEV2</title>
+  </head>
+  <body>
+    <!-- pev2 要求容器占满视口；样式全在 bootstrap / pev2 的 css 里 -->
+    <div id="app" class="d-flex flex-column vh-100"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

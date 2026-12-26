@@ -1,0 +1,61 @@
+{
+  "id": "timeline",
+  "name": "事件时间线",
+  "description": "按时间排的一串事件（上线记录、活动、异常）。查询每个事件一行：一个时间、一个标题，可以再带一段说明和一个标签；先后顺序在查询里排好",
+  "libs": [],
+  "query": {
+    "measures": [
+      0,
+      0
+    ],
+    "time": false,
+    "dimensions": [
+      2,
+      4
+    ]
+  },
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "time",
+      "type": "field",
+      "required": true,
+      "label": "时间",
+      "description": "事件的时间（维度）"
+    },
+    {
+      "name": "title",
+      "type": "field",
+      "required": true,
+      "label": "标题",
+      "description": "事件的标题（维度）"
+    },
+    {
+      "name": "text",
+      "type": "field",
+      "label": "说明",
+      "description": "标题下面的一段话（维度，可选）"
+    },
+    {
+      "name": "tag",
+      "type": "field",
+      "label": "标签",
+      "description": "标题旁的小标签，如类型（维度，可选）"
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "default": "",
+      "label": "口径说明",
+      "description": "图卡标题旁的一行小字",
+      "maxLength": 200
+    }
+  ]
+}

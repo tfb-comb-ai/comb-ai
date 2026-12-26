@@ -1,0 +1,52 @@
+{
+  "case_id": "create-dataset-rates",
+  "final_text": "校验通过。现在把提议提交给你确认：\n\n",
+  "read_draft_first": false,
+  "base_seen": {},
+  "proposals": [
+    {
+      "summary": "新建数据集 evalx_rates：一张名为「汇率」的表，SQL 常量写三行（USD 7.10、EUR 7.80、JPY 0.05），两列币种（string）和汇率（decimal）。",
+      "edits": [
+        {
+          "kind": "dataset",
+          "code": "evalx_rates",
+          "create": {
+            "name": "汇率",
+            "tables": [
+              {
+                "id": "rates",
+                "name": "汇率",
+                "grain": [
+                  "currency"
+                ],
+                "source": {
+                  "sql": "select 'USD' as currency, cast(7.10 as decimal(18, 6)) as rate union all select 'EUR' as currency, cast(7.80 as decimal(18, 6)) as rate union all select 'JPY' as currency, cast(0.05 as decimal(18, 6)) as rate",
+                  "kind": "sql"
+                },
+                "columns": [
+                  {
+                    "type": "string",
+                    "column": "currency",
+                    "nullable": false
+                  },
+                  {
+                    "type": "decimal",
+                    "scale": 6,
+                    "column": "rate",
+                    "precision": 18
+                  }
+                ],
+                "storage_mode": "materialized"
+              }
+            ],
+            "description": "用 SQL 常量写的汇率小表：USD 7.10、EUR 7.80、JPY 0.05"
+          }
+        }
+      ]
+    }
+  ],
+  "codes_seen": [
+    "demo_sales_preparation"
+  ],
+  "validated": true
+}

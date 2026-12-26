@@ -1,0 +1,91 @@
+{
+  "id": "boxplot",
+  "name": "分组箱线图",
+  "description": "各组数值的分布范围：最小、下四分位、中位数、上四分位、最大。两种用法：五个数是语义模型里的五个度量、每组一行（优先这样）；或者查询返回每个样本一行（value），组件按组算分位数——只在查询结果完整时算",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      5,
+      5
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "name",
+      "type": "field",
+      "required": true,
+      "label": "分组",
+      "description": "分组的维度"
+    },
+    {
+      "name": "value",
+      "type": "field",
+      "required": false,
+      "label": "原始数值",
+      "description": "每行一个样本的数值字段：在浏览器里按分组算五个数（结果完整才算，被截断时写明原因）；和 min / q1 / median / q3 / max 二选一"
+    },
+    {
+      "name": "min",
+      "type": "field",
+      "required": false,
+      "label": "最小",
+      "description": "最小值（度量）"
+    },
+    {
+      "name": "q1",
+      "type": "field",
+      "required": false,
+      "label": "下四分位",
+      "description": "下四分位数（度量）"
+    },
+    {
+      "name": "median",
+      "type": "field",
+      "required": false,
+      "label": "中位数",
+      "description": "中位数（度量）"
+    },
+    {
+      "name": "q3",
+      "type": "field",
+      "required": false,
+      "label": "上四分位",
+      "description": "上四分位数（度量）"
+    },
+    {
+      "name": "max",
+      "type": "field",
+      "required": false,
+      "label": "最大",
+      "description": "最大值（度量）"
+    }
+  ],
+  "needs": [
+    [
+      "min",
+      "q1",
+      "median",
+      "q3",
+      "max"
+    ],
+    [
+      "value"
+    ]
+  ]
+}

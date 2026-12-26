@@ -1,0 +1,70 @@
+{
+  "id": "histogram",
+  "name": "数值分布直方图",
+  "description": "一个数值落在各个区间里的有多少（订单金额分布）。两种用法：查询按“区间”维度分好组、每个区间一行（x + y，优先这样）；或者查询返回每个样本一行，组件按 bins 分箱（value，只在查询结果完整时算）",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      1,
+      1
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "x",
+      "type": "field",
+      "required": false,
+      "label": "区间",
+      "description": "表示区间的维度（语义模型里分好箱的那个）；和 value 二选一"
+    },
+    {
+      "name": "y",
+      "type": "field",
+      "required": false,
+      "label": "数量",
+      "description": "每个区间里的数量（度量）；配合 x"
+    },
+    {
+      "name": "value",
+      "type": "field",
+      "required": false,
+      "label": "原始数值",
+      "description": "每行一个样本的数值字段：在浏览器里按 bins 等宽分箱数个数（结果完整才算，被截断时写明原因）；和 x / y 二选一"
+    },
+    {
+      "name": "bins",
+      "type": "number",
+      "default": 10,
+      "min": 1,
+      "max": 100,
+      "step": 1,
+      "label": "分箱数",
+      "description": "配合 value：分成几个等宽的区间，1–100"
+    }
+  ],
+  "needs": [
+    [
+      "x",
+      "y"
+    ],
+    [
+      "value"
+    ]
+  ]
+}

@@ -1,0 +1,204 @@
+[
+  {
+    "name": "精确出现一次",
+    "haystack": "select 1 as id, 'a' as name",
+    "needle": "select 1",
+    "expect": {
+      "kind": "one",
+      "start": 0,
+      "end": 8,
+      "fuzzy": false
+    }
+  },
+  {
+    "name": "精确多处",
+    "haystack": "a and a",
+    "needle": "a",
+    "expect": {
+      "kind": "many",
+      "count": 2
+    }
+  },
+  {
+    "name": "精确重叠也算多处",
+    "haystack": "aaa",
+    "needle": "aa",
+    "expect": {
+      "kind": "many",
+      "count": 2
+    }
+  },
+  {
+    "name": "精确优先于近似",
+    "haystack": "x = 'v'\ny = ‘v’",
+    "needle": "'v'",
+    "expect": {
+      "kind": "one",
+      "start": 4,
+      "end": 7,
+      "fuzzy": false
+    }
+  },
+  {
+    "name": "空的 needle",
+    "haystack": "abc",
+    "needle": "",
+    "expect": {
+      "kind": "none"
+    }
+  },
+  {
+    "name": "行尾空白（原文多）",
+    "haystack": "select a  \nfrom t   \nwhere x",
+    "needle": "select a\nfrom t",
+    "expect": {
+      "kind": "one",
+      "start": 0,
+      "end": 17,
+      "fuzzy": true
+    }
+  },
+  {
+    "name": "行尾空白（模型多）",
+    "haystack": "select a\nfrom t",
+    "needle": "select a   \nfrom t  ",
+    "expect": {
+      "kind": "one",
+      "start": 0,
+      "end": 15,
+      "fuzzy": true
+    }
+  },
+  {
+    "name": "CRLF 原文",
+    "haystack": "a\r\nb\r\nc",
+    "needle": "a\nb",
+    "expect": {
+      "kind": "one",
+      "start": 0,
+      "end": 4,
+      "fuzzy": true
+    }
+  },
+  {
+    "name": "弯单引号",
+    "haystack": "name = 'x'",
+    "needle": "name = ‘x’",
+    "expect": {
+      "kind": "one",
+      "start": 0,
+      "end": 10,
+      "fuzzy": true
+    }
+  },
+  {
+    "name": "长破折号",
+    "haystack": "a - b",
+    "needle": "a — b",
+    "expect": {
+      "kind": "one",
+      "start": 0,
+      "end": 5,
+      "fuzzy": true
+    }
+  },
+  {
+    "name": "弯双引号",
+    "haystack": "say \"hi\"",
+    "needle": "say “hi”",
+    "expect": {
+      "kind": "one",
+      "start": 0,
+      "end": 8,
+      "fuzzy": true
+    }
+  },
+  {
+    "name": "NBSP",
+    "haystack": "a b",
+    "needle": "a b",
+    "expect": {
+      "kind": "one",
+      "start": 0,
+      "end": 3,
+      "fuzzy": true
+    }
+  },
+  {
+    "name": "窄空格",
+    "haystack": "a b",
+    "needle": "a b",
+    "expect": {
+      "kind": "one",
+      "start": 0,
+      "end": 3,
+      "fuzzy": true
+    }
+  },
+  {
+    "name": "全角空格",
+    "haystack": "a　b",
+    "needle": "a b",
+    "expect": {
+      "kind": "one",
+      "start": 0,
+      "end": 3,
+      "fuzzy": true
+    }
+  },
+  {
+    "name": "近似多处",
+    "haystack": "a ‘x’ b ‘x’",
+    "needle": "'x'",
+    "expect": {
+      "kind": "many",
+      "count": 2
+    }
+  },
+  {
+    "name": "不做 NFKC：半角找不到全角",
+    "haystack": "收入，不含税（元）",
+    "needle": "收入,不含税(元)",
+    "expect": {
+      "kind": "none"
+    }
+  },
+  {
+    "name": "全角原样精确",
+    "haystack": "收入，不含税（元）",
+    "needle": "收入，不含税（元）",
+    "expect": {
+      "kind": "one",
+      "start": 0,
+      "end": 9,
+      "fuzzy": false
+    }
+  },
+  {
+    "name": "真的不一样",
+    "haystack": "select a",
+    "needle": "select b",
+    "expect": {
+      "kind": "none"
+    }
+  },
+  {
+    "name": "只剩空白的 needle",
+    "haystack": "select a",
+    "needle": "   ",
+    "expect": {
+      "kind": "none"
+    }
+  },
+  {
+    "name": "位置映射回原文",
+    "haystack": "x  \r\ny  \r\nselect 1",
+    "needle": "y\nselect 1",
+    "expect": {
+      "kind": "one",
+      "start": 5,
+      "end": 18,
+      "fuzzy": true
+    }
+  }
+]

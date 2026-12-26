@@ -1,0 +1,217 @@
+{
+  "id": "table",
+  "name": "表格",
+  "description": "明细或排行。列按 data-columns 的顺序；列名取语义模型里的显示名，可以逐列改名、定格式和小数位。排序（点表头三态：升 / 降 / 原样）、搜索、按列筛选、翻页只作用于已经返回的这些行（页脚写明行数）——要“全量里的前 N 名”，在查询里排序并限制行数。表头的「列」菜单可以藏起 / 放出列，拖表头边缘改列宽。排行形态（data-rank）多一列名次，第一个度量画成条。",
+  "libs": [
+    "tabulator"
+  ],
+  "query": {
+    "measures": [
+      0,
+      8
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      6
+    ]
+  },
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "columns",
+      "type": "fields",
+      "required": true,
+      "label": "列",
+      "description": "维度和度量，逗号分隔，按这个顺序排"
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "default": "",
+      "label": "口径说明",
+      "description": "标题旁的一行小字",
+      "maxLength": 200
+    },
+    {
+      "name": "rank",
+      "type": "boolean",
+      "default": false,
+      "label": "排行形态",
+      "description": "多一列名次，第一个度量画成条（按返回的顺序，不重排）"
+    },
+    {
+      "name": "percents",
+      "type": "fields",
+      "label": "百分比列",
+      "description": "这些列的值是比率，显示成百分比"
+    },
+    {
+      "name": "integers",
+      "type": "fields",
+      "label": "整数列",
+      "description": "这些列不带小数（单量、人数）"
+    },
+    {
+      "name": "currencies",
+      "type": "fields",
+      "label": "金额列",
+      "description": "这些列带币种符号（币种见 currency）"
+    },
+    {
+      "name": "signed",
+      "type": "fields",
+      "label": "正负着色的列",
+      "description": "这些列正数前面写 +、用正向色，负数用负向色（差额、增减额、变化率）；默认不着色"
+    },
+    {
+      "name": "currency",
+      "type": "string",
+      "default": "CNY",
+      "maxLength": 3,
+      "pattern": "[A-Z]{3}",
+      "patternHint": "三位大写币种代码，如 CNY、USD、EUR",
+      "label": "币种",
+      "description": "金额列的币种代码（CNY、USD…），只管显示的符号"
+    },
+    {
+      "name": "column-labels",
+      "type": "list",
+      "keyed": "field",
+      "maxLength": 80,
+      "pattern": "[^=]+=.{1,40}",
+      "patternHint": "写成 字段=显示名，逗号分隔",
+      "label": "列的显示名",
+      "description": "要改名的列，写成 字段=显示名，逗号分隔（如 orders.gmv=销售额）；没写的用语义模型里的名字"
+    },
+    {
+      "name": "badges",
+      "type": "fields",
+      "label": "标签列",
+      "description": "这些列的值画成小标签（状态、类型、会员等级）；颜色按 badge-tones，没写到的值用中性色"
+    },
+    {
+      "name": "badge-tones",
+      "type": "list",
+      "maxLength": 80,
+      "pattern": "[^=]{1,40}=(positive|negative|warning|neutral|accent)",
+      "patternHint": "写成 值=颜色，颜色是 positive / negative / warning / neutral / accent 之一，逗号分隔",
+      "label": "标签颜色",
+      "description": "标签列里哪个值用什么颜色，写成 值=颜色（如 已完成=positive,待发货=warning,退款=negative）；positive 好、negative 坏、warning 注意、accent 主色、neutral 中性"
+    },
+    {
+      "name": "column-decimals",
+      "type": "list",
+      "keyed": "field",
+      "maxLength": 80,
+      "pattern": "[^=]+=[0-6]",
+      "patternHint": "写成 字段=位数（0–6），逗号分隔",
+      "label": "列的小数位",
+      "description": "单独定某几列的小数位，写成 字段=位数（0–6），逗号分隔；没写的用 decimals"
+    },
+    {
+      "name": "decimals",
+      "type": "number",
+      "default": 2,
+      "label": "小数位",
+      "description": "其余数字列的小数位，0–6",
+      "min": 0,
+      "max": 6,
+      "step": 1
+    },
+    {
+      "name": "page-size",
+      "type": "number",
+      "default": 10,
+      "label": "每页行数",
+      "description": "每页行数（0 = 不分页）；页脚可以换每页行数、跳到第几页",
+      "min": 0,
+      "max": 500,
+      "step": 1
+    },
+    {
+      "name": "search",
+      "type": "boolean",
+      "default": true,
+      "label": "搜索框",
+      "description": "在已返回的行里按文字找"
+    },
+    {
+      "name": "frozen",
+      "type": "number",
+      "default": 1,
+      "label": "冻结左边几列",
+      "description": "横向滚动时不动",
+      "min": 0,
+      "max": 10,
+      "step": 1
+    },
+    {
+      "name": "freeze-menu",
+      "type": "boolean",
+      "default": false,
+      "label": "冻结列下拉",
+      "description": "工具条上放一个「冻结 N 列」下拉，看的人自己选冻结左边几列（初始是 frozen）；只改这一页的显示"
+    },
+    {
+      "name": "density",
+      "type": "enum",
+      "enum": [
+        "compact",
+        "normal",
+        "comfortable"
+      ],
+      "default": "normal",
+      "label": "行高",
+      "description": "compact 紧凑、normal 标准、comfortable 宽松"
+    },
+    {
+      "name": "sticky",
+      "type": "boolean",
+      "default": true,
+      "label": "表头吸顶",
+      "description": "行多时表格在最大高度里滚动、表头不动；关掉 = 整表展开"
+    },
+    {
+      "name": "max-height",
+      "type": "number",
+      "default": 480,
+      "min": 120,
+      "max": 1200,
+      "step": 1,
+      "label": "最大高度",
+      "description": "表格区域的最大高度（像素），120–1200；超过就在框里滚动"
+    },
+    {
+      "name": "striped",
+      "type": "boolean",
+      "default": false,
+      "label": "斑马纹",
+      "description": "隔行换底色"
+    },
+    {
+      "name": "column-filter",
+      "type": "boolean",
+      "default": false,
+      "label": "按列筛选",
+      "description": "每列表头下多一个筛选框：文字列按包含，数字列可写 >100、<=5、10~20，日期列可写 2026-01 或 2026-01-01~2026-03-31；只在已返回的行里筛"
+    },
+    {
+      "name": "limit",
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 500,
+      "step": 1,
+      "label": "只显示前几行",
+      "description": "排行形态常用（如 10）；0 = 全部。按查询返回的顺序取，排序要在查询里定"
+    }
+  ]
+}

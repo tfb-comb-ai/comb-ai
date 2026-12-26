@@ -1,0 +1,53 @@
+{
+  "case_id": "edit-dataset-table-name",
+  "final_text": "读到了数据集 `demo_sales_preparation` 的当前草稿，里面第一张表 `demo_sales_products` 的显示名称就是「商品主数据」。我来提议把它的名称改成「商品主档」。\n\n",
+  "read_draft_first": true,
+  "base_seen": {
+    "dataset/demo_sales_preparation": {
+      "periods.sql": "c711aafc087427472781c3d2d1cb3c71d7c078f3",
+      "calendar.sql": "ecd20a1836269baff8423eaaf92389d41f83e6eb",
+      "dataset.yaml": "a8e6e75992cdd14aa3543e2e1d3b1a6fbab7acb1",
+      "periods.yaml": "9214141fb822a4a43a2655316de86fcd0dc3b16f",
+      "calendar.yaml": "e3f6d6b8c9ebb6f0042732ff65a681892e7a491a",
+      "calendar_days.yaml": "df474915f5dd2f65bc6a9e659020c1ba517bdd8b",
+      "demo_sales_events.yaml": "157eafc8c01f21d04b3b9eca5f60a2d973908bcb",
+      "demo_sales_stores.yaml": "88a1ecfc3d45644175126aa1b314cae23657e3ee",
+      "demo_sales_products.yaml": "f8a316f8c621712648b5cbd7965a410488bd863c",
+      "demo_sales_customers.yaml": "7600401f5c7e3105dd9017ad57b4602ca877a46e",
+      "demo_sales_suppliers.yaml": "1becca3fdde8b9a5d10873a671c6489d5f63d05e",
+      "demo_sales_organizations.yaml": "92a6384e67534d49d999a6062d6b07200acfc6c1"
+    }
+  },
+  "proposals": [
+    {
+      "summary": "把数据集 demo_sales_preparation 中表「商品主数据」的显示名称改为「商品主档」",
+      "edits": [
+        {
+          "kind": "dataset",
+          "code": "demo_sales_preparation",
+          "base": {
+            "periods.sql": "c711aafc087427472781c3d2d1cb3c71d7c078f3",
+            "calendar.sql": "ecd20a1836269baff8423eaaf92389d41f83e6eb",
+            "dataset.yaml": "a8e6e75992cdd14aa3543e2e1d3b1a6fbab7acb1",
+            "periods.yaml": "9214141fb822a4a43a2655316de86fcd0dc3b16f",
+            "calendar.yaml": "e3f6d6b8c9ebb6f0042732ff65a681892e7a491a",
+            "calendar_days.yaml": "df474915f5dd2f65bc6a9e659020c1ba517bdd8b",
+            "demo_sales_events.yaml": "157eafc8c01f21d04b3b9eca5f60a2d973908bcb",
+            "demo_sales_stores.yaml": "88a1ecfc3d45644175126aa1b314cae23657e3ee",
+            "demo_sales_products.yaml": "f8a316f8c621712648b5cbd7965a410488bd863c",
+            "demo_sales_customers.yaml": "7600401f5c7e3105dd9017ad57b4602ca877a46e",
+            "demo_sales_suppliers.yaml": "1becca3fdde8b9a5d10873a671c6489d5f63d05e",
+            "demo_sales_organizations.yaml": "92a6384e67534d49d999a6062d6b07200acfc6c1"
+          },
+          "ops": [
+            {
+              "op": "replace",
+              "path": "/tables/0/name",
+              "value": "商品主档"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

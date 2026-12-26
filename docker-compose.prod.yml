@@ -1,0 +1,461 @@
+# 生产部署编排：api + scheduler + web + Cube API/refresh worker/Store。
+#
+# 镜像只经镜像仓库（docs/部署手册-GitHub.md；客户内网见随交付附带的部署手册）：scripts/push_images.sh 为一个提交构建并推上去，
+# scripts/deploy.sh 配了 IMAGE_REGISTRY 时按提交号拉下来、核对镜像里记的提交，再重标成下面这些本地名字
+# （shuzi-backend:latest 等）；compose 只用本地这一份，--pull never，不访问任何仓库。
+# build: 只在没配 IMAGE_REGISTRY 时用（deploy.sh 在部署机上按检出的源码构建）；scheduler 复用 api 镜像。
+#
+# 和根 docker-compose.yml 的区别：这里**不**起 postgres / cube-postgres 容器——
+# 连接的是已经存在的 PostgreSQL。地址、账号、密钥按 backend/.env、cube/.env、
+# cube/api.env、cube/scheduler.env 的既有约定，由部署机上这几份文件提供
+# （都不进 git，完整说明见 cube/README.md）。cube 和 api/scheduler/web 现在是
+# 同一个 compose project，直接用服务名互通，不用再挂 cube/compose.yml 那套
+# external network 别名。
+#
+# 用法：docker compose --project-name shuzi --env-file cube/.env -f docker-compose.prod.yml up -d
+# 已有部署需保留原资源时，将 shuzi 换成实际项目名，与部署 workflow 的覆盖值保持一致。
+#
+# 关键约束同根 docker-compose.yml：scheduler 必须单副本（全局唯一写者），
+# api 只读挂载数据卷。
+#
+# 可选构建源统一填写 production.env，由配置脚本生成到 cube/.env：
+#   PYTHON_IMAGE / NODE_IMAGE / NGINX_IMAGE 默认使用 docker.1ms.run。
+#   NPM_REGISTRY 默认使用 https://registry.npmmirror.com。
+#   PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
+#   APT_MIRROR / APK_MIRROR（升级系统包用的 Debian / Alpine 源）默认清华；编排这条路取默认值，
+#   要换或设成 none 跳过请走 scripts/push_images.sh。
+#   下载源仅影响服务端构建，不改变 GitHub 构建默认源或 TLS 校验。
+#   CUBE_IMAGE / CUBESTORE_IMAGE 可指定生产机可达的镜像站，须保留下方固定摘要。
+
+# 日志：标准输出照旧进 json-file（docker logs 看的就是它）；各服务另写一份到宿主机的
+# ${SHUZI_LOG_DIR}/<服务>/<服务>.log（默认 /data/logs/shuzi，web 是 access.log / error.log），
+# 给监控告警盯这个固定路径——容器 ID 每次发布都变，盯 /var/lib/docker/containers 盯不住。
+# 轮转、清理由下面的 log-rotate 服务做（按天 + 超过 512 MB，保留 LOG_RETENTION_DAYS 天，默认且至少 180）。
+#
+# json-file 默认不限大小，日志迟早写满磁盘；每个服务最多 5 × 100 MB
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "100m"
+    max-file: "5"
+
+services:
+  # 空卷与旧卷都先修复权限；服务只有初始化成功才启动，不能静默丢失心跳。
+  cube-runtime-init:
+    logging: *logging
+    image: ${CUBE_IMAGE:-cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380}
+    user: "0:0"
+    entrypoint: ["sh", "/shuzi-runtime/init.sh"]
+    network_mode: none
+    restart: "no"
+    volumes:
+      - ./cube/runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+      # Cube 以 1001 跑：init.sh 把 cube / cube-refresh-worker 的日志目录交给它
+      - ${SHUZI_LOG_DIR:-/data/logs/shuzi}:/shuzi-logs
+
+  # 后端镜像以非 root（uid 10001）运行：api / scheduler 起来之前，用 root 把要写的卷和日志目录交给它
+  # （backend/scripts/volume_owner.sh，只改属主不对的，幂等）。老机器第一次换新镜像时由它修好属主
+  backend-init:
+    logging: *logging
+    image: shuzi-backend:latest
+    user: "0:0"
+    entrypoint: ["sh", "/app/scripts/volume_owner.sh"]
+    # 助手镜像（agent 库，2026-12-06 起同为 uid 10001 的 shuzi）的日志目录一并交过去：以前是 root 写的
+    command: ["/data", "/exports", "/code", "/shuzi-logs/api", "/shuzi-logs/scheduler", "/shuzi-logs/assistant"]
+    network_mode: none
+    restart: "no"
+    volumes:
+      - data:/data
+      - exports:/exports
+      - code:/code
+      - ${SHUZI_LOG_DIR:-/data/logs/shuzi}:/shuzi-logs
+
+  api:
+    logging: *logging
+    image: shuzi-backend:latest
+    build:
+      context: ./backend
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-docker.1ms.run/library/python:3.12-slim}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
+        APT_MIRROR: ${APT_MIRROR:-https://mirrors.tuna.tsinghua.edu.cn}
+    command: uvicorn apps.api.main:app --host 0.0.0.0 --port 8000
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+      - ./cube/api.env
+    environment:
+      DATA_ROOT: /data
+      EXPORT_ROOT: /exports
+      CODE_STORE_ROOT: /code
+      # 除标准输出外再写一份的日志文件（core/logging.py），宿主机上是 ${SHUZI_LOG_DIR}/api/api.log
+      LOG_FILE: /var/log/shuzi/api.log
+      # 「设置 → 系统日志」读的日志根目录：整个 ${SHUZI_LOG_DIR} 只读挂在 /shuzi-logs（见下面 volumes），
+      # 平台管理员在页面上按时间、类型、用户查各服务的日志文件（modules/governance/system_logs.py）
+      LOG_ROOT: /shuzi-logs
+      # 远程 Cube 机器的配置代理镜像（“添加机器”的加入命令里用）：deploy.sh 配了 IMAGE_REGISTRY 时填成
+      # 这次提交推上去的那份，没配时可在 cube/.env 里手写
+      CUBE_AGENT_IMAGE: ${CUBE_AGENT_IMAGE:-}
+      # 平台 MCP 的 cube_pre_aggregations 读 Cube Store 系统表看预聚合建到哪了（同一个编排网络里的 cubestore，
+      # 不对外发布端口）。Cube Store 没有账号，平台只发固定的只读 SELECT；Cube Store 在别处时在 .env 里改
+      CUBESTORE_URL: ${CUBESTORE_URL:-mysql://cubestore:3306}
+      # /api/v1/health（给 Zabbix / Uptime Kuma）顺带探助手的 /healthz（非关键项）；不跑助手的部署设成空就不探
+      ASSISTANT_URL: ${ASSISTANT_URL-http://assistant:8001}
+      # 和助手同一把（空 = 两边都退回 SECRET_ENCRYPTION_KEY）：核对助手调大模型网关带的凭证
+      ASSISTANT_SECRET_KEY: ${ASSISTANT_SECRET_KEY:-}
+      # The web nginx is the trusted proxy for the API. Set this to the
+      # actual Docker network subnet when it differs from Docker's defaults.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12}
+      # 全程存传 UTC（12-API接口规范.md §4）；容器时区只影响日志里的时间戳
+      # 好不好读，不影响任何业务时间的正确性——存的时候一律 datetime.now
+      # (timezone.utc)，cron 触发也是 CronTrigger(timezone="UTC")，显式钉住
+      # 而不是继承基础镜像默认，图的是别人 review 这份配置时不用去猜
+      TZ: UTC
+      # 多进程：单进程时一个页面的十几个并发请求挤在一个 Python 里（GIL），16 个并发
+      # 取数能把 Cube 行权限回调排到超时、整批 502。uvicorn 直接读这个变量当 --workers。
+      # 每个进程最多占 37 条库连接（请求 5+10、Cube 回调 5+10、短事务 5、调用日志 2），调大前看库的 max_connections。
+      WEB_CONCURRENCY: ${API_WORKERS:-4}
+    ports:
+      # 页面和接口都经 web（nginx）进来；8024 只给本机的部署脚本和排障用，默认不对外。
+      # 远程 Cube 节点要直连平台 API 时在 production.env 设 API_BIND_HOST=本机内网地址
+      - "${API_BIND_HOST:-127.0.0.1}:${API_PORT:-8024}:8000"
+    volumes:
+      # 只读：api 进程永远不写数据平面
+      - data:/data:ro
+      - exports:/exports:ro
+      # 内置代码仓库的 Git 对象：控制平面、api 唯一写者，和 PostgreSQL 一起备份
+      - code:/code
+      - ${SHUZI_LOG_DIR:-/data/logs/shuzi}/api:/var/log/shuzi
+      # 系统日志页读各服务的日志（LOG_ROOT）：只读挂载，api 自己的日志照旧写在上面那个目录
+      - ${SHUZI_LOG_DIR:-/data/logs/shuzi}:/shuzi-logs:ro
+    # 健康检查只管状态和启动顺序（web / assistant / cube 等它就绪再起），Docker 不会因为 unhealthy 自动重启
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    # 内存上限默认按 16 GB 的机器给，在 production.env 里调（见 production.env.example）
+    mem_limit: ${API_MEM_LIMIT:-4g}
+    depends_on:
+      backend-init:
+        condition: service_completed_successfully
+
+  scheduler:
+    logging: *logging
+    image: shuzi-backend:latest
+    build:
+      context: ./backend
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-docker.1ms.run/library/python:3.12-slim}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
+        APT_MIRROR: ${APT_MIRROR:-https://mirrors.tuna.tsinghua.edu.cn}
+    command: python -m apps.scheduler.main
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+      - ./cube/scheduler.env
+    environment:
+      DATA_ROOT: /data
+      EXPORT_ROOT: /exports
+      # 代码部署（读提交）、外部 Git 镜像推送、对象回收都在 scheduler 里跑：必须和 api 读写同一个代码卷。
+      # 以前没挂，scheduler 读的是容器里临时的 ./code，推进部署时读不到提交（2026-11-01 生产问题）
+      CODE_STORE_ROOT: /code
+      # 数据任务（拉数、构建、发布、导出、工作流）的失败都在这份里：${SHUZI_LOG_DIR}/scheduler/scheduler.log
+      LOG_FILE: /var/log/shuzi/scheduler.log
+      TZ: UTC
+    volumes:
+      # 读写：唯一的写者
+      - data:/data
+      - exports:/exports
+      - code:/code
+      - ${SHUZI_LOG_DIR:-/data/logs/shuzi}/scheduler:/var/log/shuzi
+    deploy:
+      replicas: 1
+    # 数据集构建（DuckDB）在这里跑，最吃内存
+    mem_limit: ${SCHEDULER_MEM_LIMIT:-6g}
+    depends_on:
+      backend-init:
+        condition: service_completed_successfully
+
+  # AI 助手服务（独立进程，不碰数据卷），随部署流水线与其他服务一起搬运、启动、验收。
+  # 数据库用只授权 assistant schema 的角色（ASSISTANT_DATABASE_URL 必须显式提供，不留带口令的默认值；
+  # 走 production.env 时由 ASSISTANT_USER / ASSISTANT_PASSWORD 生成），建法见 assistant/README.md「生产部署」。
+  assistant:
+    logging: *logging
+    image: shuzi-assistant:latest
+    build:
+      context: ./assistant
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-docker.1ms.run/library/python:3.12-slim}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
+        APT_MIRROR: ${APT_MIRROR:-https://mirrors.tuna.tsinghua.edu.cn}
+    restart: unless-stopped
+    environment:
+      ASSISTANT_PLATFORM_URL: http://api:8000
+      ASSISTANT_DATABASE_URL: ${ASSISTANT_DATABASE_URL:?启用助手需要提供只授权 assistant schema 的库地址}
+      # 加密「独立数据库地址」用的 Fernet 密钥；不配就不能在管理页单独配置助手的数据库
+      ASSISTANT_SECRET_KEY: ${ASSISTANT_SECRET_KEY:-${SECRET_ENCRYPTION_KEY:-}}
+      ASSISTANT_LOG_FILE: /var/log/shuzi/assistant.log
+      # 平台的对外地址：Office MCP 回给外部工具的批准链接拼成完整地址（空 = 相对地址）
+      ASSISTANT_CONSOLE_BASE_URL: ${CONSOLE_BASE_URL:-}
+      # Office 文件的服务端执行器（下面的 craft-exec，随部署启动，deploy.sh 验收时核对连得上）：AI 改动（Craft 官方命令、
+      # Markdown 改法）的试执行 / 执行、导入老格式的转换。没起时卡片写明“执行器不可用”，别的都不受影响
+      ASSISTANT_CRAFT_EXEC_SOCKET: /run/craft-exec/exec.sock
+      TZ: UTC
+    volumes:
+      - ${SHUZI_LOG_DIR:-/data/logs/shuzi}/assistant:/var/log/shuzi
+      - craft-exec-socket:/run/craft-exec
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    mem_limit: 1g
+
+  # Office 文件的服务端执行器（设计 2026-11-21-Office换成Craft套件 §5.3，唯一的一个）：用户批准 AI 的改动后对存着的最新一版
+  # 跑官方命令行（GridCraft / WordCraft / DeckCraft 的 `<app>-cli run`；Markdown 是纯文本的行号改法），试执行、导入老格式的
+  # 转换（`<app>-cli convert`）也在这里。只收字节和命令：没有网络、没有令牌、没有库地址，经共享卷里的 unix socket 交任务；
+  # 一单一个进程（临时目录用完删、限时、限内存）。原来的 Node 执行器 office-exec 第 4 批删了。
+  # 镜像 docker/craft-exec/Dockerfile（上下文是仓库根目录），push_images.sh 推 shuzi-craft-exec、deploy.sh 拉下来重标成这个本地名字。
+  craft-exec:
+    logging: *logging
+    image: shuzi-craft-exec:latest
+    build:
+      context: .
+      dockerfile: docker/craft-exec/Dockerfile
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-docker.1ms.run/library/python:3.12-slim}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
+        APT_MIRROR: ${APT_MIRROR:-https://mirrors.tuna.tsinghua.edu.cn}
+        CRAFT_MIRROR: ${CRAFT_MIRROR:-}
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - craft-exec-socket:/run/craft-exec
+    # 两单并发、每单地址空间上限 2G
+    mem_limit: ${CRAFT_EXEC_MEM_LIMIT:-4g}
+
+  web:
+    logging: *logging
+    image: shuzi-web:latest
+    build:
+      context: ./frontend
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-docker.1ms.run/library/node:22-alpine}
+        NGINX_IMAGE: ${NGINX_IMAGE:-docker.1ms.run/library/nginx:1.30-alpine}
+        APK_MIRROR: ${APK_MIRROR:-https://mirrors.tuna.tsinghua.edu.cn/alpine}
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+        CRAFT_MIRROR: ${CRAFT_MIRROR:-}
+    restart: unless-stopped
+    environment:
+      # 前面网关的地址（逗号分隔，IP 或网段），只信任它们传来的 X-Forwarded-For；留空 = 不信任任何上游
+      WEB_TRUSTED_PROXIES: ${WEB_TRUSTED_PROXIES:-}
+    ports:
+      - "${WEB_PORT:-5175}:80"
+    volumes:
+      # nginx.conf 另写的 access.log / error.log
+      - ${SHUZI_LOG_DIR:-/data/logs/shuzi}/web:/var/log/shuzi
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    mem_limit: 256m
+
+  cube:
+    logging: *logging
+    image: ${CUBE_IMAGE:-cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380}
+    entrypoint: ["sh", "/shuzi-runtime/start.sh", "cube", "--", "docker-entrypoint.sh"]
+    command: ["cubejs", "server"]
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      CUBEJS_DEV_MODE: "false"
+      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET:?missing Cube secret}
+      CUBEJS_DB_TYPE: postgres
+      CUBEJS_DB_HOST: ${CUBE_PG_HOST:?fill PostgreSQL host}
+      CUBEJS_DB_PORT: "${CUBE_PG_PORT:-5432}"
+      CUBEJS_DB_NAME: ${CUBE_PG_DATABASE:?fill PostgreSQL database}
+      CUBEJS_DB_USER: ${CUBE_READER_USER:?fill PostgreSQL reader user}
+      CUBEJS_DB_PASS: ${CUBE_READER_PASSWORD:?missing reader password}
+      PORT: "4000"
+      CUBEJS_TESSERACT_SQL_PLANNER: "true"
+      # 编排器按模型分，默认每个只跑 2 条，同一模型两条慢查询就全堵住；见 cube/compose.yml
+      CUBEJS_CONCURRENCY: "8"
+      CUBEJS_CUBESTORE_HOST: cubestore
+      CUBEJS_CACHE_AND_QUEUE_DRIVER: cubestore
+      CUBEJS_SCHEDULED_REFRESH_DEFAULT: "false"
+      CUBEJS_TELEMETRY: "false"
+      CUBEJS_DB_QUERY_DEFAULT_LIMIT: "500001"
+      CUBEJS_DB_QUERY_LIMIT: "500001"
+      # 同一个 compose project 里直接用服务名 api，不再需要 shuzi-api 网络别名
+      SHUZI_MODEL_API_URL: http://api:8000/api/v1
+      # 引擎日志回传时标明来自哪个实例（多实例见 cube/README.md）
+      CUBE_INSTANCE_NAME: cube
+      # 跑的是哪个版本：部署流水线按平台记录的目标版本选镜像时一并给出（Cube 集群设计 §5.5）
+      SHUZI_CUBE_VERSION: ${CUBE_VERSION:-1.8.31}
+      # PG 端口（Cube SQL API）：用户名=语义模型 ID，密码=个人访问令牌。不支持 SSL，只在内网开放
+      CUBEJS_PG_SQL_PORT: "15432"
+      # start.sh 把输出同时写进这个文件（目录由 cube-runtime-init 交给 1001）
+      SHUZI_LOG_FILE: /var/log/shuzi/cube.log
+    ports:
+      - "${CUBE_BIND_HOST:-127.0.0.1}:${CUBE_HTTP_PORT:-4000}:4000"
+      - "${CUBE_BIND_HOST:-127.0.0.1}:${CUBE_SQL_PORT:-15432}:15432"
+    volumes:
+      - ./cube/cube.js:/cube/conf/cube.js:ro
+      - ./cube/runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+      - ${SHUZI_LOG_DIR:-/data/logs/shuzi}/cube:/var/log/shuzi
+    mem_limit: ${CUBE_MEM_LIMIT:-4g}
+    depends_on:
+      api:
+        condition: service_healthy
+      cubestore:
+        condition: service_started
+      cube-runtime-init:
+        condition: service_completed_successfully
+
+  cube-refresh-worker:
+    logging: *logging
+    image: ${CUBE_REFRESH_IMAGE:-${CUBE_IMAGE:-cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380}}
+    entrypoint:
+      ["sh", "/shuzi-runtime/start.sh", "cube-refresh-worker", "--", "docker-entrypoint.sh"]
+    command: ["cubejs", "server"]
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      CUBEJS_DEV_MODE: "false"
+      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET:?missing Cube secret}
+      CUBEJS_DB_TYPE: postgres
+      CUBEJS_DB_HOST: ${CUBE_PG_HOST:?fill PostgreSQL host}
+      CUBEJS_DB_PORT: "${CUBE_PG_PORT:-5432}"
+      CUBEJS_DB_NAME: ${CUBE_PG_DATABASE:?fill PostgreSQL database}
+      CUBEJS_DB_USER: ${CUBE_READER_USER:?fill PostgreSQL reader user}
+      CUBEJS_DB_PASS: ${CUBE_READER_PASSWORD:?missing reader password}
+      CUBEJS_TESSERACT_SQL_PLANNER: "true"
+      CUBEJS_CUBESTORE_HOST: cubestore
+      CUBEJS_CACHE_AND_QUEUE_DRIVER: cubestore
+      CUBEJS_REFRESH_WORKER: "true"
+      CUBEJS_SCHEDULED_REFRESH_DEFAULT: "true"
+      CUBEJS_TELEMETRY: "false"
+      CUBEJS_DB_QUERY_DEFAULT_LIMIT: "500001"
+      CUBEJS_DB_QUERY_LIMIT: "500001"
+      CUBE_INSTANCE_NAME: cube-refresh-worker
+      SHUZI_LOG_FILE: /var/log/shuzi/cube-refresh-worker.log
+      SHUZI_CUBE_VERSION: ${CUBE_REFRESH_VERSION:-${CUBESTORE_VERSION:-${CUBE_VERSION:-1.8.31}}}
+      SHUZI_MODEL_API_URL: http://api:8000/api/v1
+    volumes:
+      - ./cube/cube.js:/cube/conf/cube.js:ro
+      - ./cube/runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+      - ${SHUZI_LOG_DIR:-/data/logs/shuzi}/cube-refresh-worker:/var/log/shuzi
+    mem_limit: ${CUBE_MEM_LIMIT:-4g}
+    depends_on:
+      api:
+        condition: service_healthy
+      cubestore:
+        condition: service_started
+      cube-runtime-init:
+        condition: service_completed_successfully
+
+  cubestore:
+    logging: *logging
+    platform: linux/amd64
+    image: ${CUBESTORE_IMAGE:-cubejs/cubestore:v1.8.31@sha256:50e91dc9fb75178424a0d116d47a40143d49bcf5ce1c10bc087389ec805a049e}
+    entrypoint: ["sh", "/shuzi-runtime/start.sh", "cubestore", "--"]
+    command: ["./cubestored"]
+    environment:
+      CUBESTORE_REMOTE_DIR: /cube/data
+      # Cube Store 自己的缺省是 info：每几十秒一条“快照已保存”。生产只留警告和错误，
+      # 平台「语义服务器参数」里设了 CUBESTORE_LOG_LEVEL 就以那里为准（start.sh 读的 env 覆盖这里）
+      CUBESTORE_LOG_LEVEL: warn
+      SHUZI_LOG_FILE: /var/log/shuzi/cubestore.log
+      SHUZI_CUBE_VERSION: ${CUBESTORE_VERSION:-${CUBE_VERSION:-1.8.31}}
+    # 远程扩展节点要连主节点的 Cube Store（Cube 集群设计 §3）。它没有认证：默认只发布到本机回环的
+    # 随机端口（不对外、也不和主机上已有端口冲突）；要加远程机器时在 cube/.env 设
+    # CUBESTORE_BIND_HOST=<本机内网地址>、CUBESTORE_PORT=3030、CUBESTORE_NODE_ADDRESS=<本机内网地址>:3030，
+    # 并用主机防火墙只放行集群内网
+    ports:
+      - "${CUBESTORE_BIND_HOST:-127.0.0.1}:${CUBESTORE_PORT:-0}:3030"
+    volumes:
+      - cubestore:/cube/data
+      - ./cube/runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+      - ${SHUZI_LOG_DIR:-/data/logs/shuzi}/cubestore:/var/log/shuzi
+    restart: unless-stopped
+    mem_limit: ${CUBESTORE_MEM_LIMIT:-4g}
+    depends_on:
+      cube-runtime-init:
+        condition: service_completed_successfully
+
+  # 配置代理（语义服务器管理设计 §4.2）：每 5 秒向后端拉运行参数写进共享卷，回报各服务运行状态
+  cube-agent:
+    logging: *logging
+    image: ${CUBE_IMAGE:-cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380}
+    restart: unless-stopped
+    entrypoint: ["node", "/shuzi-runtime/agent.mjs"]
+    environment:
+      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET:?missing Cube secret}
+      SHUZI_MODEL_API_URL: http://api:8000/api/v1
+      # 默认集群主节点的实例（Cube 集群设计 §3.1）：后端按库里在线的实例分流。
+      # Cube Store 地址给远程扩展节点用，要填它们访问得到的内网地址并在主机上开 3030（只对内网）
+      SHUZI_NODE_SERVICES: cube=http://cube:4000,cube-refresh-worker,cubestore=${CUBESTORE_NODE_ADDRESS:-cubestore:3030}
+      SHUZI_CUBE_READY_URL: http://cube:4000/readyz
+      # 本机代理的身份（有远程机器时必配，api 也要配同一个值）：内部密钥远程机器也有，不能再当本机身份
+      SHUZI_AGENT_SECRET: ${CUBE_AGENT_SECRET:-}
+    volumes:
+      - ./cube/runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+    mem_limit: 512m
+    depends_on:
+      cube-runtime-init:
+        condition: service_completed_successfully
+
+  # 日志轮转与清理（scripts/rotate_logs.py）：按天、超过 512 MB 时 copytruncate 成 *.log.<时间>.gz，
+  # 保留 LOG_RETENTION_DAYS 天。复用 api 镜像，不联网；按北京时间换天、给文件命名
+  log-rotate:
+    logging: *logging
+    image: shuzi-backend:latest
+    command:
+      ["python", "scripts/rotate_logs.py", "--root", "/logs", "--keep-days", "${LOG_RETENTION_DAYS:-180}"]
+    restart: unless-stopped
+    network_mode: none
+    # 要截断、压缩各服务的日志（cube 是 1001、助手和 web 是 root 写的），所以照旧以 root 跑；不联网
+    user: "0:0"
+    environment:
+      # POSIX 写法的 UTC+8，不依赖镜像里有没有 tzdata（没有的话 Asia/Shanghai 会悄悄退回 UTC）
+      TZ: CST-8
+    volumes:
+      - ${SHUZI_LOG_DIR:-/data/logs/shuzi}:/logs
+    mem_limit: 128m
+
+# data / exports / code 的卷名固定、不随 compose 项目名变：临时换了 --project-name（或起了一个新项目）
+# 也连同一套卷，不会新建空卷、和生产数据库脱节（2026-11-01 生产问题）。默认名就是项目名为 shuzi 时
+# 原来的卷名；老部署的卷名不同时在 production.env 设 SHUZI_*_VOLUME 指过去（部署前护栏会提示）。
+volumes:
+  cube-runtime:
+  # 助手服务和 craft-exec 之间只有这一个 socket
+  craft-exec-socket:
+  cubestore:
+  data:
+    name: ${SHUZI_DATA_VOLUME:-shuzi_data}
+  exports:
+    name: ${SHUZI_EXPORTS_VOLUME:-shuzi_exports}
+  # 内置代码仓库的 Git 对象（分支指针在 PostgreSQL）。要和数据库一起备份
+  code:
+    name: ${SHUZI_CODE_VOLUME:-shuzi_code}

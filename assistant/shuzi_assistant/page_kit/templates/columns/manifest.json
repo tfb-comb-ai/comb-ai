@@ -1,0 +1,21 @@
+{
+  "id": "columns",
+  "kind": "page",
+  "name": "页面骨架",
+  "description": "整页的骨架：标题区加 12 栏网格，图卡按 sz-col-3 / 4 / 6 / 8 / 12 占位",
+  "libs": [
+    "tailwind"
+  ],
+  "styles": "all",
+  "query": {
+    "measures": [
+      0,
+      0
+    ],
+    "time": false,
+    "dimensions": [
+      0,
+      0
+    ]
+  }
+}

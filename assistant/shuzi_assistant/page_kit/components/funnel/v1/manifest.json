@@ -1,0 +1,44 @@
+{
+  "id": "funnel",
+  "name": "转化漏斗图",
+  "description": "几个步骤逐级收窄，看哪一步掉得多。查询每个步骤一行、一个度量，**按步骤先后排好**（组件不重排）；每一步的数在查询里算好",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      1,
+      1
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "name",
+      "type": "field",
+      "required": true,
+      "label": "步骤",
+      "description": "步骤的名字（维度）"
+    },
+    {
+      "name": "value",
+      "type": "field",
+      "required": true,
+      "label": "数值",
+      "description": "每一步的数（度量）"
+    }
+  ]
+}

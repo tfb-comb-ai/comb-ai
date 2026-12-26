@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN" data-style="business-blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SLA 与满意度</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_regions": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_service_orders",
+      "view": "order_overview",
+      "query": {
+        "measures": [
+          "order_overview.order_count"
+        ],
+        "dimensions": [
+          "order_overview.region"
+        ],
+        "order": [
+          [
+            "order_overview.region",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_period": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_service_orders",
+      "view": "order_overview",
+      "query": {
+        "measures": [
+          "order_overview.sla_rate",
+          "order_overview.first_fix_rate",
+          "order_overview.satisfaction_avg",
+          "order_overview.avg_resolve_hours"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "order_overview.created_date",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "order_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "q_trend": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_service_orders",
+      "view": "order_overview",
+      "query": {
+        "measures": [
+          "order_overview.satisfaction_avg",
+          "order_overview.sla_rate"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "order_overview.created_date",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "order_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "order_overview.created_date",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_priority": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_service_orders",
+      "view": "order_overview",
+      "query": {
+        "measures": [
+          "order_overview.sla_rate",
+          "order_overview.order_count",
+          "order_overview.avg_resolve_hours"
+        ],
+        "dimensions": [
+          "order_overview.priority"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "order_overview.created_date",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "order_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "order_overview.sla_rate",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_parks": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_service_orders",
+      "view": "order_overview",
+      "query": {
+        "measures": [
+          "order_overview.order_count",
+          "order_overview.avg_response_minutes",
+          "order_overview.sla_rate",
+          "order_overview.first_fix_rate",
+          "order_overview.satisfaction_avg"
+        ],
+        "dimensions": [
+          "order_overview.park_name",
+          "order_overview.region"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "order_overview.created_date",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "order_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "order_overview.sla_rate",
+            "asc"
+          ]
+        ],
+        "limit": 10
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">SLA 与满意度</h1><div class="sz-subtitle">截至 {{最新月}} · 默认看本年 · SLA 时限：紧急 4 小时、高 12 小时、普通 48 小时；满意度只算已评价的工单，按你能看的区域显示</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="月份" data-label="月份" data-param="period" data-precision="month" data-range="{{最新年}}-01~{{最新月}}" data-min="{{最新月-23}}" data-max="{{最新月}}" data-presets="none"></section>
+    <section data-sz="filter@1" data-card="f_region" data-card-title="区域" data-label="区域" data-param="region" data-mode="chips" data-query="q_regions" data-field="order_overview.region"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_sla" data-card-title="区间 SLA 达成率" data-query="q_period" data-value="order_overview.sla_rate" data-format="percent"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_first_fix" data-card-title="区间一次修复率" data-query="q_period" data-value="order_overview.first_fix_rate" data-format="percent"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_satisfaction" data-card-title="区间平均满意度" data-query="q_period" data-value="order_overview.satisfaction_avg" data-decimals="2" data-unit="分" data-description="满分 5 分，只算已评价的工单"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_resolve" data-card-title="平均处理时长" data-query="q_period" data-value="order_overview.avg_resolve_hours" data-decimals="1" data-unit="小时" data-good="down"></section>
+    <section class="sz-col-8" data-sz="combo@1" data-card="c_trend" data-card-title="各月满意度与 SLA 达成率" data-query="q_trend" data-x="order_overview.created_date" data-bars="order_overview.satisfaction_avg" data-lines="order_overview.sla_rate" data-format="number" data-decimals="2" data-y-title="分"></section>
+    <section class="sz-col-4" data-sz="bar@1" data-card="b_priority" data-card-title="各优先级 SLA 达成率" data-query="q_priority" data-x="order_overview.priority" data-y="order_overview.sla_rate" data-format="percent"></section>
+    <section class="sz-col-12" data-sz="table@1" data-card="t_parks" data-card-title="SLA 达成率最低的 10 个园区" data-query="q_parks" data-columns="order_overview.park_name,order_overview.region,order_overview.order_count,order_overview.avg_response_minutes,order_overview.sla_rate,order_overview.first_fix_rate,order_overview.satisfaction_avg" data-percents="order_overview.sla_rate,order_overview.first_fix_rate" data-integers="order_overview.order_count" data-page-size="0"></section>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,393 @@
+// @ts-nocheck
+// SHUZI-I18N:
+import { BiText as ShuziBiText, biTranslate as shuziBiTranslate, resolveBiUiString as shuziBiResolveUiString, useBiLocale as shuziBiUseLocale } from "@/lightdash/adapter/i18n";
+import { subject } from '@casl/ability';
+import {
+    DimensionType,
+    getConditionalRuleLabel,
+    getConditionalRuleLabelFromItem,
+    getFilterTypeFromItemType,
+    getDashboardFilterField,
+    hashStringToBase36,
+    ProjectType,
+    type DashboardDataAppTile,
+    type DashboardFilterRule,
+    type FilterableItem,
+} from '@lightdash/common';
+import {
+    ActionIcon,
+    Badge,
+    Box,
+    Popover,
+    Loader,
+    Stack,
+    Text,
+} from '@mantine/core';
+import { IconAppsOff, IconCode, IconFilter } from '@tabler/icons-react';
+import React, { useEffect, useMemo, useState, type FC } from 'react';
+import { AskAiAgentButton } from '../../ee/features/aiCopilot/components/AskAiAgentMenuItem/AskAiAgentButton';
+import { getVisiblePreviewTokenError } from '../../features/apps/hooks/previewTokenQueryOptions';
+import { useAppPreviewToken } from '../../features/apps/hooks/useAppPreviewToken';
+import { useGetApp } from '../../features/apps/hooks/useGetApp';
+import { usePreviewOrigin } from '../../features/apps/previewOrigin';
+import { DashboardTileComments } from '../../features/comments';
+import useDashboardFiltersForTile from '../../hooks/dashboard/useDashboardFiltersForTile';
+import { useProject } from '../../hooks/useProject';
+import { useProjectUuid } from '../../hooks/useProjectUuid';
+import { useSpaceSummaries } from '../../hooks/useSpaces';
+import useApp from '../../providers/App/useApp';
+import useDashboardContext from '../../providers/Dashboard/useDashboardContext';
+import useDashboardTileStatusContext from '../../providers/Dashboard/useDashboardTileStatusContext';
+import { convertDateDashboardFilters } from '../../utils/dateFilter';
+import LinkMenuItem from '../common/LinkMenuItem';
+import MantineIcon from '../common/MantineIcon';
+import SuboptimalState from '../common/SuboptimalState/SuboptimalState';
+import DashboardDataAppIframe from './DashboardDataAppIframe';
+import TileBase from './TileBase/index';
+
+type Props = Pick<
+    React.ComponentProps<typeof TileBase>,
+    'tile' | 'onEdit' | 'onDelete' | 'isEditMode'
+> & { tile: DashboardDataAppTile };
+
+const DashboardFiltersIndicator: FC<{
+    filterRules: DashboardFilterRule[];
+    filterableItems: Record<string, FilterableItem>;
+}> = ({ filterRules, filterableItems }) => {
+const shuziBiLocale = shuziBiUseLocale();
+
+    const fieldsByTile = useDashboardContext(
+        (c) => c.filterableFieldsByTileUuid,
+    );
+    if (filterRules.length === 0) return null;
+
+    const labelledRules = filterRules.map((filterRule) => {
+        const filterableItem = getDashboardFilterField(
+            filterableItems,
+            filterRule,
+            fieldsByTile,
+        );
+        const labels = filterableItem
+            ? getConditionalRuleLabelFromItem(filterRule, filterableItem, shuziBiResolveUiString)
+            : getConditionalRuleLabel(
+                  filterRule,
+                  getFilterTypeFromItemType(
+                      filterRule.target.fallbackType ?? DimensionType.STRING,
+                  ),
+                  filterRule.label ?? filterRule.target.fieldId, shuziBiResolveUiString
+              );
+
+        return { filterRule, labels };
+    });
+
+    const availableFiltersLabel = `${filterRules.length} dashboard filter${
+        filterRules.length === 1 ? '' : 's'
+    } available to this Data App`;
+
+    return (
+        <Popover withArrow position="bottom-end" offset={4} arrowOffset={10}>
+            <Popover.Dropdown
+                maw="calc(100vw - 24px)"
+                mah="calc(100dvh - 24px)"
+                style={{ overflowY: 'auto' }}
+            >
+                <Stack gap="xs" align="flex-start">
+                    <Text c="ldGray.7" fw={500} fz="xs"> <ShuziBiText i18nKey="lightdash:ui_dashboard_filter_9de08d99" />{filterRules.length === 1 ? '' : 's'}{' '} <ShuziBiText i18nKey="lightdash:ui_available_to_this_data_app_b9a5bf4e" /> </Text>
+                    {labelledRules.map(({ filterRule, labels }) => (
+                        <Badge
+                            maw="100%"
+                            h="auto"
+                            style={{ whiteSpace: 'normal' }}
+                            key={filterRule.id}
+                            variant="outline"
+                            color="ldGray.4"
+                            size="lg"
+                            fz="xs"
+                            fw="normal"
+                        >
+                            <Text fw={600} span inherit c="foreground">
+                                {labels.field}:
+                            </Text>{' '}
+                            {filterRule.disabled ? (
+                                <Text span inherit c="foreground"> <ShuziBiText i18nKey="lightdash:native_filters_isAnyValue" /> </Text>
+                            ) : (
+                                <>
+                                    <Text span inherit c="foreground">
+                                        {labels.operator}
+                                    </Text>{' '}
+                                    <Text fw={600} span inherit c="foreground">
+                                        {labels.value}
+                                    </Text>
+                                </>
+                            )}
+                        </Badge>
+                    ))}
+                </Stack>
+            </Popover.Dropdown>
+            <Popover.Target>
+                <ActionIcon aria-label={availableFiltersLabel} size="sm">
+                    <MantineIcon icon={IconFilter} />
+                </ActionIcon>
+            </Popover.Target>
+        </Popover>
+    );
+};
+
+const DataAppTile: FC<Props> = (props) => {
+const shuziBiLocale = shuziBiUseLocale();
+
+    const {
+        tile: {
+            properties: { title, appUuid, appDeletedAt },
+            uuid,
+        },
+    } = props;
+    const projectUuid = useProjectUuid();
+    const dashboardUuid = useDashboardContext((c) => c.dashboard?.uuid);
+
+    const [isCommentsMenuOpen, setIsCommentsMenuOpen] = useState(false);
+    const showComments = useDashboardContext(
+        (c) => c.dashboardCommentsCheck?.canViewDashboardComments,
+    );
+    const tileHasComments = useDashboardContext((c) => c.hasTileComments(uuid));
+    const dashboardComments = useMemo(
+        () =>
+            !!showComments && (
+                <DashboardTileComments
+                    opened={isCommentsMenuOpen}
+                    onOpen={() => setIsCommentsMenuOpen(true)}
+                    onClose={() => setIsCommentsMenuOpen(false)}
+                    dashboardTileUuid={uuid}
+                />
+            ),
+        [showComments, isCommentsMenuOpen, uuid],
+    );
+
+
+
+
+
+    const tileDashboardFilters = useDashboardFiltersForTile(uuid);
+    const availableDashboardFilterRules = useMemo(
+        () => [
+            ...tileDashboardFilters.dimensions,
+            ...tileDashboardFilters.metrics,
+            ...tileDashboardFilters.tableCalculations,
+        ],
+        [tileDashboardFilters],
+    );
+    const dashboardFiltersForApp = useMemo(
+        () => convertDateDashboardFilters(tileDashboardFilters),
+        [tileDashboardFilters],
+    );
+    const allFilterableFieldsMap = useDashboardContext(
+        (c) => c.allFilterableFieldsMap,
+    );
+    const allFilterableMetricsMap = useDashboardContext(
+        (c) => c.allFilterableMetricsMap,
+    );
+    const filterableItems = useMemo(
+        () => ({ ...allFilterableFieldsMap, ...allFilterableMetricsMap }),
+        [allFilterableFieldsMap, allFilterableMetricsMap],
+    );
+    const hasExtraHeaderElement =
+        (!tileHasComments && !!dashboardComments) ||
+        availableDashboardFilterRules.length > 0;
+    const hasNonMenuHeaderContent =
+        !!dashboardComments || availableDashboardFilterRules.length > 0;
+
+
+
+
+
+
+
+    const invalidateCache = useDashboardTileStatusContext(
+        (c) => c.invalidateCache,
+    );
+    const refreshCounter = useDashboardTileStatusContext(
+        (c) => c.refreshCounter,
+    );
+
+    const previewOrigin = usePreviewOrigin();
+    const { data: project } = useProject(projectUuid);
+    const isPreviewProject = project?.type === ProjectType.PREVIEW;
+
+
+
+    const shouldFetch = !!projectUuid && !!appUuid && !appDeletedAt;
+    const appQuery = useGetApp(
+        shouldFetch ? projectUuid : undefined,
+        shouldFetch ? appUuid : undefined,
+    );
+
+
+
+    const latestReadyVersion =
+        appQuery.data?.pages[0]?.latestReadyVersion ?? undefined;
+
+
+
+    const { user } = useApp();
+    const appSpaceUuid = appQuery.data?.pages[0]?.spaceUuid ?? null;
+    const appCreatedByUserUuid =
+        appQuery.data?.pages[0]?.createdByUserUuid ?? null;
+    const { data: spaces = [] } = useSpaceSummaries(projectUuid, true, {});
+    const userSpaceAccess = appSpaceUuid
+        ? spaces.find((s) => s.uuid === appSpaceUuid)?.userAccess
+        : undefined;
+    const canEditApp =
+        !!appQuery.data &&
+        user.data?.ability?.can(
+            'manage',
+            subject('DataApp', {
+                organizationUuid: user.data?.organizationUuid,
+                projectUuid,
+                access: userSpaceAccess ? [userSpaceAccess] : [],
+                createdByUserUuid: appCreatedByUserUuid,
+            }),
+        ) === true;
+
+    const editMenuItem = canEditApp ? (
+        <LinkMenuItem
+            leftSection={<MantineIcon icon={IconCode} />}
+            href={`/projects/${projectUuid}/apps/${appUuid}`}
+        > <ShuziBiText i18nKey="lightdash:ui_continue_building_da142683" /> </LinkMenuItem>
+    ) : null;
+
+    const {
+        data: token,
+        isLoading: isTokenLoading,
+        error: tokenError,
+    } = useAppPreviewToken(projectUuid, appUuid, latestReadyVersion);
+
+
+
+
+
+
+
+
+
+    const filtersKey = useMemo(
+        () => hashStringToBase36(JSON.stringify(dashboardFiltersForApp)),
+        [dashboardFiltersForApp],
+    );
+
+    const previewUrl =
+        token && latestReadyVersion
+            ? `${previewOrigin}/api/apps/${appUuid}/versions/${latestReadyVersion}/t/${token}/?f=${filtersKey}&r=${refreshCounter}#transport=postMessage&projectUuid=${projectUuid}`
+            : undefined;
+    const visibleTokenError = getVisiblePreviewTokenError(tokenError, !!token);
+
+    const isForbidden =
+        appQuery.error?.error?.statusCode === 403 ||
+        visibleTokenError?.error?.statusCode === 403;
+    const isNotFound =
+        appDeletedAt ||
+        appQuery.error?.error?.statusCode === 404 ||
+        visibleTokenError?.error?.statusCode === 404;
+    const hasNoReadyVersion =
+        !appQuery.isLoading && !appQuery.error && !latestReadyVersion;
+    const isLoading =
+        appQuery.isLoading ||
+        (latestReadyVersion !== undefined && isTokenLoading);
+    const otherError =
+        !isForbidden && !isNotFound && (appQuery.error || visibleTokenError);
+    const markTileScreenshotErrored = useDashboardTileStatusContext(
+        (context) => context.markTileScreenshotErrored,
+    );
+    const hasTerminalError = !!(
+        isForbidden ||
+        isNotFound ||
+        hasNoReadyVersion ||
+        otherError
+    );
+    useEffect(() => {
+        if (hasTerminalError) {
+            markTileScreenshotErrored(uuid);
+        }
+    }, [hasTerminalError, markTileScreenshotErrored, uuid]);
+
+    return (
+        <TileBase
+            title={title}
+            titleLeftIcon={
+                <AskAiAgentButton
+                    projectUuid={projectUuid}
+                    dataAppUuid={appUuid}
+                    dashboardUuid={dashboardUuid}
+                    clickedFrom="dashboard_data_app_tile"
+                />
+            }
+            lockHeaderVisibility={isCommentsMenuOpen}
+            visibleHeaderElement={
+                tileHasComments ? dashboardComments : undefined
+            }
+            hasNonMenuHeaderContent={hasNonMenuHeaderContent}
+            extraHeaderElement={
+                hasExtraHeaderElement ? (
+                    <>
+                        {tileHasComments ? undefined : dashboardComments}
+                        <DashboardFiltersIndicator
+                            filterRules={availableDashboardFilterRules}
+                            filterableItems={filterableItems}
+                        />
+                    </>
+                ) : undefined
+            }
+            extraMenuItems={editMenuItem}
+            {...props}
+        >
+            <Box className="non-draggable" flex={1} mih={0}>
+                {isNotFound ? (
+                    <SuboptimalState
+                        icon={IconAppsOff}
+                        title={shuziBiTranslate("lightdash:ui_data_app_not_available_aedcc298")}
+                        description={
+                            isPreviewProject
+                                ? "Data apps aren't duplicated into preview environments yet. You can however edit or remove the tile itself."
+                                : 'This data app no longer exists. Edit the tile to pick another app.'
+                        }
+                    />
+                ) : isForbidden ? (
+                    <SuboptimalState
+                        icon={IconAppsOff}
+                        title={shuziBiTranslate("lightdash:ui_no_access_8184cd47")}
+                        description={shuziBiTranslate("lightdash:ui_you_don_t_have_permission_to_view_this_data_app_e13c2906")}
+                    />
+                ) : hasNoReadyVersion ? (
+                    <SuboptimalState
+                        icon={IconAppsOff}
+                        title={shuziBiTranslate("lightdash:ui_no_ready_version_9d9c91e2")}
+                        description={shuziBiTranslate("lightdash:ui_this_data_app_hasn_t_finished_building_yet_1ee88f98")}
+                    />
+                ) : otherError ? (
+                    <Stack align="center" justify="center" h="100%">
+                        <Text c="red" size="sm"> <ShuziBiText i18nKey="lightdash:ui_failed_to_load_app_35060489" /> </Text>
+                    </Stack>
+                ) : isLoading || !previewUrl || !token ? (
+                    <Stack align="center" justify="center" h="100%">
+                        <Loader size="sm" />
+                    </Stack>
+                ) : (
+                    <DashboardDataAppIframe
+                        key={`${appUuid}:${latestReadyVersion}:${filtersKey}:${refreshCounter}`}
+                        tileUuid={uuid}
+                        src={previewUrl}
+                        previewToken={token}
+                        expectedPreviewOrigin={previewOrigin}
+                        projectUuid={projectUuid ?? ''}
+                        appUuid={appUuid}
+                        identityKey={`${appUuid}:${latestReadyVersion}`}
+                        dashboardFilters={dashboardFiltersForApp}
+                        invalidateCache={invalidateCache}
+                        capabilities={{ gsheetExport: true }}
+                    />
+                )}
+            </Box>
+        </TileBase>
+    );
+};
+
+export default DataAppTile;

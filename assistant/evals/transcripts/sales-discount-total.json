@@ -1,0 +1,17 @@
+{
+  "case_id": "sales-discount-total",
+  "final_text": "销售折扣金额合计为 553782.29。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.discount_total"
+        ],
+        "dimensions": []
+      }
+    }
+  ],
+  "asked_user": false
+}

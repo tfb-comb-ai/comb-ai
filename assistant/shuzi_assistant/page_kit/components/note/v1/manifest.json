@@ -1,0 +1,33 @@
+{
+  "id": "note",
+  "name": "分析说明",
+  "description": "一段有依据的结论、风险提示或口径解释。文字写在标签里面；不绑查询，不要把查到的数写死进去。",
+  "libs": [],
+  "query": {
+    "measures": [
+      0,
+      0
+    ],
+    "time": false,
+    "dimensions": [
+      0,
+      0
+    ]
+  },
+  "props": [
+    {
+      "name": "tone",
+      "type": "enum",
+      "enum": [
+        "info",
+        "success",
+        "warning",
+        "danger",
+        "accent"
+      ],
+      "default": "info",
+      "label": "语气",
+      "description": "提示 / 好消息 / 需要注意 / 风险 / 主色强调（accent：主色铺底，放一句最重要的结论）"
+    }
+  ]
+}

@@ -1,0 +1,872 @@
+{
+  "resolveRequest": [
+    {
+      "name": "筛选的 values 是参数：整体换成参数值（单个值包成数组）",
+      "request": {
+        "model_id": "m",
+        "view": "v",
+        "query": {
+          "measures": ["v.a"],
+          "filters": [
+            {
+              "member": "v.region",
+              "operator": "equals",
+              "values": {
+                "$param": "region"
+              }
+            }
+          ]
+        }
+      },
+      "params": {
+        "region": "华东"
+      },
+      "want": {
+        "model_id": "m",
+        "view": "v",
+        "query": {
+          "measures": ["v.a"],
+          "filters": [
+            {
+              "member": "v.region",
+              "operator": "equals",
+              "values": ["华东"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "多选的参数值是数组：原样用",
+      "request": {
+        "query": {
+          "filters": [
+            {
+              "member": "v.region",
+              "operator": "equals",
+              "values": {
+                "$param": "region"
+              }
+            }
+          ]
+        }
+      },
+      "params": {
+        "region": ["华东", "华南"]
+      },
+      "want": {
+        "query": {
+          "filters": [
+            {
+              "member": "v.region",
+              "operator": "equals",
+              "values": ["华东", "华南"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "参数没有值（没设、空串、空数组）：这条筛选不带，别的筛选留着",
+      "request": {
+        "query": {
+          "filters": [
+            {
+              "member": "v.region",
+              "operator": "equals",
+              "values": {
+                "$param": "region"
+              }
+            },
+            {
+              "member": "v.kind",
+              "operator": "equals",
+              "values": ["零售"]
+            }
+          ]
+        }
+      },
+      "params": {
+        "region": ""
+      },
+      "want": {
+        "query": {
+          "filters": [
+            {
+              "member": "v.kind",
+              "operator": "equals",
+              "values": ["零售"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "时间范围是参数：有值就换上，没值就去掉 dateRange 这个键（粒度留着）",
+      "request": {
+        "query": {
+          "timeDimensions": [
+            {
+              "dimension": "v.day",
+              "granularity": "month",
+              "dateRange": {
+                "$param": "period"
+              }
+            }
+          ]
+        }
+      },
+      "params": {},
+      "want": {
+        "query": {
+          "timeDimensions": [
+            {
+              "dimension": "v.day",
+              "granularity": "month"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "时间范围参数有值",
+      "request": {
+        "query": {
+          "timeDimensions": [
+            {
+              "dimension": "v.day",
+              "dateRange": {
+                "$param": "period"
+              }
+            }
+          ]
+        }
+      },
+      "params": {
+        "period": ["2026-01-01", "2026-03-31"]
+      },
+      "want": {
+        "query": {
+          "timeDimensions": [
+            {
+              "dimension": "v.day",
+              "dateRange": ["2026-01-01", "2026-03-31"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "参数只能出现在值的位置：写在成员名 / 运算符上的不替换（原样留给平台去拒绝）",
+      "request": {
+        "query": {
+          "filters": [
+            {
+              "member": {
+                "$param": "m"
+              },
+              "operator": "equals",
+              "values": ["x"]
+            }
+          ]
+        }
+      },
+      "params": {
+        "m": "v.secret"
+      },
+      "want": {
+        "query": {
+          "filters": [
+            {
+              "member": {
+                "$param": "m"
+              },
+              "operator": "equals",
+              "values": ["x"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "and / or 里的筛选一样处理；整组空了就整组去掉",
+      "request": {
+        "query": {
+          "filters": [
+            {
+              "or": [
+                {
+                  "member": "v.a",
+                  "operator": "equals",
+                  "values": {
+                    "$param": "a"
+                  }
+                },
+                {
+                  "member": "v.b",
+                  "operator": "equals",
+                  "values": {
+                    "$param": "b"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "params": {
+        "b": "x"
+      },
+      "want": {
+        "query": {
+          "filters": [
+            {
+              "or": [
+                {
+                  "member": "v.b",
+                  "operator": "equals",
+                  "values": ["x"]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "paramsIn": [
+    {
+      "request": {
+        "query": {
+          "filters": [
+            {
+              "member": "v.r",
+              "operator": "equals",
+              "values": {
+                "$param": "region"
+              }
+            }
+          ],
+          "timeDimensions": [
+            {
+              "dimension": "v.day",
+              "dateRange": {
+                "$param": "period"
+              }
+            }
+          ]
+        }
+      },
+      "want": ["region", "period"]
+    },
+    {
+      "request": {
+        "query": {
+          "measures": ["v.a"]
+        }
+      },
+      "want": []
+    }
+  ],
+  "propsOf": [
+    {
+      "name": "默认值、类型转换、带连字符的参数名",
+      "schema": [
+        {
+          "name": "query",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "y",
+          "type": "fields",
+          "required": true
+        },
+        {
+          "name": "area",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "default": 300
+        },
+        {
+          "name": "format",
+          "type": "enum",
+          "enum": ["amount", "number"],
+          "default": "amount"
+        },
+        {
+          "name": "compare-label",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "attributes": {
+        "data-query": "q1",
+        "data-y": "v.a, v.b",
+        "data-area": "false",
+        "data-height": "abc",
+        "data-format": "bogus",
+        "data-compare-label": "较去年"
+      },
+      "want": {
+        "query": "q1",
+        "y": ["v.a", "v.b"],
+        "area": false,
+        "height": 300,
+        "format": "amount",
+        "compare-label": "较去年"
+      }
+    }
+  ],
+  "units": [
+    {
+      "value": "86197.010000",
+      "units": "none",
+      "decimals": 2,
+      "want": "86,197.01"
+    },
+    {
+      "value": "86197.010000",
+      "units": "wan",
+      "decimals": 2,
+      "want": "8.61万"
+    },
+    {
+      "value": "86197.010000",
+      "units": "auto",
+      "decimals": 1,
+      "want": "8.6万"
+    },
+    {
+      "value": "9999.99",
+      "units": "auto",
+      "decimals": 2,
+      "want": "9,999.99"
+    },
+    {
+      "value": "123456789.5",
+      "units": "auto",
+      "decimals": 2,
+      "want": "1.23亿"
+    },
+    {
+      "value": "-123456789.5",
+      "units": "yi",
+      "decimals": 2,
+      "want": "-1.23亿"
+    },
+    {
+      "value": "-50000",
+      "units": "auto",
+      "decimals": 0,
+      "want": "-5万"
+    },
+    {
+      "value": "1200",
+      "units": "wan",
+      "decimals": 2,
+      "want": "0.12万"
+    },
+    {
+      "value": "0",
+      "units": "auto",
+      "decimals": 0,
+      "want": "0"
+    },
+    {
+      "value": "12000",
+      "units": "auto",
+      "decimals": 0,
+      "want": "1.2万"
+    },
+    {
+      "value": "82900",
+      "units": "wan",
+      "decimals": 0,
+      "want": "8.29万"
+    },
+    {
+      "value": "50000",
+      "units": "wan",
+      "decimals": 0,
+      "want": "5万"
+    },
+    {
+      "value": "0",
+      "units": "wan",
+      "decimals": 0,
+      "want": "0"
+    },
+    {
+      "value": "0.000000",
+      "units": "wan",
+      "decimals": 2,
+      "want": "0.00"
+    },
+    {
+      "value": "86197.010000",
+      "units": "thousand",
+      "decimals": 2,
+      "want": "86.19K"
+    },
+    {
+      "value": "1234567.890000",
+      "units": "million",
+      "decimals": 2,
+      "want": "1.23M"
+    },
+    {
+      "value": "1234567.890000",
+      "units": "million",
+      "decimals": 0,
+      "want": "1.23M"
+    },
+    {
+      "value": "999.000000",
+      "units": "thousand",
+      "decimals": 1,
+      "want": "0.9K"
+    }
+  ],
+  "rangeOf": [
+    {
+      "preset": "last7d",
+      "today": "2026-11-14",
+      "want": ["2026-11-08", "2026-11-14"]
+    },
+    {
+      "preset": "last30d",
+      "today": "2026-11-14",
+      "want": ["2026-10-16", "2026-11-14"]
+    },
+    {
+      "preset": "last90d",
+      "today": "2026-03-01",
+      "want": ["2025-12-02", "2026-03-01"]
+    },
+    {
+      "preset": "thisMonth",
+      "today": "2026-11-14",
+      "want": ["2026-11-01", "2026-11-14"]
+    },
+    {
+      "preset": "lastMonth",
+      "today": "2026-03-01",
+      "want": ["2026-02-01", "2026-02-28"]
+    },
+    {
+      "preset": "lastMonth",
+      "today": "2026-01-15",
+      "want": ["2025-12-01", "2025-12-31"]
+    },
+    {
+      "preset": "thisYear",
+      "today": "2026-11-14",
+      "want": ["2026-01-01", "2026-11-14"]
+    },
+    {
+      "preset": "none",
+      "today": "2026-11-14",
+      "want": null
+    },
+    {
+      "preset": "today",
+      "today": "2026-11-14",
+      "want": ["2026-11-14", "2026-11-14"]
+    },
+    {
+      "preset": "yesterday",
+      "today": "2026-03-01",
+      "want": ["2026-02-28", "2026-02-28"]
+    },
+    {
+      "preset": "last3d",
+      "today": "2026-11-14",
+      "want": ["2026-11-12", "2026-11-14"]
+    },
+    {
+      "name": "本周从周一起：2026-11-14 是周六",
+      "preset": "thisWeek",
+      "today": "2026-11-14",
+      "want": ["2026-11-09", "2026-11-14"]
+    },
+    {
+      "name": "本周从周日起",
+      "preset": "thisWeek",
+      "today": "2026-11-14",
+      "options": {
+        "weekStart": "0"
+      },
+      "want": ["2026-11-08", "2026-11-14"]
+    },
+    {
+      "name": "今天是周一、从周一起：只有今天",
+      "preset": "thisWeek",
+      "today": "2026-11-09",
+      "want": ["2026-11-09", "2026-11-09"]
+    },
+    {
+      "name": "今天是周日、从周一起：往前到周一",
+      "preset": "thisWeek",
+      "today": "2026-11-15",
+      "want": ["2026-11-09", "2026-11-15"]
+    },
+    {
+      "name": "到时分：一天从 0 点到 23:59:59",
+      "preset": "last7d",
+      "today": "2026-11-14T10:30:00",
+      "options": {
+        "precision": "datetime"
+      },
+      "want": ["2026-11-08T00:00:00", "2026-11-14T23:59:59"]
+    },
+    {
+      "name": "本小时（只在到时分时有）",
+      "preset": "thisHour",
+      "today": "2026-11-14T10:30:00",
+      "options": {
+        "precision": "datetime"
+      },
+      "want": ["2026-11-14T10:00:00", "2026-11-14T10:59:59"]
+    },
+    {
+      "name": "精度到日时没有本小时",
+      "preset": "thisHour",
+      "today": "2026-11-14T10:30:00",
+      "want": null
+    },
+    {
+      "preset": "thisQuarter",
+      "today": "2026-11-14",
+      "want": ["2026-10-01", "2026-11-14"]
+    },
+    {
+      "name": "本季度取整个周期",
+      "preset": "thisQuarter",
+      "today": "2026-11-14",
+      "options": {
+        "toDate": "off"
+      },
+      "want": ["2026-10-01", "2026-12-31"]
+    },
+    {
+      "preset": "lastQuarter",
+      "today": "2026-01-15",
+      "want": ["2025-10-01", "2025-12-31"]
+    },
+    {
+      "preset": "lastYear",
+      "today": "2026-03-01",
+      "want": ["2025-01-01", "2025-12-31"]
+    },
+    {
+      "preset": "last3m",
+      "today": "2026-01-15",
+      "want": ["2025-11-01", "2026-01-15"]
+    },
+    {
+      "name": "近 12 个月取整个周期",
+      "preset": "last12m",
+      "today": "2026-11-14",
+      "options": {
+        "toDate": "off"
+      },
+      "want": ["2025-12-01", "2026-11-30"]
+    },
+    {
+      "name": "今年取整个周期",
+      "preset": "thisYear",
+      "today": "2026-11-14",
+      "options": {
+        "toDate": "off"
+      },
+      "want": ["2026-01-01", "2026-12-31"]
+    },
+    {
+      "name": "截止到此刻（到小时）",
+      "preset": "thisMonth",
+      "today": "2026-11-14T10:30:00",
+      "options": {
+        "precision": "hour",
+        "toDate": "now"
+      },
+      "want": ["2026-11-01T00:00:00", "2026-11-14T10:59:59"]
+    },
+    {
+      "name": "截止到此刻（到分钟）",
+      "preset": "today",
+      "today": "2026-11-14T10:30:00",
+      "options": {
+        "precision": "datetime",
+        "toDate": "now"
+      },
+      "want": ["2026-11-14T00:00:00", "2026-11-14T10:30:59"]
+    },
+    {
+      "name": "上月不受截止到当前影响",
+      "preset": "lastMonth",
+      "today": "2026-03-10",
+      "options": {
+        "toDate": "off"
+      },
+      "want": ["2026-02-01", "2026-02-28"]
+    }
+  ],
+  "timeText": [
+    {
+      "value": "2026-09-30T00:00:00.000",
+      "want": "2026-09-30"
+    },
+    {
+      "value": "2026-09-30T00:00:00",
+      "want": "2026-09-30"
+    },
+    {
+      "value": "2026-09-30T14:05:09.000",
+      "want": "2026-09-30 14:05:09"
+    },
+    {
+      "value": "2026-09-30",
+      "want": "2026-09-30"
+    },
+    {
+      "value": "华东 2026-09-30T00:00:00.000",
+      "want": "华东 2026-09-30T00:00:00.000"
+    },
+    {
+      "value": "demo_order_202609",
+      "want": "demo_order_202609"
+    }
+  ],
+  "formatNumber": [
+    {
+      "value": "86197.010000",
+      "opts": {
+        "format": "amount"
+      },
+      "want": "86,197.01"
+    },
+    {
+      "value": "86197.010000",
+      "opts": {
+        "format": "integer",
+        "decimals": 2
+      },
+      "want": "86,197"
+    },
+    {
+      "value": "86197.010000",
+      "opts": {
+        "format": "currency"
+      },
+      "want": "¥86,197.01"
+    },
+    {
+      "value": "-86197.010000",
+      "opts": {
+        "format": "currency",
+        "currency": "USD"
+      },
+      "want": "-$86,197.01"
+    },
+    {
+      "value": "86197.010000",
+      "opts": {
+        "format": "currency",
+        "currency": "AUD"
+      },
+      "want": "AUD 86,197.01"
+    },
+    {
+      "value": "86197.500000",
+      "opts": {
+        "format": "auto"
+      },
+      "want": "86,197.5"
+    },
+    {
+      "value": "86197.000000",
+      "opts": {
+        "format": "auto"
+      },
+      "want": "86,197"
+    },
+    {
+      "value": "86197.010000",
+      "opts": {
+        "format": "currency",
+        "units": "wan",
+        "short": true
+      },
+      "want": "¥8.61万"
+    },
+    {
+      "value": "1234567.000000",
+      "opts": {
+        "format": "amount",
+        "units": "million",
+        "short": true
+      },
+      "want": "1.23M"
+    },
+    {
+      "value": "0.398100",
+      "opts": {
+        "format": "percent"
+      },
+      "want": "39.81%"
+    },
+    {
+      "name": "百分点输入：查询里已经乘过 100",
+      "value": "39.81",
+      "opts": {
+        "format": "percent",
+        "percentInput": "points"
+      },
+      "want": "39.81%"
+    },
+    {
+      "name": "百分比写了小数位就按它（以前写了也不认）",
+      "value": "0.31045",
+      "opts": {
+        "format": "percent",
+        "decimals": 1
+      },
+      "want": "31.0%"
+    },
+    {
+      "name": "百分比 0 位小数",
+      "value": "1",
+      "opts": {
+        "format": "percent",
+        "decimals": 0
+      },
+      "want": "100%"
+    },
+    {
+      "name": "百分比没写小数位照旧两位",
+      "value": "0.8",
+      "opts": {
+        "format": "percent"
+      },
+      "want": "80.00%"
+    },
+    {
+      "name": "百分点输入 + 小数位",
+      "value": "39.81",
+      "opts": {
+        "format": "percent",
+        "percentInput": "points",
+        "decimals": 1
+      },
+      "want": "39.8%"
+    },
+    {
+      "name": "负的百分比 + 小数位（截断不进位）",
+      "value": "-0.12349",
+      "opts": {
+        "format": "percent",
+        "decimals": 2
+      },
+      "want": "-12.34%"
+    },
+    {
+      "value": "86197.010000",
+      "opts": {
+        "format": "number"
+      },
+      "want": "86,197"
+    }
+  ],
+  "fixedRange": [
+    {
+      "text": "2026-01~2026-10",
+      "precision": "month",
+      "want": ["2026-01-01", "2026-10-31"]
+    },
+    {
+      "text": "2026Q1~2026Q3",
+      "precision": "quarter",
+      "want": ["2026-01-01", "2026-09-30"]
+    },
+    {
+      "text": "2024-02~2024-02",
+      "precision": "month",
+      "want": ["2024-02-01", "2024-02-29"]
+    },
+    {
+      "text": "2026-10-01~2026-10-31",
+      "precision": "date",
+      "want": ["2026-10-01", "2026-10-31"]
+    },
+    {
+      "text": "2026-10-31T09~2026-10-31T18",
+      "precision": "hour",
+      "want": ["2026-10-31T09:00:00", "2026-10-31T18:59:59"]
+    },
+    {
+      "text": "2026-10-31T09:30~2026-10-31T18:00",
+      "precision": "datetime",
+      "want": ["2026-10-31T09:30:00", "2026-10-31T18:00:59"]
+    },
+    {
+      "text": "2026Q1~2026Q3",
+      "precision": "month",
+      "want": null
+    },
+    {
+      "text": "2026-10~2026-01",
+      "precision": "month",
+      "want": null
+    },
+    {
+      "text": "2026-13~2026-14",
+      "precision": "month",
+      "want": null
+    },
+    {
+      "text": "",
+      "precision": "month",
+      "want": null
+    }
+  ],
+  "endUnit": [
+    {
+      "range": ["2026-01-01", "2026-10-31"],
+      "precision": "month",
+      "want": ["2026-10-01", "2026-10-31"]
+    },
+    {
+      "range": ["2026-01-01", "2026-09-30"],
+      "precision": "quarter",
+      "want": ["2026-07-01", "2026-09-30"]
+    },
+    {
+      "range": ["2026-10-01", "2026-10-31"],
+      "precision": "date",
+      "want": ["2026-10-31", "2026-10-31"]
+    },
+    {
+      "range": ["2026-10-31T09:00:00", "2026-10-31T18:59:59"],
+      "precision": "hour",
+      "want": ["2026-10-31T18:00:00", "2026-10-31T18:59:59"]
+    },
+    {
+      "name": "不限时取 max 那一期",
+      "range": null,
+      "precision": "month",
+      "max": "2026-10",
+      "want": ["2026-10-01", "2026-10-31"]
+    },
+    {
+      "name": "不限、没有 max",
+      "range": null,
+      "precision": "month",
+      "want": null
+    }
+  ]
+}

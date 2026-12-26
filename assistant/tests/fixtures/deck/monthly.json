@@ -1,0 +1,371 @@
+{
+ "spec": {
+  "title": "2026 年 10 月经营分析",
+  "subtitle": "销售中心月度汇报",
+  "theme": "ocean",
+  "slides": [
+   {
+    "kind": "title",
+    "title": "2026 年 10 月经营分析",
+    "subtitle": "营收创年内新高，华东继续领跑",
+    "byline": "销售中心 · 2026 年 11 月 5 日",
+    "notes": "开场：本月整体向好，重点讲区域差异和下月动作。"
+   },
+   {
+    "kind": "bullets",
+    "title": "今天讲三件事",
+    "bullets": [
+     {
+      "text": "整体：营收、订单、客单价都在涨",
+      "sub": [
+       "营收和订单同比双增长",
+       "客单价稳中有升"
+      ]
+     },
+     {
+      "text": "结构：华东领跑，西北拖后腿",
+      "sub": [
+       "五个大区的营收与毛利率对比"
+      ]
+     },
+     {
+      "text": "下一步：三项重点动作"
+     }
+    ]
+   },
+   {
+    "kind": "kpi",
+    "title": "10 月营收 3,852 万元，同比增长 12.3%",
+    "items": [
+     {
+      "label": "营收",
+      "value": 38523461.45,
+      "format": "wan",
+      "unit": "元",
+      "delta": 0.123,
+      "delta_format": "percent1",
+      "delta_label": "同比",
+      "source": {
+       "query_id": "q_kpi",
+       "columns": [
+        "sales_v.revenue",
+        "sales_v.revenue_yoy"
+       ]
+      }
+     },
+     {
+      "label": "订单数",
+      "value": 219604,
+      "format": "integer",
+      "unit": "单",
+      "delta": 0.087,
+      "delta_format": "percent1",
+      "delta_label": "同比",
+      "source": {
+       "query_id": "q_kpi",
+       "columns": [
+        "sales_v.orders",
+        "sales_v.orders_yoy"
+       ]
+      }
+     },
+     {
+      "label": "客单价",
+      "value": 175.42,
+      "format": "decimal1",
+      "unit": "元",
+      "source": {
+       "query_id": "q_kpi",
+       "columns": [
+        "sales_v.avg_order_value"
+       ]
+      }
+     },
+     {
+      "label": "毛利率",
+      "value": 0.3156,
+      "format": "percent1",
+      "source": {
+       "query_id": "q_kpi",
+       "columns": [
+        "sales_v.gross_margin"
+       ]
+      }
+     }
+    ],
+    "source_note": "数据来源：销售分析模型（sales），2026 年 10 月",
+    "notes": "四个数先看营收，再看毛利率。"
+   },
+   {
+    "kind": "section",
+    "title": "区域与品类",
+    "subtitle": "哪里在增长、哪里要补"
+   },
+   {
+    "kind": "chart",
+    "title": "营收连续六个月增长，10 月达到 3,852 万元",
+    "chart_type": "combo",
+    "categories": [
+     "2026-05",
+     "2026-06",
+     "2026-07",
+     "2026-08",
+     "2026-09",
+     "2026-10"
+    ],
+    "series": [
+     {
+      "name": "营收",
+      "values": [
+       31250000.0,
+       32810000.0,
+       33400500.0,
+       35120400.0,
+       36980100.0,
+       38523461.45
+      ],
+      "type": "column"
+     },
+     {
+      "name": "订单数",
+      "values": [
+       182340,
+       190125,
+       194870,
+       201450,
+       210980,
+       219604
+      ],
+      "type": "line",
+      "secondary_axis": true
+     }
+    ],
+    "y_title": "营收（万元）",
+    "number_format": "wan",
+    "source": {
+     "query_id": "q_month",
+     "columns": [
+      "sales_v.order_date.month",
+      "sales_v.revenue",
+      "sales_v.orders"
+     ]
+    },
+    "source_note": "数据来源：销售分析模型，按下单月份",
+    "notes": "柱是营收，线是订单数（右轴）。"
+   },
+   {
+    "kind": "chart",
+    "title": "华东营收最高，西北不到华东的五分之一",
+    "chart_type": "bar",
+    "categories": [
+     "华东",
+     "华南",
+     "华北",
+     "西南",
+     "西北"
+    ],
+    "series": [
+     {
+      "name": "营收",
+      "values": [
+       12856420.5,
+       9823410.0,
+       8412300.75,
+       5120880.2,
+       2310450.0
+      ]
+     }
+    ],
+    "number_format": "wan",
+    "caption": "华东、华南两区贡献了近六成营收；西北营收最低、毛利率也最低，是下月要补的短板。",
+    "source": {
+     "query_id": "q_region",
+     "columns": [
+      "sales_v.region",
+      "sales_v.revenue"
+     ]
+    },
+    "source_note": "数据来源：销售分析模型，2026 年 10 月"
+   },
+   {
+    "kind": "table",
+    "title": "各大区营收与毛利率",
+    "header": [
+     "大区",
+     "营收",
+     "毛利率"
+    ],
+    "rows": [
+     [
+      "华东",
+      12856420.5,
+      0.3412
+     ],
+     [
+      "华南",
+      9823410.0,
+      0.3125
+     ],
+     [
+      "华北",
+      8412300.75,
+      0.2987
+     ],
+     [
+      "西南",
+      5120880.2,
+      0.2764
+     ],
+     [
+      "西北",
+      2310450.0,
+      0.2511
+     ]
+    ],
+    "formats": [
+     null,
+     "wan",
+     "percent1"
+    ],
+    "source": {
+     "query_id": "q_region",
+     "columns": [
+      "sales_v.region",
+      "sales_v.revenue",
+      "sales_v.gross_margin"
+     ]
+    },
+    "source_note": "数据来源：销售分析模型，2026 年 10 月"
+   },
+   {
+    "kind": "chart",
+    "title": "家电仍是第一大品类，占营收三成以上",
+    "chart_type": "doughnut",
+    "categories": [
+     "家电",
+     "数码",
+     "家居",
+     "服饰",
+     "其他"
+    ],
+    "series": [
+     {
+      "name": "营收",
+      "values": [
+       14210000.0,
+       9870000.0,
+       6520000.0,
+       4630000.0,
+       3293461.45
+      ]
+     }
+    ],
+    "source": {
+     "query_id": "q_cat",
+     "columns": [
+      "sales_v.category",
+      "sales_v.revenue"
+     ]
+    },
+    "source_note": "数据来源：销售分析模型，2026 年 10 月"
+   },
+   {
+    "kind": "two_column",
+    "title": "做得好的继续做，短板要补上",
+    "left": {
+     "heading": "做得好的",
+     "bullets": [
+      "华东大客户续约率高，带动营收领跑",
+      "家电以旧换新活动拉动订单",
+      {
+       "text": "线上渠道占比继续提升",
+       "sub": [
+        "小程序下单更顺"
+       ]
+      }
+     ]
+    },
+    "right": {
+     "heading": "要补的短板",
+     "bullets": [
+      "西北渠道覆盖不足，营收最低",
+      "西南毛利率偏低，促销力度过大",
+      "服饰品类增长乏力"
+     ]
+    }
+   },
+   {
+    "kind": "closing",
+    "title": "下月三项重点动作",
+    "lines": [
+     "西北：新增两家核心经销商",
+     "西南：收紧促销折扣，毛利率回到 28% 以上",
+     "服饰：联合家居做套餐，带动连带购买"
+    ]
+   }
+  ]
+ },
+ "runs": {
+  "q_region": {
+   "model_id": "sales",
+   "view": "sales_v",
+   "query": {
+    "measures": [
+     "sales_v.revenue",
+     "sales_v.gross_margin"
+    ],
+    "dimensions": [
+     "sales_v.region"
+    ]
+   }
+  },
+  "q_month": {
+   "model_id": "sales",
+   "view": "sales_v",
+   "query": {
+    "measures": [
+     "sales_v.revenue",
+     "sales_v.orders"
+    ],
+    "timeDimensions": [
+     {
+      "dimension": "sales_v.order_date",
+      "granularity": "month"
+     }
+    ]
+   }
+  },
+  "q_kpi": {
+   "model_id": "sales",
+   "view": "sales_v",
+   "query": {
+    "measures": [
+     "sales_v.revenue",
+     "sales_v.revenue_yoy",
+     "sales_v.orders",
+     "sales_v.orders_yoy",
+     "sales_v.avg_order_value",
+     "sales_v.gross_margin"
+    ]
+   }
+  },
+  "q_cat": {
+   "model_id": "sales",
+   "view": "sales_v",
+   "query": {
+    "measures": [
+     "sales_v.revenue"
+    ],
+    "dimensions": [
+     "sales_v.category"
+    ]
+   }
+  }
+ },
+ "texts": {
+  "q_region": "{\"columns\": [\"sales_v.region\", \"sales_v.revenue\", \"sales_v.gross_margin\"], \"rows\": [[\"华东\", \"12856420.50\", \"0.3412\"], [\"华南\", \"9823410.00\", \"0.3125\"], [\"华北\", \"8412300.75\", \"0.2987\"], [\"西南\", \"5120880.20\", \"0.2764\"], [\"西北\", \"2310450.00\", \"0.2511\"]]}",
+  "q_month": "{\"columns\": [\"sales_v.order_date.month\", \"sales_v.revenue\", \"sales_v.orders\"], \"rows\": [[\"2026-05-01T00:00:00.000\", \"31250000.00\", \"182340\"], [\"2026-06-01T00:00:00.000\", \"32810000.00\", \"190125\"], [\"2026-07-01T00:00:00.000\", \"33400500.00\", \"194870\"], [\"2026-08-01T00:00:00.000\", \"35120400.00\", \"201450\"], [\"2026-09-01T00:00:00.000\", \"36980100.00\", \"210980\"], [\"2026-10-01T00:00:00.000\", \"38523461.45\", \"219604\"]]}",
+  "q_kpi": "{\"columns\": [\"sales_v.revenue\", \"sales_v.revenue_yoy\", \"sales_v.orders\", \"sales_v.orders_yoy\", \"sales_v.avg_order_value\", \"sales_v.gross_margin\"], \"rows\": [[\"38523461.45\", \"0.123\", \"219604\", \"0.087\", \"175.42\", \"0.3156\"]]}",
+  "q_cat": "{\"columns\": [\"sales_v.category\", \"sales_v.revenue\"], \"rows\": [[\"家电\", \"14210000.00\"], [\"数码\", \"9870000.00\"], [\"家居\", \"6520000.00\"], [\"服饰\", \"4630000.00\"], [\"其他\", \"3293461.45\"]]}"
+ }
+}

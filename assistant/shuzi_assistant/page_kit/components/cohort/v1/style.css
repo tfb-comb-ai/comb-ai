@@ -1,0 +1,17 @@
+.sz-scene-sum{font-size:11px;color:var(--sz-muted);font-variant-numeric:tabular-nums;text-align:right}
+.sz-scene-sum b{font-weight:600;color:var(--sz-text)}
+.sz-scene-sum b[data-bad]{color:var(--sz-negative)}
+.sz-cohort-legend{display:inline-flex;align-items:center;gap:6px}
+.sz-cohort-legend i{width:88px;height:8px;border-radius:2px;background:linear-gradient(90deg,color-mix(in srgb,var(--sz-accent) 10%,var(--sz-surface)),var(--sz-accent))}
+.sz-cohort-wrap{overflow:auto;max-height:560px}
+.sz-cohort{border-collapse:separate;border-spacing:2px;font-size:12px;font-variant-numeric:tabular-nums}
+.sz-cohort th{padding:0 6px 4px;font-size:11px;font-weight:500;color:var(--sz-muted);text-align:center;white-space:nowrap}
+.sz-cohort th.sz-cohort-name{padding:0 12px 0 0;text-align:left;font-size:12px;color:var(--sz-text)}
+.sz-cohort thead th.sz-cohort-name{font-size:11px;color:var(--sz-muted)}
+.sz-cohort th small{margin-left:6px;font-size:11px;font-weight:400;color:var(--sz-muted)}
+.sz-cohort td{min-width:56px;height:28px;padding:0 6px;border-radius:2px;text-align:center;color:var(--sz-text)}
+.sz-cohort td[data-strong]{color:var(--sz-surface)}
+.sz-cohort td.sz-cohort-none{background:transparent}
+.sz-cohort tfoot th.sz-cohort-name{padding-top:4px}
+.sz-cohort td.sz-cohort-avg{font-weight:600}
+.sz-cohort tfoot tr>*{border-top:4px solid transparent}

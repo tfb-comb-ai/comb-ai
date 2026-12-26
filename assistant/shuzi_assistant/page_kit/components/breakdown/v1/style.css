@@ -1,0 +1,7 @@
+.sz-bd{display:grid;gap:8px}
+.sz-bd-item{display:grid;gap:4px;padding:10px 12px;border-radius:min(var(--sz-radius),8px);background:color-mix(in srgb,var(--sz-accent) 5%,var(--sz-surface))}
+.sz-bd-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.sz-bd-name{font-size:13px;font-weight:500;color:var(--sz-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sz-bd-share{font-size:13px;font-weight:600;color:var(--sz-text);font-variant-numeric:tabular-nums}
+.sz-bd-sub{font-size:11px;color:var(--sz-muted);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sz-bd .sz-bar{margin-top:2px}

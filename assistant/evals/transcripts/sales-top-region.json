@@ -1,0 +1,19 @@
+{
+  "case_id": "sales-top-region",
+  "final_text": "全国最高，净销售收入为 2108129.98。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.net_revenue"
+        ],
+        "dimensions": [
+          "sales_overview.region"
+        ]
+      }
+    }
+  ],
+  "asked_user": false
+}

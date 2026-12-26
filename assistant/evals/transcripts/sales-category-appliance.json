@@ -1,0 +1,19 @@
+{
+  "case_id": "sales-category-appliance",
+  "final_text": "家用电器的净销售收入为 744520.81。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.net_revenue"
+        ],
+        "dimensions": [
+          "sales_overview.category"
+        ]
+      }
+    }
+  ],
+  "asked_user": false
+}

@@ -1,0 +1,120 @@
+{
+  "id": "frontier",
+  "name": "帕累托前沿",
+  "description": "多个方案在两个目标上的取舍（成本 vs 覆盖、ROI vs 规模）：每个方案一个点，不被别的方案同时比下去的几个连成前沿，离理想点最近的标“折中推荐”；图下方列出全部方案，带“折中推荐 / 非支配 / 被支配”徽标和两个目标值，标题行写“候选 N · 非支配解 M · 推荐 X”。查询每个方案一行、两个度量",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      2,
+      3
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "name",
+      "type": "field",
+      "label": "方案",
+      "description": "每个点是哪个方案（维度）",
+      "required": true
+    },
+    {
+      "name": "x",
+      "type": "field",
+      "label": "横轴",
+      "description": "横轴的度量",
+      "required": true
+    },
+    {
+      "name": "y",
+      "type": "field",
+      "label": "纵轴",
+      "description": "纵轴的度量",
+      "required": true
+    },
+    {
+      "name": "size",
+      "type": "field",
+      "label": "大小",
+      "description": "点的大小（度量，可选）"
+    },
+    {
+      "name": "x-better",
+      "type": "enum",
+      "enum": [
+        "low",
+        "high"
+      ],
+      "default": "low",
+      "label": "横轴越…越好",
+      "description": "low：越小越好（如成本）；high：越大越好"
+    },
+    {
+      "name": "y-better",
+      "type": "enum",
+      "enum": [
+        "low",
+        "high"
+      ],
+      "default": "high",
+      "label": "纵轴越…越好",
+      "description": "high：越大越好（如覆盖）；low：越小越好"
+    },
+    {
+      "name": "x-format",
+      "type": "enum",
+      "enum": [
+        "amount",
+        "number",
+        "percent"
+      ],
+      "default": "number",
+      "label": "横轴格式",
+      "description": "横轴的数字格式"
+    },
+    {
+      "name": "format",
+      "type": "enum",
+      "enum": [
+        "amount",
+        "number",
+        "percent"
+      ],
+      "default": "number",
+      "label": "数字格式",
+      "description": "amount 带千分位和小数；number 默认不带小数；percent 把比率显示成百分比"
+    },
+    {
+      "name": "height",
+      "type": "number",
+      "default": 320,
+      "label": "高度",
+      "description": "绘图区高度（像素），160–1200",
+      "min": 160,
+      "max": 1200,
+      "step": 1
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "default": "",
+      "label": "口径说明",
+      "description": "标题旁的一行小字",
+      "maxLength": 200
+    }
+  ]
+}

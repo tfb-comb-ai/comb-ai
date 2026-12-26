@@ -1,0 +1,2 @@
+<script type="application/json" id="sz-queries">{"q_region_month": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"], "dimensions": ["orders.region"], "timeDimensions": [{"dimension": "orders.day", "granularity": "month", "dateRange": "last 12 months"}], "limit": 500}}}}</script>
+<section class="sz-col-12" data-sz="small-multiples@1" data-card="by_region" data-card-title="各区域月度销售额" data-query="q_region_month" data-facet="orders.region" data-x="orders.day" data-y="orders.gmv" data-columns="3"></section>

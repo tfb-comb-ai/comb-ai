@@ -1,0 +1,38 @@
+// @ts-nocheck
+import { type ConditionalFormattingConfig } from './conditionalFormatting';
+import { type PivotConfig } from './pivot';
+
+export enum DownloadFileType {
+    CSV = 'csv',
+    IMAGE = 'image',
+    JSONL = 'jsonl',
+    S3_JSONL = 's3_jsonl',
+    XLSX = 'xlsx',
+}
+
+export type DownloadFile = {
+    nanoid: string;
+    path: string;
+    createdAt: Date;
+    type: DownloadFileType;
+    projectUuid: string | null;
+};
+
+
+
+
+export type DownloadOptions = {
+    fileType?: DownloadFileType;
+    onlyRaw?: boolean;
+    showTableNames?: boolean;
+    customLabels?: Record<string, string>;
+    columnOrder?: string[];
+    hiddenFields?: string[];
+    pivotConfig?: PivotConfig;
+    exportPivotedData?: boolean;
+    attachmentDownloadName?: string;
+    conditionalFormattings?: ConditionalFormattingConfig[];
+
+
+    showColumnTotals?: boolean;
+};

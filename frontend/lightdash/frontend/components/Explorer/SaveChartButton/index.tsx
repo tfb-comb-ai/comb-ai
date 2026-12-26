@@ -1,0 +1,449 @@
+// @ts-nocheck
+// SHUZI-I18N:
+import { BiText as ShuziBiText, biTranslate as shuziBiTranslate, useBiLocale as shuziBiUseLocale } from "@/lightdash/adapter/i18n";
+import {
+    deepEqual,
+    getDimensions,
+    getItemId,
+    getItemLabelWithoutTableName,
+    getMetrics,
+} from '@lightdash/common';
+import { Button, Group, rgba, Text, Tooltip } from '@mantine/core';
+import {
+    IconCircleCheckFilled,
+    IconDeviceFloppy,
+    IconPlus,
+} from '@tabler/icons-react';
+import { useCallback, useEffect, useMemo, useState, type FC } from 'react';
+import {
+    useAmbientAiEnabled,
+    useGenerateChartMetadata,
+} from '../../../ee/features/ambientAi';
+import useEmbed from '../../../ee/providers/Embed/useEmbed';
+import {
+    selectHasPaletteChanges,
+    selectHasUnsavedChanges,
+    selectHasVersionChanges,
+    selectIsDataAppVizVersionReadyForSave,
+    selectIsValidQuery,
+    selectSavedChart,
+    selectUnsavedChartVersion,
+    selectUnsavedChartVersionForSave,
+    selectUnsavedColorPaletteUuid,
+    useExplorerSelector,
+} from '../../../features/explorer/store';
+import { useSavedMerge } from '../../../features/mergeQuery/hooks/useSavedMerge';
+import { useExplore } from '../../../hooks/useExplore';
+import { useExplorerQuery } from '../../../hooks/useExplorerQuery';
+import { useProjectUuid } from '../../../hooks/useProjectUuid';
+import {
+    useAddVersionMutation,
+    useUpdateMutation,
+} from '../../../hooks/useSavedQuery';
+import useSearchParams from '../../../hooks/useSearchParams';
+import {
+    useIsModalHosted,
+    useModalHostedChartSaved,
+} from '../../../providers/Explorer/useIsModalHosted';
+import MantineIcon from '../../common/MantineIcon';
+import MantineModal from '../../common/MantineModal';
+import ChartCreateModal from '../../common/modal/ChartCreateModal';
+
+export type VerificationSavePrompt = 'confirm-keep' | 'warn-removal';
+
+const SaveChartButton: FC<{
+    disabled?: boolean;
+    onSaveModalOpenChange?: (isOpen: boolean) => void;
+    verificationSavePrompt?: VerificationSavePrompt;
+}> = ({ disabled, onSaveModalOpenChange, verificationSavePrompt }) => {
+const shuziBiLocale = shuziBiUseLocale();
+
+    const isAmbientAiEnabled = useAmbientAiEnabled();
+    const embed = useEmbed();
+    const isEmbedded = embed.embedToken !== undefined;
+    const isModalHosted = useIsModalHosted();
+    const onModalHostChartSaved = useModalHostedChartSaved();
+
+    const suppressNavigation = isEmbedded || isModalHosted;
+    const projectUuid = useProjectUuid();
+    const unsavedChartVersion = useExplorerSelector(selectUnsavedChartVersion);
+
+    const unsavedChartVersionForSave = useExplorerSelector(
+        selectUnsavedChartVersionForSave,
+    );
+
+    const savedChart = useExplorerSelector(selectSavedChart);
+
+    const hasUnsavedChangesInStore = useExplorerSelector(
+        selectHasUnsavedChanges,
+    );
+
+
+
+    const { merge, isValid: isMergeValid } = useSavedMerge();
+    const hasMergeChanges = useMemo(() => {
+        const saved = savedChart?.merge ?? null;
+        if (merge === null || saved === null) return merge !== saved;
+        return !deepEqual(merge, saved);
+    }, [merge, savedChart?.merge]);
+
+
+    const isValidQuery = useExplorerSelector(selectIsValidQuery);
+    const isDataAppVizVersionReadyForSave = useExplorerSelector(
+        selectIsDataAppVizVersionReadyForSave,
+    );
+    const spaceUuid = useSearchParams('fromSpace');
+
+
+
+    const hasUnsavedChanges = savedChart
+        ? hasUnsavedChangesInStore || hasMergeChanges
+        : isValidQuery;
+
+    const { missingRequiredParameters } = useExplorerQuery();
+    const [isQueryModalOpen, setIsQueryModalOpen] = useState<boolean>(false);
+    const [isSaveAsModal, setIsSaveAsModal] = useState(false);
+    const [isSaveVerificationModalOpen, setIsSaveVerificationModalOpen] =
+        useState(false);
+
+    const [isPendingOpen, setIsPendingOpen] = useState(false);
+
+    useEffect(() => {
+        onSaveModalOpenChange?.(isQueryModalOpen);
+    }, [isQueryModalOpen, onSaveModalOpenChange]);
+
+    const openSaveAsModal = () => {
+        setIsSaveAsModal(true);
+        setIsQueryModalOpen(true);
+    };
+
+    const update = useAddVersionMutation({
+        redirectOnSuccess: !suppressNavigation,
+    });
+    const updateMetadata = useUpdateMutation(
+        savedChart?.dashboardUuid ?? undefined,
+        savedChart?.uuid,
+    );
+    const stagedColorPaletteUuid = useExplorerSelector(
+        selectUnsavedColorPaletteUuid,
+    );
+    const hasVersionChanges = useExplorerSelector(selectHasVersionChanges);
+    const hasPaletteChanges = useExplorerSelector(selectHasPaletteChanges);
+    const handleSavedQueryUpdate = (preserveVerification?: boolean) => {
+        if (!savedChart?.uuid || !unsavedChartVersionForSave) return;
+        const verificationUpdate =
+            preserveVerification === undefined ? {} : { preserveVerification };
+
+        if (hasPaletteChanges) {
+            updateMetadata.mutate(
+                {
+                    colorPaletteUuid: stagedColorPaletteUuid,
+                    ...verificationUpdate,
+                },
+                {
+                    onSuccess: (data) => {
+                        if (!hasVersionChanges && !hasMergeChanges) {
+                            embed.onChartSaved?.(data, 'updated');
+                            onModalHostChartSaved?.(data);
+                        }
+                    },
+                },
+            );
+        }
+        if (hasVersionChanges || hasMergeChanges) {
+            update.mutate(
+                {
+                    uuid: savedChart.uuid,
+                    payload: {
+                        ...unsavedChartVersionForSave,
+                        merge,
+                        ...verificationUpdate,
+                    },
+                },
+                {
+
+
+                    onSuccess: (data) => {
+                        embed.onChartSaved?.(data, 'updated');
+                        onModalHostChartSaved?.(data);
+                    },
+                },
+            );
+        }
+    };
+    const { data: explore } = useExplore(unsavedChartVersion.tableName);
+    const foundCustomMetricWithDuplicateId = useMemo<boolean>(() => {
+        if (!explore || !unsavedChartVersion.metricQuery.additionalMetrics)
+            return false;
+        const metricIds = getMetrics(explore).map(getItemId);
+        return unsavedChartVersion.metricQuery.additionalMetrics.some(
+            (metric) => metricIds.includes(getItemId(metric)),
+        );
+    }, [explore, unsavedChartVersion.metricQuery.additionalMetrics]);
+
+
+    const handleMetadataComplete = useCallback(() => {
+        setIsPendingOpen((pending) => {
+            if (pending) {
+                setIsQueryModalOpen(true);
+            }
+            return false;
+        });
+    }, []);
+
+
+    const {
+        generatedMetadata,
+        trigger: triggerMetadataGeneration,
+        isLoading: isGeneratingMetadata,
+    } = useGenerateChartMetadata({
+        projectUuid,
+        explore,
+        unsavedChartVersion,
+        onComplete: handleMetadataComplete,
+    });
+
+
+
+
+    const defaultMetadata = useMemo(() => {
+        if (!explore) return undefined;
+        const { metrics, dimensions } = unsavedChartVersion.metricQuery;
+        const metricLabels = getMetrics(explore)
+            .filter((metric) => metrics.includes(getItemId(metric)))
+            .map(getItemLabelWithoutTableName);
+        const dimensionLabels = getDimensions(explore)
+            .filter((dimension) => dimensions.includes(getItemId(dimension)))
+            .map(getItemLabelWithoutTableName);
+        const name = [
+            metricLabels.join(', '),
+            dimensionLabels.length > 0
+                ? `by ${dimensionLabels.join(', ')}`
+                : '',
+        ]
+            .filter(Boolean)
+            .join(' ');
+        return { name: name || explore.label, description: '' };
+    }, [explore, unsavedChartVersion.metricQuery]);
+
+    const isDisabled =
+        disabled ||
+        !unsavedChartVersion.tableName ||
+        !hasUnsavedChanges ||
+        !isDataAppVizVersionReadyForSave ||
+        foundCustomMetricWithDuplicateId ||
+        !isMergeValid ||
+        !!missingRequiredParameters?.length;
+
+    const handleSaveChart = () => {
+        if (savedChart) {
+            if (verificationSavePrompt) {
+                setIsSaveVerificationModalOpen(true);
+                return;
+            }
+            handleSavedQueryUpdate();
+        } else if (isGeneratingMetadata) {
+
+            setIsPendingOpen(true);
+        } else {
+
+            setIsQueryModalOpen(true);
+        }
+    };
+
+    const showSaveAsMenu = !!savedChart;
+    const isSaveAsDisabled =
+        disabled ||
+        !unsavedChartVersion.tableName ||
+
+
+        (!hasUnsavedChanges && !isEmbedded) ||
+        !isDataAppVizVersionReadyForSave ||
+        foundCustomMetricWithDuplicateId ||
+        !isMergeValid ||
+        !!missingRequiredParameters?.length;
+
+    return (
+        <>
+            <Button.Group>
+                <Tooltip
+                    label={
+                        !isMergeValid
+                            ? 'Finish configuring the merge before saving.'
+                            : 'A custom metric ID matches an existing table metric. Rename it to avoid conflicts.'
+                    }
+                    disabled={isMergeValid && !foundCustomMetricWithDuplicateId}
+                    position={'bottom'}
+                    maw={300}
+                >
+                    <Button
+                        disabled={isDisabled}
+                        variant="default"
+                        size="xs"
+                        loading={update.isLoading || isPendingOpen}
+                        leftSection={<MantineIcon icon={IconDeviceFloppy} />}
+                        {...(isDisabled && {
+                            'data-disabled': true,
+                        })}
+
+                        onMouseEnter={() => {
+                            if (savedChart) return;
+                            if (suppressNavigation) return;
+                            if (!isAmbientAiEnabled) return;
+                            triggerMetadataGeneration();
+                        }}
+                        style={(theme) => ({
+                            '&[data-disabled="true"]': {
+                                pointerEvents: 'all',
+                            },
+                            ...(showSaveAsMenu && {
+                                borderRight: `1px solid ${rgba(
+                                    theme.colors.dark[3],
+                                    0.4,
+                                )}`,
+                                borderTopRightRadius: 0,
+                                borderBottomRightRadius: 0,
+                            }),
+                        })}
+                        onClick={handleSaveChart}
+
+
+
+                        data-tour-anchor="save-chart-changes"
+                        data-tour-hint="Save changes"
+                        data-tour-scope="manage:SavedChart"
+                        data-tour-step="2"
+                        data-tour-route="/projects/:projectUuid/tables/:tableName"
+                        data-tour-label="Click Save chart"
+                        data-tour-title="Save a chart"
+                        data-tour-docs="explore/explore-view.mdx#save-your-chart:p2:1"
+                        data-tour-interactive="true"
+                        data-tour-via='[data-tour-nav="new"] >> [data-tour-nav="new-chart"] >> [data-tour-anchor="explore-table"] >> [data-tour-anchor="explore-metric"] >> [data-tour-anchor="explore-dimension"] >> [data-tour-anchor="run-query"]'
+                        data-tour-then='[data-tour-anchor="chart-save-to-space"] >> [data-tour-anchor="chart-save-next"] >> [data-tour-anchor="space-option"][data-tour-value="Shared"] >> [data-tour-anchor="chart-save-submit"]'
+                    >
+                        {savedChart ? shuziBiTranslate("lightdash:ui_save_changes_08f3334a") : shuziBiTranslate("lightdash:ui_save_chart_6dd8e38e")}
+                    </Button>
+                </Tooltip>
+
+                {showSaveAsMenu && (
+                    <Tooltip
+                        label={shuziBiTranslate("lightdash:ui_save_as_new_chart_423a3b41")}
+                        position="bottom"
+                        disabled={isSaveAsDisabled}
+                    >
+                        <Button
+                            variant="default"
+                            size="xs"
+                            p="xs"
+                            disabled={isSaveAsDisabled}
+                            aria-label={shuziBiTranslate("lightdash:ui_save_as_new_chart_423a3b41")}
+                            style={{
+                                borderTopLeftRadius: 0,
+                                borderBottomLeftRadius: 0,
+                            }}
+                            data-testid="SaveChartButton/SaveAsButton"
+                            onClick={openSaveAsModal}
+                        >
+                            <MantineIcon icon={IconPlus} size="sm" />
+                        </Button>
+                    </Tooltip>
+                )}
+            </Button.Group>
+
+            {unsavedChartVersionForSave && (
+                <ChartCreateModal
+                    opened={isQueryModalOpen}
+                    savedData={{ ...unsavedChartVersionForSave, merge }}
+                    colorPaletteUuid={stagedColorPaletteUuid}
+                    onClose={() => {
+                        setIsQueryModalOpen(false);
+                        setIsSaveAsModal(false);
+                    }}
+                    onConfirm={(saved) => {
+                        setIsQueryModalOpen(false);
+                        setIsSaveAsModal(false);
+                        embed.onChartSaved?.(saved, 'created');
+                        onModalHostChartSaved?.(saved);
+                    }}
+                    defaultSpaceUuid={spaceUuid ?? undefined}
+                    chartMetadata={generatedMetadata ?? defaultMetadata}
+                    forceSpaceOrDashboardChoice={isSaveAsModal}
+                    isSaveAs={isSaveAsModal}
+                    redirectOnSuccess={!suppressNavigation}
+                    showViewChartAction={!suppressNavigation}
+                    forcedSpaceUuid={
+                        isEmbedded ? embed.writeActions?.spaceUuid : undefined
+                    }
+                />
+            )}
+
+            <MantineModal
+                opened={isSaveVerificationModalOpen}
+                onClose={() => setIsSaveVerificationModalOpen(false)}
+                title={shuziBiTranslate("lightdash:ui_save_verified_chart_2a5a8aa9")}
+            >
+                {verificationSavePrompt === 'warn-removal' ? (
+                    <>
+                        <Text mb="md"> <ShuziBiText i18nKey="lightdash:ui_this_chart_is_verified_saving_your_changes_will_remove_its_verified_status_until_someone_verifies_it_again_92d1c4ed" /> </Text>
+                        <Group justify="flex-end">
+                            <Button
+                                variant="default"
+                                onClick={() =>
+                                    setIsSaveVerificationModalOpen(false)
+                                }
+                            > <ShuziBiText i18nKey="lightdash:native_filters_actions_cancel" /> </Button>
+                            <Button
+                                loading={
+                                    update.isLoading || updateMetadata.isLoading
+                                }
+                                onClick={() => {
+                                    setIsSaveVerificationModalOpen(false);
+                                    handleSavedQueryUpdate(false);
+                                }}
+                            > <ShuziBiText i18nKey="lightdash:ui_save_anyway_97ed5ff5" /> </Button>
+                        </Group>
+                    </>
+                ) : (
+                    <>
+                        <Text mb="md"> <ShuziBiText i18nKey="lightdash:ui_keep_this_chart_verified_after_saving_c345765c" /> </Text>
+                        <Group justify="flex-end">
+                            <Button
+                                variant="default"
+                                loading={
+                                    update.isLoading || updateMetadata.isLoading
+                                }
+                                onClick={() => {
+                                    setIsSaveVerificationModalOpen(false);
+                                    handleSavedQueryUpdate(false);
+                                }}
+                            > <ShuziBiText i18nKey="lightdash:ui_save_f55495e0" /> </Button>
+                            <Button
+                                color="green.7"
+                                data-tour-scope="manage:VerifiedContent"
+                                data-tour-step="2"
+                                data-tour-route="/projects/:projectUuid/saved/:savedQueryUuid"
+                                data-tour-title="Edit a verified chart"
+                                data-tour-label="Save and verify the changed chart"
+                                data-tour-docs="explore/verified-content.mdx#what-you-see-when-saving-verified-content:1"
+                                data-tour-interactive="true"
+                                data-tour-via='[data-tour-nav="browse"] >> [data-tour-nav="all-charts"] >> [data-tour-anchor="chart-row"][data-tour-value="Orders over time"] >> [data-tour-anchor="chart-actions"] >> [data-tour-anchor="verify-chart"] >> [data-tour-anchor="edit-chart"] >> [data-tour-anchor="explore-dimension"] >> [data-tour-anchor="run-query"] >> [data-tour-anchor="save-chart-changes"]'
+                                leftSection={
+                                    <IconCircleCheckFilled size={16} />
+                                }
+                                loading={
+                                    update.isLoading || updateMetadata.isLoading
+                                }
+                                onClick={() => {
+                                    setIsSaveVerificationModalOpen(false);
+                                    handleSavedQueryUpdate(true);
+                                }}
+                            > <ShuziBiText i18nKey="lightdash:ui_save_verify_4b2831d0" /> </Button>
+                        </Group>
+                    </>
+                )}
+            </MantineModal>
+        </>
+    );
+};
+
+export default SaveChartButton;

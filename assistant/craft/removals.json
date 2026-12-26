@@ -1,0 +1,274 @@
+{
+  "_说明": "会删东西的官方命令 → 可能删掉的种类（shuzi_assistant/office_fidelity.expected_from 用：提议里有这条命令，试执行 / 执行后这些种类在目标位置变少不算“丢了”）。候选是从 craft/commands/*.json 里按 delete / remove / clear / cut / unmerge / unfreeze / ungroup / accept / reject 扫出来、再一条条人工定的；不在这里的命令一律当作不删东西。命令名要和命令清单一字不差（tests/test_office_fidelity.py 核对，Craft 升级改了名会红）。种类：`*` = 目标位置（那张表 / 那一页 / 正文）上的一切；`种类@file` / `种类@book` / `种类@any` = 整个文件 / 工作簿 / 哪里都算。命令行自己会丢的（x14 条件格式、超出上限的经典条件格式、SmartArt）不管这里写什么都照报。空列表 = 看过了、它不删我们数的东西。一项也可以带条件：{\"when\": {参数: 值}, \"kinds\": [...]}，参数全都对上才算（null = 没给这个参数，\"*\" = 给了就行，别的 = 等于这个值），\"sheet_from\": 参数 = 目标表从这个参数读。拿不准时写窄：多报一条“丢了”可以接受，把真丢的放过去不行。",
+  "gridcraft": {
+    "edit.cut": [
+      "cell",
+      "formula"
+    ],
+    "edit.clearAll": [
+      "cell",
+      "formula",
+      "hyperlink",
+      "merged_cell",
+      "comments",
+      "threaded_comments",
+      "conditional_format"
+    ],
+    "edit.clearFormats": [
+      "conditional_format",
+      "merged_cell"
+    ],
+    "edit.clearContents": [
+      "cell",
+      "formula"
+    ],
+    "edit.clearComments": [
+      "comments",
+      "threaded_comments"
+    ],
+    "edit.clearHyperlinks": [
+      "hyperlink"
+    ],
+    "edit.clearClipboard": [],
+    "home.unmergeCells": [
+      "merged_cell"
+    ],
+    "home.deleteRows": [
+      "*"
+    ],
+    "home.deleteColumns": [
+      "*"
+    ],
+    "home.deleteCells": [
+      "*"
+    ],
+    "home.deleteSheet": [
+      "sheet"
+    ],
+    "home.clearRules": [
+      "conditional_format"
+    ],
+    "chart.delete": [
+      "chart"
+    ],
+    "object.delete": [
+      {
+        "when": {
+          "kind": "chart"
+        },
+        "kinds": [
+          "chart"
+        ]
+      },
+      {
+        "when": {
+          "kind": "image"
+        },
+        "kinds": [
+          "picture"
+        ]
+      },
+      {
+        "when": {
+          "kind": "slicer"
+        },
+        "kinds": [
+          "slicer"
+        ]
+      }
+    ],
+    "review.deleteComment": [
+      "comments",
+      "threaded_comments"
+    ],
+    "data.clearFilter": [],
+    "data.removeDuplicates": [
+      "cell",
+      "formula"
+    ],
+    "data.ungroup": [],
+    "formulas.deleteName": [
+      {
+        "when": {
+          "scope": null
+        },
+        "kinds": [
+          "defined_name@any"
+        ]
+      },
+      {
+        "when": {
+          "scope": "Workbook"
+        },
+        "kinds": [
+          "defined_name@book"
+        ]
+      },
+      {
+        "when": {
+          "scope": "*"
+        },
+        "kinds": [
+          "defined_name"
+        ],
+        "sheet_from": "scope"
+      }
+    ],
+    "formulas.removeArrows": [],
+    "view.unfreezePanes": [
+      "freeze_pane"
+    ],
+    "table.removeDuplicates": [
+      "cell",
+      "formula"
+    ],
+    "pivot.removeField": [],
+    "pivot.delete": [
+      "pivot_table"
+    ],
+    "slicer.clear": [],
+    "slicer.delete": [
+      "slicer"
+    ]
+  },
+  "wordcraft": {
+    "text.delete": [
+      "paragraph",
+      "table",
+      "section"
+    ],
+    "text.deleteWordBack": [
+      "paragraph",
+      "table",
+      "section"
+    ],
+    "text.deleteSentenceBack": [
+      "paragraph",
+      "table",
+      "section"
+    ],
+    "text.deleteWordForward": [
+      "paragraph",
+      "table",
+      "section"
+    ],
+    "edit.cut": [
+      "paragraph",
+      "table",
+      "section"
+    ],
+    "para.removeBlank": [
+      "paragraph"
+    ],
+    "para.removeLineBreaks": [
+      "paragraph"
+    ],
+    "insert.deleteBookmark": [
+      "bookmark"
+    ],
+    "insert.removeEmptyHeaders": [
+      "header@file"
+    ],
+    "insert.removeHeader": [
+      "header@file"
+    ],
+    "insert.removeFooter": [
+      "footer@file"
+    ],
+    "table.deleteRow": [
+      "paragraph"
+    ],
+    "table.deleteColumn": [
+      "paragraph"
+    ],
+    "table.deleteCells": [
+      "paragraph"
+    ],
+    "table.deleteTable": [
+      "table",
+      "paragraph"
+    ],
+    "review.deleteComment": [
+      "comment@file"
+    ],
+    "review.acceptAll": [
+      "tracked_change",
+      "paragraph",
+      "table",
+      "section"
+    ],
+    "review.rejectAll": [
+      "tracked_change",
+      "paragraph",
+      "table",
+      "section"
+    ],
+    "review.accept": [
+      "tracked_change",
+      "paragraph",
+      "table",
+      "section"
+    ],
+    "review.reject": [
+      "tracked_change",
+      "paragraph",
+      "table",
+      "section"
+    ],
+    "references.removeToc": [
+      "field",
+      "paragraph",
+      "content_control"
+    ],
+    "draw.lassoDelete": [],
+    "equation.delete": [],
+    "equation.deleteSurrounding": [],
+    "format.clear": [],
+    "styles.delete": [],
+    "insert.removeLink": [],
+    "picture.removeBackground": [],
+    "arrange.ungroup": []
+  },
+  "deckcraft": {
+    "edit.cut": [
+      "*"
+    ],
+    "edit.delete": [
+      "*"
+    ],
+    "slide.delete": [
+      "slide"
+    ],
+    "section.remove": [
+      {
+        "when": {
+          "slides": true
+        },
+        "kinds": [
+          "slide@any"
+        ]
+      }
+    ],
+    "section.removeAll": [],
+    "master.deleteLayout": [
+      "slide_layout@file"
+    ],
+    "animation.remove": [
+      "animation"
+    ],
+    "animation.clear": [
+      "animation"
+    ],
+    "comment.delete": [
+      "comments"
+    ],
+    "table.deleteRow": [],
+    "table.deleteColumn": [],
+    "smartArt.removeNode": [],
+    "picture.removeBackground": [],
+    "arrange.ungroup": [],
+    "text.delete": [],
+    "text.deleteSurrounding": [],
+    "format.clear": []
+  }
+}

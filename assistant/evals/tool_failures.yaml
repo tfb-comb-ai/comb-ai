@@ -1,0 +1,910 @@
+# 工具调用失败语料（第零部分）：开发库 2026-10-18 ~ 10-29 实测失败过的调用，参数照大模型当时写的原样（去掉会话编号），
+# `request` 是那次调用引用的查询（只留和这次失败有关的字段）。回放进现在的修正和校验：
+#   expect: ok          修正之后能过
+#   expect: {hint: 文字} 照样拒绝，但报错里有这句能照着改的话
+# id 以 guard- 开头的不是实测的失败，是“不该修的别修”的护栏。平台侧的两类（找不到、计算指标）在 backend 的测试里。
+entries:
+- id: chart-x-granularity-column
+  tool: make_chart
+  request:
+    query:
+      measures: [sales_overview.net_revenue]
+      dimensions: [sales_overview.region]
+      timeDimensions:
+      - {dimension: sales_overview.event_date, granularity: month, dateRange: ['2026-08-01', '2026-09-30']}
+  args:
+    chart:
+      type: column
+      x: sales_overview.event_date.month
+      y:
+      - {stack: 全国整体, member: sales_overview.net_revenue}
+      - {stack: 西南, member: sales_overview.net_revenue}
+      style: {number_format: currency}
+      title: 2026年8月 vs 9月 全国整体与西南收入对比
+  expect: ok
+- id: chart-x-granularity-combo
+  tool: make_chart
+  request:
+    query:
+      measures: [sales_overview.net_revenue, sales_overview.gross_profit]
+      timeDimensions:
+      - {dimension: sales_overview.event_date, granularity: month, dateRange: ['2026-04-01', '2026-09-30']}
+  args:
+    chart:
+      type: combo
+      x: sales_overview.event_date.month
+      y:
+      - {kind: bar, member: sales_overview.net_revenue}
+      - {kind: line, member: sales_overview.gross_profit}
+      title: 月度净销售收入与毛利趋势
+  expect: ok
+- id: chart-y-compare-column-with-view-prefix
+  tool: make_chart
+  request:
+    query:
+      measures: [sales_overview.x_cur, sales_overview.x_prev]
+      dimensions: [sales_overview.region]
+      timeDimensions:
+      - {dimension: sales_overview.event_date, dateRange: ['2026-05-01', '2026-06-30']}
+    post:
+      calculations: [{name: x_c0}, {name: x_c1}, {name: x_c2}, {name: x_c3}]
+  args:
+    chart:
+      type: bar
+      x: sales_overview.region
+      y: [{member: sales_overview.x_c0}]
+      style: {number_format: currency}
+      title: 2026年6月 vs 5月 净销售收入差值（按区域）
+  expect: ok
+- id: chart-series-by-time-dimension
+  tool: make_chart
+  request:
+    query:
+      measures: [sales_overview.net_revenue]
+      dimensions: [sales_overview.category]
+      timeDimensions:
+      - {dimension: sales_overview.event_date, granularity: month, dateRange: ['2026-08-01', '2026-09-30']}
+  args:
+    chart:
+      type: column
+      x: sales_overview.category
+      y: [{member: sales_overview.net_revenue}]
+      series_by: sales_overview.event_date.month
+  expect: {hint: 须是这次查询的维度}
+- id: report-block-x-granularity
+  tool: write_artifact
+  request:
+    query:
+      measures: [sales_overview.net_revenue]
+      timeDimensions:
+      - {dimension: sales_overview.event_date, granularity: month, dateRange: ['2026-04-19', '2026-10-19']}
+  args:
+    kind: report
+    title: 商品销售趋势分析（最近 6 个月）
+    content: |
+      # 商品销售趋势分析报告（最近 6 个月）
+
+      ```chart
+      {"query_id": "q1", "chart": {"type": "line", "x": "sales_overview.event_date.month", "y": [{"member": "sales_overview.net_revenue"}]}}
+      ```
+  expect: ok
+- id: query-overlay-inside-query
+  tool: cube_query
+  args:
+    model_id: demo_sales_operations
+    view: sales_overview
+    query:
+      order: [[sales_overview.net_revenue, desc]]
+      overlay:
+        calculations: [{kind: percent_of_total, name: x_rev_share, label: 收入占比, measure: net_revenue}]
+      measures: [sales_overview.net_revenue]
+      dimensions: [sales_overview.category]
+  expect: ok
+- id: query-time-dimension-inside-dimensions
+  tool: cube_query
+  args:
+    model_id: demo_sales_operations
+    view: sales_overview
+    query:
+      order: [[sales_overview.event_date, asc]]
+      measures: [sales_overview.net_revenue]
+      dimensions: [{dimension: sales_overview.event_date, granularity: month}]
+  expect: ok
+# 平台 MCP 兼容第 1 批（2026-11-26）：照 Cube Core 1.8.31 的写法平台都照收了——对象写的 order、数字的筛选值、
+# in / notIn、filter 里写 dimension（Cube 的旧写法）、只给一天的 dateRange。大模型照 Cube 文档写的就是这些，
+# 助手这边的修正不能去动它们（passthrough：原样交给平台）。measureFilter 写在维度上是真写错，但也不归这边改：
+# 平台回 JSON-RPC 错误（-32602，“measureFilter 只能用在度量上：[…]”，backend
+# tests/test_contracts_query.py），助手按“改了再试”重试、不放弃（tests/test_toolsets.py 的
+# test_measure_filter_on_a_dimension_is_retried_not_abandoned）——这里只守它原样送到平台
+- id: guard-query-order-as-object
+  tool: cube_query
+  passthrough: true
+  args:
+    model_id: demo_sales_operations
+    view: sales_overview
+    query:
+      measures: [sales_overview.net_revenue]
+      dimensions: [sales_overview.region]
+      order: {sales_overview.net_revenue: desc}
+      limit: 10
+  expect: ok
+- id: guard-query-numeric-filter-values
+  tool: cube_query
+  passthrough: true
+  args:
+    model_id: demo_sales_operations
+    view: sales_overview
+    query:
+      measures: [sales_overview.net_revenue]
+      dimensions: [sales_overview.region]
+      filters: [{member: sales_overview.net_revenue, operator: gt, values: [100]}]
+  expect: ok
+- id: guard-query-in-and-not-in
+  tool: cube_query
+  passthrough: true
+  args:
+    model_id: demo_sales_operations
+    view: sales_overview
+    query:
+      measures: [sales_overview.net_revenue]
+      dimensions: [sales_overview.region, sales_overview.category]
+      filters:
+      - {member: sales_overview.region, operator: in, values: [华东, 华南]}
+      - {member: sales_overview.category, operator: notIn, values: [其他]}
+  expect: ok
+- id: guard-query-filter-dimension-spelling
+  tool: cube_query
+  passthrough: true
+  args:
+    model_id: demo_sales_operations
+    view: sales_overview
+    query:
+      measures: [sales_overview.net_revenue]
+      filters: [{dimension: sales_overview.region, operator: equals, values: [华东]}]
+  expect: ok
+- id: guard-query-single-day-date-range
+  tool: cube_query
+  passthrough: true
+  args:
+    model_id: demo_sales_operations
+    view: sales_overview
+    query:
+      measures: [sales_overview.net_revenue]
+      timeDimensions: [{dimension: sales_overview.event_date, dateRange: ['2026-09-30']}]
+  expect: ok
+- id: guard-validate-query-new-spellings
+  tool: cube_validate_query
+  passthrough: true
+  args:
+    model_id: demo_sales_operations
+    view: sales_overview
+    query:
+      measures: [sales_overview.net_revenue]
+      dimensions: [sales_overview.region]
+      order: {sales_overview.net_revenue: desc}
+      filters: [{dimension: sales_overview.region, operator: notIn, values: [其他]}]
+      timeDimensions: [{dimension: sales_overview.event_date, dateRange: ['2026-09-30']}]
+  expect: ok
+# cube_sql（平台 MCP 第 3 批：只编译出 Cube 的 SQL）的参数和 cube_query 一样：放错层级的照同样修，
+# 平台照收的写法同样不动（cube_sql_query 收的是 SQL 文本，助手这边不改它，用例在平台 backend 的测试里）
+- id: sql-overlay-inside-query
+  tool: cube_sql
+  args:
+    model_id: demo_sales_operations
+    view: sales_overview
+    query:
+      measures: [sales_overview.net_revenue]
+      dimensions: [sales_overview.category]
+      overlay:
+        calculations: [{kind: percent_of_total, name: x_rev_share, label: 收入占比, measure: net_revenue}]
+  expect: ok
+- id: sql-time-dimension-inside-dimensions
+  tool: cube_sql
+  args:
+    model_id: demo_sales_operations
+    view: sales_overview
+    query:
+      measures: [sales_overview.net_revenue]
+      dimensions: [{dimension: sales_overview.event_date, granularity: month}]
+  expect: ok
+- id: guard-sql-new-spellings
+  tool: cube_sql
+  passthrough: true
+  args:
+    model_id: demo_sales_operations
+    view: sales_overview
+    query:
+      measures: [sales_overview.net_revenue]
+      dimensions: [sales_overview.region]
+      order: {sales_overview.net_revenue: desc}
+      filters: [{member: sales_overview.region, operator: in, values: [华东, 华南]}]
+  expect: ok
+- id: guard-query-measure-filter-on-dimension
+  tool: cube_query
+  passthrough: true
+  args:
+    model_id: demo_sales_operations
+    view: sales_overview
+    query:
+      measures: [sales_overview.net_revenue]
+      dimensions: [sales_overview.region]
+      filters: [{member: sales_overview.region, operator: measureFilter}]
+  expect: ok
+- id: guard-granularity-does-not-match
+  tool: make_chart
+  request:
+    query:
+      measures: [sales_overview.net_revenue]
+      timeDimensions: [{dimension: sales_overview.event_date, granularity: month}]
+  args:
+    chart: {type: line, x: sales_overview.event_date.week, y: [{member: sales_overview.net_revenue}]}
+  expect: {hint: 带粒度的时间维度直接写}
+# 第一部分 计划 1：新工具准入用的常见写错（不是实测失败）
+- id: load-memory-title-with-quotes
+  tool: load_memory
+  memories: [销售口径, 图表偏好]
+  args: {title: 《销售口径》}
+  expect: {hint: 可用的有：销售口径、图表偏好}
+- id: propose-memory-old-not-unique
+  tool: propose_memory
+  memories: [销售口径]
+  args:
+    summary: 把“正文”改成口径
+    change: {action: update, title: 销售口径, ops: [{op: replace_text, old: 的, new: 之}]}
+  expect: {hint: 不唯一}
+- id: propose-memory-unknown-title
+  tool: propose_memory
+  memories: [销售口径]
+  args:
+    summary: 补一句含税
+    change: {action: update, title: 销售额口径, ops: [{op: append, text: 含税}]}
+  expect: {hint: 已有的：销售口径}
+- id: propose-memory-change-as-json-string
+  tool: propose_memory
+  memories: [销售口径]
+  args:
+    summary: 补一句含税
+    change: '{"action": "update", "title": "销售口径", "ops": [{"op": "append", "text": "含税"}]}'
+  expect: ok
+# 第一部分 计划 2：项目说明（AGENTS.md）的 doc 提议
+- id: propose-edit-doc-not-an-agents-file
+  tool: propose_edit
+  args:
+    summary: 改说明文档
+    edits:
+    - {kind: doc, code: README.md, base: {README.md: cccccccccccccccccccccccccccccccccccccccc}, ops: [{op: replace_text, path: /text, old: 旧, new: 新}]}
+  expect: {hint: AGENTS.md}
+- id: propose-edit-doc-whole-replace
+  tool: propose_edit
+  args:
+    summary: 改项目说明
+    edits:
+    - {kind: doc, code: AGENTS.md, base: {AGENTS.md: cccccccccccccccccccccccccccccccccccccccc}, ops: [{op: replace, path: /text, value: 整份重写}]}
+  expect: {hint: replace_text}
+# 参数的 JSON 写坏（#28，deepseek-v4.1-flash 连续 6 次）：`raw_args` 是大模型写的原文（按报错的形状重写，内容不是客户的）。
+# 完整的 JSON 后面只多了括号、`edits[].summary` 多余键能过；别的打回，报错带出错位置附近的原文
+- id: propose-edit-extra-closing-brackets
+  tool: propose_edit
+  raw_args: '{"summary": "新建汇率表", "edits": [{"kind": "dataset", "code": "rates", "create": {"name": "汇率"}}]}]}'
+  expect: ok
+- id: propose-edit-item-summary
+  tool: propose_edit
+  args:
+    summary: 新建汇率表
+    edits:
+    - {kind: dataset, code: rates, summary: 汇率表, create: {name: 汇率}}
+  expect: ok
+- id: guard-propose-edit-second-object
+  tool: propose_edit
+  raw_args: '{"summary": "新建汇率表", "edits": []}, {"kind": "dataset", "code": "rates"}'
+  expect: {hint: '【出错处】, {"kind": "dataset"'}
+- id: propose-edit-missing-comma
+  tool: propose_edit
+  raw_args: '{"summary": "新建汇率表", "edits": [{"kind": "dataset", "code": "rates"} {"kind": "model"}]}'
+  expect: {hint: '【出错处】{"kind": "model"}'}
+- id: propose-edit-key-not-a-string
+  tool: propose_edit
+  raw_args: '{"summary": "新建汇率表", "edits": [{"kind": "dataset",, "code": "rates"}]}'
+  expect: {hint: '【出错处】, "code": "rates"'}
+- id: guard-propose-edit-unknown-key
+  tool: propose_edit
+  args:
+    summary: 新建汇率表
+    edits:
+    - {kind: dataset, code: rates, note: 汇率表, create: {name: 汇率}}
+  expect: {hint: Extra inputs are not permitted}
+# HTML 页面套件（2026-11-12）：不是实测失败，是照大模型的习惯写的——风格写成中文名、页面引 Tailwind 官方 CDN
+- id: page-kit-style-by-name
+  tool: page_kit
+  args: {style: 深色数据大屏}
+  expect: {hint: dark-board}
+- id: page-kit-unknown-template
+  tool: page_kit
+  args: {template: line-chart}
+  expect: {hint: 'page_kit(component='}
+# 组件层 C 段（2026-11-14）：照大模型的习惯写的——组件叫成图型的英文名、漏版本、字段列表写成 JSON 数组、
+# 标签里的字段和查询对不上、查询没声明、引用了没人写的筛选参数
+# 组件按类别取（2026-11-16）：类别写成中英文混写、写成组件名的按唯一那一类修（结果里给 notes），
+# 认不出的和对得上不止一类的报错列出可选类别
+- id: guard-page-kit-category-mixed-language
+  tool: page_kit
+  args: {category: trend与对比}
+  expect: ok
+- id: guard-page-kit-category-is-a-component-name
+  tool: page_kit
+  args: {category: kpi}
+  expect: ok
+- id: page-kit-category-unknown
+  tool: page_kit
+  args: {category: 地图}
+  expect: {hint: 可选的类别}
+- id: page-kit-category-ambiguous
+  tool: page_kit
+  args: {category: trend table}
+  expect: {hint: 不止一个类别}
+- id: page-kit-component-by-chart-name
+  tool: page_kit
+  args: {component: line-chart}
+  expect: {hint: trend}
+- id: guard-page-kit-components-without-version
+  tool: page_kit
+  args: {component: 'kpi, trend,table'}
+  expect: ok
+- id: guard-html-component-version-and-json-fields
+  tool: write_artifact
+  args:
+    kind: html
+    title: 经营看板
+    content: |
+      <html data-style="light"><head><script type="application/json" id="sz-queries">{"q_month": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv", "orders.count"], "timeDimensions": [{"dimension": "orders.day", "granularity": "month"}]}}}}</script></head>
+      <body><main class="sz-page"><div class="sz-grid"><section class="sz-col-12" data-sz="trend" data-card="trend" data-card-title="月度趋势" data-query="q_month" data-x="orders.day" data-y='["orders.gmv", "orders.count"]'></section></div></main></body></html>
+  expect: ok
+- id: html-component-unknown-name
+  tool: write_artifact
+  args:
+    kind: html
+    title: 经营看板
+    content: |
+      <html data-style="light"><head><script type="application/json" id="sz-queries">{"q": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"], "dimensions": ["orders.channel"]}}}}</script></head>
+      <body><section data-sz="pie@1" data-card="share" data-card-title="渠道占比" data-query="q" data-name="orders.channel" data-value="orders.gmv"></section></body></html>
+  expect: {hint: donut}
+- id: html-component-field-not-in-query
+  tool: write_artifact
+  args:
+    kind: html
+    title: 经营看板
+    content: |
+      <html data-style="light"><head><script type="application/json" id="sz-queries">{"q": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"], "dimensions": ["orders.region"]}}}}</script></head>
+      <body><section data-sz="bar@1" data-card="by_region" data-card-title="各区域" data-query="q" data-x="orders.region" data-y="orders.gmv,orders.profit"></section></body></html>
+  expect: {hint: orders.gmv}
+- id: html-component-query-not-declared
+  tool: write_artifact
+  args:
+    kind: html
+    title: 经营看板
+    content: |
+      <html data-style="light"><body><section data-sz="kpi@1" data-card="gmv" data-card-title="销售额" data-query="q_total" data-value="orders.gmv"></section></body></html>
+  expect: {hint: sz-queries}
+- id: html-component-param-nobody-writes
+  tool: write_artifact
+  args:
+    kind: html
+    title: 经营看板
+    content: |
+      <html data-style="light"><head><script type="application/json" id="sz-queries">{"q": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"], "dimensions": ["orders.region"], "filters": [{"member": "orders.channel", "operator": "equals", "values": {"$param": "channel"}}]}}}}</script></head>
+      <body><section data-sz="bar@1" data-card="by_region" data-card-title="各区域" data-query="q" data-x="orders.region" data-y="orders.gmv"></section></body></html>
+  expect: {hint: filter@1}
+# 第二、三批组件（2026-11-14）：数值区间的两个参数也算“有人写”；图型的常用叫法指到对的组件
+- id: guard-html-number-range-writes-two-params
+  tool: write_artifact
+  args:
+    kind: html
+    title: 订单分析
+    content: |
+      <html data-style="light"><head><script type="application/json" id="sz-queries">{"q": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"], "dimensions": ["orders.region"], "filters": [{"member": "orders.amount", "operator": "gte", "values": {"$param": "amount_min"}}, {"member": "orders.amount", "operator": "lte", "values": {"$param": "amount_max"}}]}}}}</script></head>
+      <body><section data-sz="number-range@1" data-card="f_amount" data-card-title="订单金额" data-param-min="amount_min" data-param-max="amount_max"></section><section data-sz="bar@1" data-card="by_region" data-card-title="各区域" data-query="q" data-x="orders.region" data-y="orders.gmv"></section></body></html>
+  expect: ok
+- id: page-kit-component-bubble-means-scatter
+  tool: page_kit
+  args: {component: 'bubble-chart'}
+  expect: {hint: scatter}
+- id: html-sunburst-needs-two-levels-is-left-to-the-runtime
+  tool: write_artifact
+  args:
+    kind: html
+    title: 占比
+    content: |
+      <html data-style="light"><head><script type="application/json" id="sz-queries">{"q": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"], "dimensions": ["orders.category"]}}}}</script></head>
+      <body><section data-sz="sunburst@1" data-card="rings" data-card-title="占比" data-query="q" data-path="orders.category,orders.brand" data-value="orders.gmv"></section></body></html>
+  expect: {hint: orders.category}
+- id: html-component-missing-required-prop
+  tool: write_artifact
+  args:
+    kind: html
+    title: 经营看板
+    content: |
+      <html data-style="light"><head><script type="application/json" id="sz-queries">{"q": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"], "dimensions": ["orders.region"]}}}}</script></head>
+      <body><section data-sz="table@1" data-card="detail" data-card-title="明细" data-query="q"></section></body></html>
+  expect: {hint: data-columns}
+- id: html-untrusted-cdn-script
+  tool: write_artifact
+  args:
+    kind: html
+    title: 经营看板
+    content: '<html data-style="light"><head><script src="https://cdn.tailwindcss.com"></script></head><body><main class="sz-page"></main></body></html>'
+  expect: {hint: page_kit}
+- id: html-remote-image
+  tool: write_artifact
+  args:
+    kind: html
+    title: 经营看板
+    content: '<html><body><img src="https://cdn.jsdelivr.net/gh/x/logo.png"></body></html>'
+  expect: {hint: 'data:'}
+# 线上会话 2026-12（issue #25）：筛选的 values 多套了一层数组，保存放过、引用它的图卡全部报“请求参数不合法”
+- id: html-param-wrapped-in-an-array
+  tool: write_artifact
+  args:
+    kind: html
+    title: 经营看板
+    content: '<html data-style="light"><head><script type="application/json" id="sz-queries">{"q": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"], "filters": [{"member": "orders.region", "operator": "equals", "values": [{"$param": "region"}]}]}}}}</script></head><body><section data-sz="filter@1" data-card="f" data-param="region" data-options="华东,华南"></section><section data-sz="kpi@1" data-card="k" data-query="q" data-value="orders.gmv"></section></body></html>'
+  expect: ok
+- id: html-param-mixed-with-fixed-values
+  tool: write_artifact
+  args:
+    kind: html
+    title: 经营看板
+    content: '<html data-style="light"><head><script type="application/json" id="sz-queries">{"q": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"], "filters": [{"member": "orders.region", "operator": "equals", "values": ["华北", {"$param": "region"}]}]}}}}</script></head><body><section data-sz="filter@1" data-card="f" data-param="region" data-options="华东,华南"></section><section data-sz="kpi@1" data-card="k" data-query="q" data-value="orders.gmv"></section></body></html>'
+  expect: {hint: 不会替换}
+- id: guard-html-hosted-libs
+  tool: write_artifact
+  args:
+    kind: html
+    title: 经营看板
+    content: '<html data-style="dark-board"><head><script src="/page-libs/echarts@5.6.0/echarts.min.js"></script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/x/x.css"></head><body><section data-card="a" data-card-title="A"><a href="https://example.com">来源</a></section></body></html>'
+  expect: ok
+# 自定义组件（2026-11-14）：照大模型的习惯写的——编号照内置组件起名不带 x-、脚本里 register 的编号和 key
+# 对不上（改了版本只改一处）、例子里写的是内置组件、要了平台没托管的库；整个 component 写成 JSON 字符串要照读
+- id: propose-component-without-x-prefix
+  tool: propose_component
+  args:
+    summary: 仪表盘组件
+    component:
+      key: gauge@1
+      name: 仪表盘
+      description: 一个度量对目标的达成
+      props: [{name: query, type: string, required: true, description: 查询名}, {name: value, type: field, required: true, description: 实际值}]
+      libs: [echarts]
+      runtime: 'shuzi.components.register("gauge@1", function (host, api, body) { return { update: function () {} }; });'
+      example: '<script type="application/json" id="sz-queries">{"q": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"]}}}}</script><section data-sz="gauge@1" data-card="g" data-card-title="达成" data-query="q" data-value="orders.gmv"></section>'
+  expect: {hint: x- 开头}
+- id: propose-component-register-key-mismatch
+  tool: propose_component
+  args:
+    summary: 仪表盘组件
+    component:
+      key: x-gauge@1
+      name: 仪表盘
+      description: 一个度量对目标的达成
+      props: [{name: query, type: string, required: true, description: 查询名}, {name: value, type: field, required: true, description: 实际值}]
+      libs: [echarts]
+      runtime: 'shuzi.components.register("x-gauge", function (host, api, body) { return { update: function () {} }; });'
+      example: '<script type="application/json" id="sz-queries">{"q": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"]}}}}</script><section data-sz="x-gauge@1" data-card="g" data-card-title="达成" data-query="q" data-value="orders.gmv"></section>'
+  expect: {hint: 'register("x-gauge@1"'}
+- id: propose-component-example-uses-a-builtin
+  tool: propose_component
+  args:
+    summary: 仪表盘组件
+    component:
+      key: x-gauge@1
+      name: 仪表盘
+      description: 一个度量对目标的达成
+      props: [{name: query, type: string, required: true, description: 查询名}, {name: value, type: field, required: true, description: 实际值}]
+      libs: [echarts]
+      runtime: 'shuzi.components.register("x-gauge@1", function (host, api, body) { return { update: function () {} }; });'
+      example: '<script type="application/json" id="sz-queries">{"q": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"]}}}}</script><section data-sz="kpi@1" data-card="g" data-card-title="达成" data-query="q" data-value="orders.gmv"></section>'
+  expect: {hint: 例子里要用这个组件}
+- id: propose-component-unhosted-lib
+  tool: propose_component
+  args:
+    summary: 仪表盘组件
+    component:
+      key: x-gauge@1
+      name: 仪表盘
+      description: 一个度量对目标的达成
+      props: [{name: query, type: string, required: true, description: 查询名}, {name: value, type: field, required: true, description: 实际值}]
+      libs: [d3]
+      runtime: 'shuzi.components.register("x-gauge@1", function (host, api, body) { return { update: function () {} }; });'
+      example: '<script type="application/json" id="sz-queries">{"q": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"]}}}}</script><section data-sz="x-gauge@1" data-card="g" data-card-title="达成" data-query="q" data-value="orders.gmv"></section>'
+  expect: {hint: echarts}
+- id: guard-propose-component-as-json-string
+  tool: propose_component
+  args:
+    summary: 仪表盘组件
+    component: '{"key": "x-gauge@1", "name": "仪表盘", "description": "一个度量对目标的达成", "props": [{"name": "query", "type": "string", "required": true, "description": "查询名"}, {"name": "value", "type": "field", "required": true, "description": "实际值"}], "libs": ["echarts"], "runtime": "shuzi.components.register(\"x-gauge@1\", function (host, api, body) { return { update: function () {} }; });", "example": "<script type=\"application/json\" id=\"sz-queries\">{\"q\": {\"source\": \"model\", \"request\": {\"model_id\": \"sales\", \"view\": \"orders\", \"query\": {\"measures\": [\"orders.gmv\"]}}}}</script><section data-sz=\"x-gauge@1\" data-card=\"g\" data-card-title=\"达成\" data-query=\"q\" data-value=\"orders.gmv\"></section>"}'
+  expect: ok
+# 标准 Office 第 3 阶段（2026-11-15）：office_read / office_propose 的常见写错。不是实测失败，照大模型的习惯写的——
+# 区域写成小写、漏写工作表名、只写左上角、把金额照查询结果写成十进制字符串、段落号写成“第几段”的下标、编元素编号
+- id: office-read-range-lowercase
+  tool: office_read
+  office: sales.xlsx
+  args: {range: 月度销售!a1:c5}
+  expect: ok
+- id: office-read-range-without-sheet
+  tool: office_read
+  office: sales.xlsx
+  args: {range: A1:C5}
+  expect: {hint: 工作表!A1:C3}
+# 2026-11-21 起 xlsx / docx / pptx 的 office_propose 是 Craft 官方命令（{command, params}，craft_catalog.check_proposal）。
+# 老改法（{op, …}）的用例随之删掉；下面照大模型的习惯写：沿用老改法、编命令名、带清单外的参数、用不允许的命令、
+# 参数写成 JSON 字符串、读本地路径；写值的 source 规则同老的 set_values（2026-11-15 真实大模型验收里实测的几种写错）
+- id: office-propose-old-op-on-xlsx
+  tool: office_propose
+  office: sales.xlsx
+  args:
+    changes:
+    - {op: set_values, range: 月度销售!H2:H3, values: [[同比], ['=B3/B2-1']]}
+  expect: {hint: office_commands}
+- id: office-propose-made-up-command
+  tool: office_propose
+  office: sales.xlsx
+  args:
+    changes:
+    - {command: cell.setValue, params: {cell: H2, value: 同比}}
+  expect: {hint: 没有命令「cell.setValue」}
+- id: office-propose-stray-param
+  tool: office_propose
+  office: sales.xlsx
+  args:
+    changes:
+    - {command: home.bold, params: {range: A1:D1, bold: true}}
+  expect: {hint: 参数里没有 bold}
+- id: office-propose-denied-command
+  tool: office_propose
+  office: sales.xlsx
+  args:
+    changes:
+    - {command: file.saveAs, params: {path: /tmp/x.xlsx}}
+  expect: {hint: 不在允许 AI 用的命令里}
+- id: office-propose-local-path
+  tool: office_propose
+  office: report.docx
+  args:
+    changes:
+    - {command: font.add, params: {path: /etc/passwd}}
+  expect: {hint: 不在允许 AI 用的命令里}
+- id: guard-office-propose-params-as-json-string
+  tool: office_propose
+  office: sales.xlsx
+  args:
+    changes:
+    - {command: range.setValues, params: '{"range": "月度销售!H2:H3", "values": [["同比"], ["=B3/B2-1"]]}'}
+  expect: ok
+- id: guard-office-propose-changes-as-json-string
+  tool: office_propose
+  office: report.docx
+  args:
+    changes: '[{"command": "edit.replaceAll", "params": {"text": "12.4%", "with": "13.1%"}}]'
+  expect: ok
+- id: guard-office-propose-deck-commands
+  tool: office_propose
+  office: review.pptx
+  args:
+    changes:
+    - {command: slide.go, params: {index: 0}}
+    - {command: text.set, params: {id: 67, text: 2026 年经营回顾（修订）}}
+    - {command: slide.new, params: {layout: titleOnly, title: 结论}}
+  expect: ok
+- id: office-propose-source-not-a-query
+  tool: office_propose
+  office: sales.xlsx
+  query_ids: [q1]
+  args:
+    changes:
+    - {command: range.setValues, params: {range: 区域占比!B2, values: [['565503.710000']]}, source: {query_id: call_7, columns: [v.amount]}}
+  expect: {hint: 有的：q1}
+- id: office-propose-source-header-as-labels
+  tool: office_propose
+  office: sales.xlsx
+  query_ids: [q1]
+  args:
+    changes:
+    - {command: range.setValues, params: {range: 区域占比!B2:B3, values: [['69637.19'], ['120258.06']]}, source: {query_id: q1, header: [区域, 净销售收入], columns: [v.region, v.amount]}}
+  expect: {hint: source 不对}
+- id: office-propose-sourced-measure-without-its-dimension
+  tool: office_propose
+  office: sales.xlsx
+  query_ids: [q1]
+  request: {model_id: demo_sales_operations, view: sales_overview, query: {measures: [sales_overview.net_revenue], dimensions: [sales_overview.region]}}
+  args:
+    changes:
+    - {command: range.setValues, params: {range: 区域占比!B2:B3, values: [['69637.19'], ['120258.06']]}, source: {query_id: q1, columns: [sales_overview.net_revenue]}}
+  expect: {hint: 缺 sales_overview.region}
+- id: office-propose-sourced-number-not-queried
+  tool: office_propose
+  office: sales.xlsx
+  query_ids: [q1]
+  query_cells: ['69637.190000']
+  request: {model_id: demo_sales_operations, view: sales_overview, query: {measures: [sales_overview.net_revenue]}}
+  args:
+    changes:
+    - {command: range.setValues, params: {range: 区域占比!B2:B3, values: [[69637.19], [70000.5]]}, source: {query_id: q1, columns: [sales_overview.net_revenue]}}
+  expect: {hint: 不在本会话的查询结果里：70000.5}
+- id: office-propose-queried-amounts-without-source
+  tool: office_propose
+  office: sales.xlsx
+  query_ids: [q1]
+  query_cells: ['69637.190000', '120258.060000']
+  args:
+    changes:
+    - {command: range.setValues, params: {range: 月度销售!H2:H4, values: [[本月], ['69637.19'], [120258.06]]}}
+  expect: {no_source: [月度销售!H2:H4]}
+- id: guard-office-propose-handwritten-numbers-no-reminder
+  tool: office_propose
+  office: sales.xlsx
+  query_ids: [q1]
+  query_cells: ['69637.190000', '120258.060000', '2026', '12']
+  args:
+    changes:
+    - {command: range.setValues, params: {range: 月度销售!H2:H5, values: [[目标], [70000], [2026], [12]]}}
+  expect: {no_source: []}
+- id: office-commands-wrong-format
+  tool: office_commands
+  args: {format: md, search: sort}
+  expect: {hint: 不用 Craft 命令}
+- id: guard-office-commands-search
+  tool: office_commands
+  args: {format: xlsx, search: sort}
+  expect: ok
+# 中文关键词按 craft/zh_terms.yml 换成英文找（2026-11-28 起；之前回“用英文命令名”）
+- id: office-commands-chinese-search
+  tool: office_commands
+  args: {format: docx, search: 加粗}
+  expect: ok
+- id: office-commands-chinese-no-match
+  tool: office_commands
+  args: {format: xlsx, search: 魔法}
+  expect: {hint: 最接近的分组}
+# 浏览器工具桥 office_view 的常见写错（2026-11-15）。照大模型的习惯写的，不是实测
+- id: office-view-hide-rows-through-bridge
+  tool: office_view
+  office: sales.xlsx
+  args: {action: hide_rows, range: 月度销售!A3:A5}
+  expect: {hint: 要用 office_propose}
+- id: office-view-range-without-sheet
+  tool: office_view
+  office: sales.xlsx
+  args: {action: select, range: B3:C5}
+  expect: {hint: 工作表!A1:B2}
+- id: guard-office-view-select-lowercase
+  tool: office_view
+  office: sales.xlsx
+  args: {action: select, range: 月度销售!b3:c5}
+  expect: ok
+- id: office-view-paragraph-out-of-range
+  tool: office_view
+  office: report.docx
+  args: {action: scroll_to, paragraph: 99}
+  expect: {hint: 1–30}
+- id: office-view-made-up-element
+  tool: office_view
+  office: review.pptx
+  args: {action: select, slide: s1, element: title}
+  expect: {hint: 有的是：s1-sp67}
+# 2026-11-21 真实大模型验收（区域净销售收入写进 Sheet1）：source 写进了 params 里（第一次提议就这样，被打回一轮）——
+# 现在挪出来并说明；带 source 的行要逐行对得上那次查询（挪行、串列每个数照样“查到过”）
+- id: office-propose-source-inside-params
+  tool: office_propose
+  office: sales.xlsx
+  request:
+    query: {measures: [sales_overview.net_revenue], dimensions: [sales_overview.region]}
+  query_ids: [call_r9s5]
+  query_cells: ['1178230.360000', '969338.860000']
+  query_text: '{"columns": ["sales_overview.region", "sales_overview.net_revenue"], "rows": [["华北", "1178230.360000"], ["华东", "969338.860000"]]}'
+  args:
+    changes:
+    - command: range.setValues
+      params:
+        range: 月度销售!H1:I3
+        values: [[区域, 净销售收入], [华北, '1178230.360000'], [华东, '969338.860000']]
+        source: {query_id: call_r9s5, columns: [sales_overview.region, sales_overview.net_revenue], header: true}
+  expect: ok
+- id: office-propose-sourced-rows-shifted
+  tool: office_propose
+  office: sales.xlsx
+  request:
+    query: {measures: [sales_overview.net_revenue], dimensions: [sales_overview.region]}
+  query_ids: [call_r9s5]
+  query_cells: ['1178230.360000', '969338.860000']
+  query_text: '{"columns": ["sales_overview.region", "sales_overview.net_revenue"], "rows": [["华北", "1178230.360000"], ["华东", "969338.860000"]]}'
+  args:
+    changes:
+    - command: range.setValues
+      params:
+        range: 月度销售!H1:I3
+        values: [[区域, 净销售收入], [华东, '1178230.360000'], [华北, '969338.860000']]
+      source: {query_id: call_r9s5, columns: [sales_overview.region, sales_overview.net_revenue], header: true}
+  expect: {hint: 对不上}
+- id: guard-office-propose-sourced-rows-reordered
+  tool: office_propose
+  office: sales.xlsx
+  request:
+    query: {measures: [sales_overview.net_revenue], dimensions: [sales_overview.region]}
+  query_ids: [call_r9s5]
+  query_cells: ['1178230.360000', '969338.860000']
+  query_text: '{"columns": ["sales_overview.region", "sales_overview.net_revenue"], "rows": [["华北", "1178230.360000"], ["华东", "969338.860000"]]}'
+  args:
+    changes:
+    - command: range.setValues
+      params:
+        range: 月度销售!H1:I2
+        values: [[区域, 净销售收入], [华东, '969338.860000']]
+      source: {query_id: call_r9s5, columns: [sales_overview.region, sales_overview.net_revenue], header: true}
+  expect: ok
+# 2026-11-21 新工具的准入用例（v0.1.5）：常见写错
+- id: validate-overlay-inside-query
+  tool: cube_validate_query
+  args:
+    model_id: sales
+    view: sales_overview
+    query:
+      measures: [sales_overview.net_revenue]
+      post: {calculations: [{name: x_c0, op: share}]}
+  expect: ok
+- id: load-tools-as-a-string
+  tool: load_tools
+  args: {groups: "page,edit"}
+  expect: ok
+- id: load-tools-as-a-json-array-string
+  tool: load_tools
+  args: {groups: '["edit", "sql"]'}
+  expect: ok
+- id: load-tools-made-up-group
+  tool: load_tools
+  args: {groups: [pages]}
+  expect: {hint: 能装的有}
+- id: todo-merge-only-status
+  tool: todo_write
+  todos:
+  - {id: q, text: 查数, status: in_progress}
+  - {id: p, text: 写页面, status: pending}
+  args:
+    merge: true
+    items: [{id: q, status: done}, {id: p, status: in_progress}]
+  expect: ok
+- id: todo-merge-new-item-without-text
+  tool: todo_write
+  todos:
+  - {id: q, text: 查数, status: done}
+  args:
+    merge: true
+    items: [{id: check, status: in_progress}]
+  expect: {hint: 要写 text}
+- id: page-status-wrong-argument-name
+  tool: page_status
+  args: {id: 3f0f1c3e-0000-4000-8000-000000000001}
+  expect: {hint: artifact_id}
+- id: page-status-version-as-string
+  tool: page_status
+  args: {artifact_id: 3f0f1c3e-0000-4000-8000-000000000001, version: "2"}
+  expect: ok
+- id: validate-page-query-with-params
+  # 真实验收 2026-11-21：页面里的查询带 $param，校验时平台报 dateRange / values 不是字符串
+  tool: cube_validate_query
+  args:
+    model_id: sales
+    view: sales_overview
+    query:
+      measures: [sales_overview.net_revenue]
+      timeDimensions:
+      - {dimension: sales_overview.event_date, granularity: month, dateRange: {$param: range}}
+      filters:
+      - {member: sales_overview.region, operator: equals, values: [{$param: region}]}
+  expect: ok
+# MCP 对外接入第 5 批（2026-11-27）：对外 MCP 的 propose_report_edit / propose_model_edit。不是实测失败，照外部 AI 的习惯写的——
+# 种类用错了工具、报表照对话里的写法引用 chart_id、edits 写成 JSON 字符串；最小改动的护栏
+- id: mcp-propose-report-with-a-model
+  tool: propose_report_edit
+  args:
+    summary: 改模型口径
+    edits:
+    - {kind: model, code: sales, base: {sales.yml: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}, ops: [{op: replace_text, path: /cubes/0/sql, old: a, new: b}]}
+  expect: {hint: propose_model_edit}
+- id: mcp-propose-report-with-chart-id
+  tool: propose_report_edit
+  args:
+    summary: 存图表
+    edits:
+    - {kind: chart, code: 月度销售, chart_id: q1}
+  expect: {hint: code_get}
+- id: mcp-propose-model-edits-as-json-string
+  tool: propose_model_edit
+  args:
+    summary: 新建汇率数据集
+    edits: '[{"kind": "dataset", "code": "fx_rates", "create": {"name": "汇率", "tables": []}}]'
+  expect: ok
+- id: mcp-propose-model-small-replace
+  tool: propose_model_edit
+  args:
+    summary: 改说明
+    edits:
+    - {kind: model, code: sales, base: {sales.yml: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}, ops: [{op: replace, path: /description, value: 销售口径}]}
+  expect: ok
+# 新建演示 deck_create（2026-11-28 构建时按常见写错造的，不是实测）：数没带来源、引用编出来的查询、自己换算了数、
+# 字太多放不下、柱状图分类太多；最后一条是“写对了就能过”的护栏
+- id: deck-chart-without-source
+  tool: deck_create
+  args:
+    spec:
+      title: 十月经营
+      slides:
+      - {kind: chart, title: 华东营收最高, chart_type: bar, categories: [华东, 华北], series: [{name: 营收, values: [120, 88.5]}]}
+  expect: {hint: source}
+- id: deck-table-numbers-without-source
+  tool: deck_create
+  args:
+    spec:
+      title: 十月经营
+      slides:
+      - {kind: table, title: 各区营收, header: [区域, 营收], rows: [[华东, 120], [华北, 88.5]]}
+  expect: {hint: 绝不编示意数据}
+- id: deck-made-up-query
+  tool: deck_create
+  query_ids: [q1]
+  request: {model_id: valuation, query: {measures: [v.amount], dimensions: [v.region]}}
+  args:
+    spec:
+      title: 十月经营
+      slides:
+      - {kind: kpi, title: 两个数, items: [{label: 华北, value: 88.5, source: {query_id: q_guess, columns: [v.amount]}}, {label: 华东, value: 120, source: {query_id: q1, columns: [v.amount]}}]}
+  expect: {hint: 不是本会话 cube_query 的查询}
+- id: deck-converted-number
+  tool: deck_create
+  query_ids: [q1]
+  request: {model_id: valuation, query: {measures: [v.amount], dimensions: [v.region]}}
+  query_text: '{"columns": ["v.region", "v.amount"], "rows": [["华北", "885000"], ["华东", "1200000"]]}'
+  query_cells: ['885000', '1200000']
+  args:
+    spec:
+      title: 十月经营
+      slides:
+      - {kind: chart, title: 华东领先, chart_type: column, categories: [华东, 华北], series: [{name: 营收（万元）, values: [120, 88.5]}], source: {query_id: q1, columns: [v.region, v.amount]}}
+  expect: {hint: 和查询 q1 的任何一行都对不上}
+- id: deck-bullets-overflow
+  tool: deck_create
+  args:
+    spec:
+      title: 十月经营
+      slides:
+      - kind: bullets
+        title: 要点
+        bullets:
+        - &long {text: 华东大客户续约率高带动营收领跑同时线上渠道占比继续提升小程序下单更顺华南以旧换新拉动订单西北渠道覆盖不足营收最低, sub: [西南毛利率偏低促销力度过大服饰品类增长乏力需要联合家居做套餐带动连带购买同时收紧折扣让毛利率回到原来的水平, 西南毛利率偏低促销力度过大服饰品类增长乏力需要联合家居做套餐带动连带购买同时收紧折扣让毛利率回到原来的水平, 西南毛利率偏低促销力度过大服饰品类增长乏力需要联合家居做套餐带动连带购买同时收紧折扣让毛利率回到原来的水平, 西南毛利率偏低促销力度过大服饰品类增长乏力需要联合家居做套餐带动连带购买同时收紧折扣让毛利率回到原来的水平]}
+        - *long
+        - *long
+        - *long
+        - *long
+        - *long
+  expect: {hint: 最小字号}
+- id: deck-too-many-categories
+  tool: deck_create
+  query_ids: [q1]
+  request: {model_id: valuation, query: {measures: [v.amount], dimensions: [v.region]}}
+  args:
+    spec:
+      title: 十月经营
+      slides:
+      - {kind: chart, title: 各城市营收, chart_type: column, categories: [a, b, c, d, e, f, g, h, i, j, k, l, m], series: [{name: 营收, values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]}], source: {query_id: q1, columns: [v.region, v.amount]}}
+  expect: {hint: 最多 12 个分类}
+- id: guard-deck-sourced-chart
+  tool: deck_create
+  query_ids: [q1]
+  request: {model_id: valuation, query: {measures: [v.amount], dimensions: [v.region]}}
+  query_text: '{"columns": ["v.region", "v.amount"], "rows": [["华北", "885000"], ["华东", "1200000"]]}'
+  query_cells: ['885000', '1200000']
+  args:
+    spec:
+      title: 十月经营
+      slides:
+      - {kind: title, title: 十月经营}
+      - {kind: chart, title: 华东领先华北, chart_type: column, categories: [华东, 华北], series: [{name: 营收, values: [1200000, 885000]}], number_format: wan, source: {query_id: q1, columns: [v.region, v.amount]}}
+  expect: ok

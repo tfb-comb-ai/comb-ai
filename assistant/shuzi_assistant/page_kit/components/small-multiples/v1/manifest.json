@@ -1,0 +1,89 @@
+{
+  "id": "small-multiples",
+  "name": "分面小多图",
+  "description": "同一个指标按某个维度拆成一排小图（每个区域一张趋势），方便并排比形状。查询按“分面维度 + 横轴维度”分组；最多画十二张",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      1,
+      1
+    ],
+    "time": true,
+    "dimensions": [
+      1,
+      2
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "facet",
+      "type": "field",
+      "required": true,
+      "label": "分面",
+      "description": "按它拆成一张张小图的维度"
+    },
+    {
+      "name": "x",
+      "type": "field",
+      "required": true,
+      "label": "横轴",
+      "description": "每张小图的横轴（时间维度或普通维度）"
+    },
+    {
+      "name": "y",
+      "type": "field",
+      "required": true,
+      "label": "度量",
+      "description": "画的度量"
+    },
+    {
+      "name": "kind",
+      "type": "enum",
+      "enum": [
+        "line",
+        "bar"
+      ],
+      "default": "line",
+      "label": "图形",
+      "description": "折线还是柱子"
+    },
+    {
+      "name": "columns",
+      "type": "number",
+      "default": 3,
+      "label": "每行几张",
+      "description": "1–6",
+      "min": 1,
+      "max": 6,
+      "step": 1
+    },
+    {
+      "name": "cell-height",
+      "type": "number",
+      "default": 170,
+      "label": "每张的高度",
+      "description": "每张小图的高度（像素），120–320",
+      "min": 120,
+      "max": 320,
+      "step": 1
+    },
+    {
+      "name": "shared-axis",
+      "type": "boolean",
+      "default": true,
+      "label": "共用纵轴",
+      "description": "各张用同一个纵轴范围（能比大小）；关掉就各用各的（只比形状）"
+    }
+  ]
+}

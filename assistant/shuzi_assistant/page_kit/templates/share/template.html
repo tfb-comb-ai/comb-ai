@@ -1,0 +1,28 @@
+<!-- 把 MODEL_ID / VIEW / VIEW.度量 / VIEW.维度 / VIEW.时间 换成 cube_get_metadata 里的真实名字；日期范围写绝对日期 -->
+<section class="sz-card sz-col-4" data-card="share" data-card-title="占比标题">
+  <div class="sz-card-head"><h3 class="sz-card-title">占比标题</h3><span class="sz-card-sub">口径或时间范围</span></div>
+  <div class="sz-chart" data-chart></div>
+  <script>
+  (async function () {
+    var el = document.querySelector('[data-card="share"] [data-chart]');
+    try {
+      var M = "VIEW.度量";
+      var D = "VIEW.维度";
+      var res = await shuzi.query({ model_id: "MODEL_ID", view: "VIEW", query: { measures: [M], dimensions: [D], order: [[M, "desc"]], limit: 50 } }, { card: "share" });
+      var rows = res.data.map(function (r) { return { name: r[D], value: Number(r[M]) }; });
+      if (!rows.length) { el.className = "sz-empty"; el.textContent = "这个范围内没有数据"; return; }
+      var top = rows.slice(0, 6);
+      var rest = rows.slice(6).reduce(function (sum, r) { return sum + r.value; }, 0);
+      if (rest > 0) top.push({ name: "其他", value: rest });
+      shuzi.chart(el).setOption({
+        tooltip: { trigger: "item", formatter: function (p) { return p.name + "<br>" + shuzi.format.amount(String(p.value), 2) + "（" + p.percent + "%）"; } },
+        legend: { bottom: 0 },
+        series: [{ type: "pie", radius: ["48%", "72%"], center: ["50%", "44%"], label: { show: false }, data: top }]
+      });
+    } catch (error) {
+      el.className = "sz-error";
+      el.textContent = error.message;
+    }
+  })();
+  </script>
+</section>

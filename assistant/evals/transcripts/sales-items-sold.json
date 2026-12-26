@@ -1,0 +1,17 @@
+{
+  "case_id": "sales-items-sold",
+  "final_text": "售出件数为 10972。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.items_sold"
+        ],
+        "dimensions": []
+      }
+    }
+  ],
+  "asked_user": false
+}

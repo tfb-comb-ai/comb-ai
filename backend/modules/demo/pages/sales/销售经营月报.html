@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN" data-style="business-blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>销售经营月报</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_regions": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.order_count"
+        ],
+        "dimensions": [
+          "sales_overview.region"
+        ],
+        "order": [
+          [
+            "sales_overview.region",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_monthly": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.net_revenue",
+          "sales_overview.gross_profit",
+          "sales_overview.gross_margin",
+          "sales_overview.order_count"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "sales_overview.event_date",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "sales_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "sales_overview.event_date",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_category": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.net_revenue"
+        ],
+        "dimensions": [
+          "sales_overview.category"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "sales_overview.event_date",
+            "dateRange": {
+              "$param": "month"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "sales_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "sales_overview.net_revenue",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_stores": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.net_revenue",
+          "sales_overview.gross_margin",
+          "sales_overview.order_count"
+        ],
+        "dimensions": [
+          "sales_overview.store_name",
+          "sales_overview.channel"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "sales_overview.event_date",
+            "dateRange": {
+              "$param": "month"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "sales_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "sales_overview.net_revenue",
+            "desc"
+          ]
+        ],
+        "limit": 10
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">销售经营月报</h1><div class="sz-subtitle">数据截至 {{最新月}} · 指标卡是区间里最后一个月、较上月；品类与门店看止月 · 口径来自语义模型「演示 · 商品销售与退款」，按你的数据权限显示</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="月份" data-label="月份" data-param="period" data-precision="month" data-range="{{最新月-11}}~{{最新月}}" data-min="{{最新月-11}}" data-max="{{最新月}}" data-presets="none" data-end-param="month"></section>
+    <section data-sz="filter@1" data-card="f_region" data-card-title="区域" data-label="区域" data-param="region" data-mode="chips" data-query="q_regions" data-field="sales_overview.region"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_revenue" data-card-title="当月净销售收入" data-query="q_monthly" data-x="sales_overview.event_date" data-y="sales_overview.net_revenue" data-units="wan" data-unit="元" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_profit" data-card-title="当月销售毛利" data-query="q_monthly" data-x="sales_overview.event_date" data-y="sales_overview.gross_profit" data-units="wan" data-unit="元" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_margin" data-card-title="当月毛利率" data-query="q_monthly" data-x="sales_overview.event_date" data-y="sales_overview.gross_margin" data-format="percent" data-kind="line" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_orders" data-card-title="当月成交订单" data-query="q_monthly" data-x="sales_overview.event_date" data-y="sales_overview.order_count" data-format="number" data-unit="单" data-kind="bar" data-compare-label="较上月"></section>
+    <section class="sz-col-8" data-sz="combo@1" data-card="c_trend" data-card-title="各月收入、毛利与毛利率" data-query="q_monthly" data-x="sales_overview.event_date" data-bars="sales_overview.net_revenue,sales_overview.gross_profit" data-lines="sales_overview.gross_margin" data-units="wan" data-y-title="元"></section>
+    <section class="sz-col-4" data-sz="donut@1" data-card="d_category" data-card-title="当月品类收入结构" data-query="q_category" data-name="sales_overview.category" data-value="sales_overview.net_revenue" data-units="wan"></section>
+    <section class="sz-col-12" data-sz="table@1" data-card="t_stores" data-card-title="当月门店收入排行" data-query="q_stores" data-columns="sales_overview.store_name,sales_overview.channel,sales_overview.net_revenue,sales_overview.gross_margin,sales_overview.order_count" data-rank="true" data-percents="sales_overview.gross_margin" data-integers="sales_overview.order_count" data-badges="sales_overview.channel" data-page-size="10"></section>
+  </div>
+</main>
+</body>
+</html>

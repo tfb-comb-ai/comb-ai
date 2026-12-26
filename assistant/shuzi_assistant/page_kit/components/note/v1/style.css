@@ -1,0 +1,4 @@
+
+.sz-note[data-tone="accent"]{border-color:transparent;background:linear-gradient(160deg,var(--sz-accent),color-mix(in srgb,var(--sz-accent) 78%,var(--sz-text)));color:var(--sz-surface)}
+.sz-note[data-tone="accent"] .sz-note-title{color:inherit;font-size:16px}
+.sz-note[data-tone="accent"] .sz-note-text{color:inherit;opacity:.88}

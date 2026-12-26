@@ -1,0 +1,2 @@
+<script type="application/json" id="sz-queries">{"q_cross": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv"], "dimensions": ["orders.region"], "timeDimensions": [{"dimension": "orders.day", "granularity": "month", "dateRange": "last 6 months"}], "limit": 500}}}}</script>
+<section class="sz-col-12" data-sz="pivot@1" data-card="cross" data-card-title="各区域每月销售额" data-query="q_cross" data-rows="orders.region" data-column="orders.day" data-value="orders.gmv" data-units="wan" data-heat="true" data-totals="true"></section>

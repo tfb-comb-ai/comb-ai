@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN" data-style="business-blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>经营与预算月报</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_companies": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_finance_statements",
+      "view": "finance_profit_overview",
+      "query": {
+        "measures": [
+          "finance_profit_overview.revenue_total"
+        ],
+        "dimensions": [
+          "finance_profit_overview.company_name"
+        ],
+        "order": [
+          [
+            "finance_profit_overview.company_name",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_monthly": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_finance_statements",
+      "view": "finance_profit_overview",
+      "query": {
+        "measures": [
+          "finance_profit_overview.revenue_total",
+          "finance_profit_overview.budget_revenue",
+          "finance_profit_overview.net_profit",
+          "finance_profit_overview.budget_achievement",
+          "finance_profit_overview.profit_margin"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "finance_profit_overview.report_date",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "finance_profit_overview.company_name",
+            "operator": "equals",
+            "values": {
+              "$param": "company"
+            }
+          }
+        ],
+        "order": [
+          [
+            "finance_profit_overview.report_date",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_company_month": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_finance_statements",
+      "view": "finance_profit_overview",
+      "query": {
+        "measures": [
+          "finance_profit_overview.revenue_total",
+          "finance_profit_overview.budget_revenue",
+          "finance_profit_overview.budget_achievement",
+          "finance_profit_overview.net_profit",
+          "finance_profit_overview.profit_margin"
+        ],
+        "dimensions": [
+          "finance_profit_overview.company_name",
+          "finance_profit_overview.industry"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "finance_profit_overview.report_date",
+            "dateRange": {
+              "$param": "month"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "finance_profit_overview.company_name",
+            "operator": "equals",
+            "values": {
+              "$param": "company"
+            }
+          }
+        ],
+        "order": [
+          [
+            "finance_profit_overview.revenue_total",
+            "desc"
+          ]
+        ]
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">经营与预算月报</h1><div class="sz-subtitle">数据截至 {{最新月}} · 实际与预算同一张损益表、同一套科目口径，按你能看的公司汇总 · 指标卡是区间最后一个月，公司对比看止月</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="月份" data-label="月份" data-param="period" data-precision="month" data-range="{{最新月-11}}~{{最新月}}" data-min="{{最新月-11}}" data-max="{{最新月}}" data-presets="none" data-end-param="month"></section>
+    <section data-sz="filter@1" data-card="f_company" data-card-title="公司" data-label="公司" data-param="company" data-mode="chips" data-query="q_companies" data-field="finance_profit_overview.company_name"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_revenue" data-card-title="当月营业收入" data-query="q_monthly" data-x="finance_profit_overview.report_date" data-y="finance_profit_overview.revenue_total" data-units="wan" data-unit="元" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_profit" data-card-title="当月净利润" data-query="q_monthly" data-x="finance_profit_overview.report_date" data-y="finance_profit_overview.net_profit" data-units="wan" data-unit="元" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_achievement" data-card-title="当月收入预算达成率" data-query="q_monthly" data-x="finance_profit_overview.report_date" data-y="finance_profit_overview.budget_achievement" data-format="percent" data-kind="line" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_margin" data-card-title="当月净利率" data-query="q_monthly" data-x="finance_profit_overview.report_date" data-y="finance_profit_overview.profit_margin" data-format="percent" data-kind="line" data-compare-label="较上月"></section>
+    <section class="sz-col-12" data-sz="combo@1" data-card="c_budget" data-card-title="各月收入：实际、预算与达成率" data-query="q_monthly" data-x="finance_profit_overview.report_date" data-bars="finance_profit_overview.revenue_total,finance_profit_overview.budget_revenue" data-lines="finance_profit_overview.budget_achievement" data-units="wan" data-y-title="元"></section>
+    <section class="sz-col-5" data-sz="bullet@1" data-card="b_company" data-card-title="当月各公司收入：实际与预算" data-query="q_company_month" data-name="finance_profit_overview.company_name" data-value="finance_profit_overview.revenue_total" data-target="finance_profit_overview.budget_revenue" data-units="wan"></section>
+    <section class="sz-col-7" data-sz="table@1" data-card="t_company" data-card-title="当月公司经营表现" data-query="q_company_month" data-columns="finance_profit_overview.company_name,finance_profit_overview.revenue_total,finance_profit_overview.budget_achievement,finance_profit_overview.net_profit,finance_profit_overview.profit_margin" data-percents="finance_profit_overview.budget_achievement,finance_profit_overview.profit_margin" data-page-size="10"></section>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,51 @@
+{
+  "id": "sankey",
+  "name": "流向桑基图",
+  "description": "从哪里流到哪里、流了多少（渠道 → 品类，上一步 → 下一步）。查询每条“来源 → 去向”一行、一个非负度量；流向不能绕回来（A→B→A 画不了）",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      1,
+      1
+    ],
+    "time": false,
+    "dimensions": [
+      2,
+      2
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "source",
+      "type": "field",
+      "required": true,
+      "label": "来源",
+      "description": "从哪里来（维度）"
+    },
+    {
+      "name": "target",
+      "type": "field",
+      "required": true,
+      "label": "去向",
+      "description": "到哪里去（维度）"
+    },
+    {
+      "name": "value",
+      "type": "field",
+      "required": true,
+      "label": "流量",
+      "description": "流了多少（非负度量）"
+    }
+  ]
+}

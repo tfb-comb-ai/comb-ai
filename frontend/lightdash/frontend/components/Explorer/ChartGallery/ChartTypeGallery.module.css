@@ -1,0 +1,235 @@
+.root {
+    height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+
+
+.scrollArea {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-right: -8px;
+}
+
+.scrollContent {
+    min-width: 0;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: var(--mantine-spacing-xs);
+}
+
+.cardWrapper {
+    position: relative;
+    display: grid;
+    min-width: 0;
+}
+
+
+.cardMoreActions {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 100ms ease-out;
+}
+
+.cardWrapper:hover .cardMoreActions:not(:disabled),
+.cardWrapper:has(:focus-visible) .cardMoreActions,
+.cardWrapper[data-menu-open='true'] .cardMoreActions {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.cardWrapper .cardMoreActions {
+    color: var(--mantine-color-text);
+}
+
+.cardMoreActions {
+    position: absolute;
+    top: calc(var(--mantine-spacing-xs) / 2);
+    right: calc(var(--mantine-spacing-xs) / 2);
+    z-index: 2;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--mantine-spacing-xs);
+    padding: var(--mantine-spacing-sm) var(--mantine-spacing-xs);
+    border: 1px solid var(--mantine-color-default-border);
+    background: var(--mantine-color-body);
+    text-align: center;
+    border-radius: var(--mantine-radius-md);
+
+
+    overflow-wrap: anywhere;
+    min-width: 0;
+    transition:
+        transform 120ms cubic-bezier(0.23, 1, 0.32, 1),
+        background-color 120ms ease,
+        box-shadow 120ms ease;
+}
+
+.card:hover:not(:disabled):not([data-selected='true']),
+.cardWrapper:hover .card:not(:disabled):not([data-selected='true']) {
+    border-color: var(--mantine-color-ldGray-3);
+    background: var(--mantine-color-default-hover);
+}
+
+
+
+
+
+.card[data-selected='true'] {
+    border-color: light-dark(
+        var(--mantine-color-blue-6),
+        var(--mantine-color-blue-5)
+    );
+    background: light-dark(
+        var(--mantine-color-blue-0),
+        color-mix(
+            in srgb,
+            var(--mantine-color-blue-9) 30%,
+            var(--mantine-color-body)
+        )
+    );
+    box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+
+
+.installedBadge {
+    position: absolute;
+    top: calc(var(--mantine-spacing-xs) / 2);
+    right: calc(var(--mantine-spacing-xs) / 2);
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    color: light-dark(
+        var(--mantine-color-violet-6),
+        var(--mantine-color-violet-4)
+    );
+}
+
+
+
+.cardWrapper:has(.card[data-selected='true']) .installedBadge {
+    color: light-dark(var(--mantine-color-blue-7), var(--mantine-color-blue-4));
+}
+
+
+.createCard {
+    border-style: dashed;
+    background: transparent;
+    color: var(--mantine-color-ldGray-7);
+}
+
+
+
+.moreCard {
+    color: var(--mantine-color-ldGray-7);
+}
+
+.card:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+.cardIcon {
+    display: grid;
+    place-items: center;
+    height: 32px;
+    flex: 0 0 32px;
+    transition: opacity 100ms ease-out;
+}
+
+.cardLabel {
+    min-height: 2lh;
+}
+
+.cardLabelSlot {
+    width: 100%;
+    min-height: calc(var(--mantine-font-size-xs) * 1.2 * 2);
+}
+
+
+.cardWrapper .cardConfigureAction {
+    position: absolute;
+    left: 50%;
+    bottom: 5px;
+    z-index: 1;
+    height: 18px;
+    transform: translateX(-50%);
+}
+
+.cardWrapper .cardConfigureAction:active:not(:disabled) {
+    transform: translateX(-50%) scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card,
+    .cardConfigureAction,
+    .cardMoreActions,
+    .cardIcon {
+        transition: none;
+    }
+
+    .card:active:not(:disabled) {
+        transform: none;
+    }
+}
+
+.card:disabled {
+    opacity: 0.5;
+}
+
+
+@media (hover: none) {
+    .cardMoreActions:not(:disabled) {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+
+
+.card .icon {
+    color: var(--mantine-color-ldGray-7);
+}
+
+.card[data-selected='true'] .icon {
+    color: light-dark(var(--mantine-color-blue-7), var(--mantine-color-blue-4));
+}
+
+.thumbnail {
+    display: grid;
+    width: 86px;
+    height: 54px;
+    flex: 0 0 86px;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid
+        light-dark(var(--mantine-color-ldGray-3), var(--mantine-color-ldDark-5));
+    border-radius: var(--mantine-radius-sm);
+    background: light-dark(
+        var(--mantine-color-ldGray-0),
+        var(--mantine-color-ldDark-3)
+    );
+    color: var(--mantine-color-ldGray-7);
+}
+
+.thumbnail[data-small='true'] {
+    width: 46px;
+    height: 30px;
+    flex: 0 0 46px;
+}
+
+.icon {
+    flex: 0 0 auto;
+}
+
+.icon[data-rotated='true'] {
+    rotate: 90deg;
+}

@@ -1,0 +1,3 @@
+<script type="application/json" id="sz-queries">{"q_spread": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.amount_min", "orders.amount_p25", "orders.amount_p50", "orders.amount_p75", "orders.amount_max"], "dimensions": ["orders.region"], "limit": 20}}}}</script>
+<section class="sz-col-6" data-sz="boxplot@1" data-card="spread" data-card-title="各区域订单金额分布" data-query="q_spread" data-name="orders.region" data-min="orders.amount_min" data-q1="orders.amount_p25" data-median="orders.amount_p50" data-q3="orders.amount_p75" data-max="orders.amount_max"></section>
+<!-- 查询返回每个样本一行时（结果完整才算分位数）：data-name="orders.region" data-value="orders.amount"，不写那五个 -->

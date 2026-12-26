@@ -1,0 +1,30 @@
+.next
+out
+node_modules
+lib/contracts.gen.ts
+lib/node-defaults.gen.ts
+lib/date-table.gen.ts
+lib/mcp-tools.gen.json
+lib/craft-versions.gen.ts
+lib/contracts.schema.json
+lib/assistant.gen.ts
+lib/assistant.schema.json
+lib/dify-blocks.gen.ts
+vendor
+lightdash/common
+lightdash/formula
+lightdash/frontend
+# 同步工具按 upstream.json 的 backendFiles 原样搬来的上游文件（改名跟随用的 rename.ts），同 common / frontend 不格式化
+lightdash/backend
+lightdash/VENDOR-MANIFEST.json
+# Next 16 每次启动 dev 都会把它规范化重写（数组展开），和 prettier 互相打架
+tsconfig.json
+app/color-schemes.css
+lib/color-schemes.gen.ts
+
+# PEV2 离线页面的构建产物（npm run vendor:pev2），压缩过的 js / css，不格式化
+public/vendor/
+public/page-kit
+public/page-libs
+# 区域地图内置底图（Natural Earth 生成的压缩 GeoJSON），格式化后体积翻几倍
+public/geojson

@@ -1,0 +1,52 @@
+{
+  "id": "donut",
+  "name": "环形占比图",
+  "description": "各类别占合计的比例，中间显示合计。查询每个类别一行、数值非负；类别多于七八个时先在查询里只取前几名",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      1,
+      1
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "name",
+      "type": "field",
+      "required": true,
+      "label": "类别",
+      "description": "维度"
+    },
+    {
+      "name": "value",
+      "type": "field",
+      "required": true,
+      "label": "数值",
+      "description": "度量"
+    },
+    {
+      "name": "total-label",
+      "type": "string",
+      "default": "合计",
+      "label": "中间的小字",
+      "description": "合计下面那一行",
+      "maxLength": 20
+    }
+  ]
+}

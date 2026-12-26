@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN" data-style="dark-board">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>能耗与碳排</title>
+<script src="/page-libs/echarts@5.6.0/echarts.min.js"></script>
+<script type="application/json" id="sz-queries">
+{
+  "q_regions": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_esg_energy",
+      "view": "energy_overview",
+      "query": {
+        "measures": [
+          "energy_overview.electricity_total"
+        ],
+        "dimensions": [
+          "energy_overview.region"
+        ],
+        "order": [
+          [
+            "energy_overview.region",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_monthly": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_esg_energy",
+      "view": "energy_overview",
+      "query": {
+        "measures": [
+          "energy_overview.electricity_total",
+          "energy_overview.carbon_total"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "energy_overview.month_end",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "energy_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "energy_overview.month_end",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_totals": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_esg_energy",
+      "view": "energy_overview",
+      "query": {
+        "measures": [
+          "energy_overview.energy_intensity",
+          "energy_overview.carbon_intensity"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "energy_overview.month_end",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "energy_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "q_two_years": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_esg_energy",
+      "view": "energy_overview",
+      "query": {
+        "measures": [
+          "energy_overview.electricity_total"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "energy_overview.month_end",
+            "granularity": "month"
+          }
+        ],
+        "filters": [
+          {
+            "member": "energy_overview.year",
+            "operator": "equals",
+            "values": [
+              "{{最新年-1}}",
+              "{{最新年}}"
+            ]
+          }
+        ],
+        "order": [
+          [
+            "energy_overview.month_end",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_by_region": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_esg_energy",
+      "view": "energy_overview",
+      "query": {
+        "measures": [
+          "energy_overview.carbon_intensity",
+          "energy_overview.energy_intensity"
+        ],
+        "dimensions": [
+          "energy_overview.region"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "energy_overview.month_end",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "order": [
+          [
+            "energy_overview.carbon_intensity",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_parks": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_esg_energy",
+      "view": "energy_overview",
+      "query": {
+        "measures": [
+          "energy_overview.electricity_total",
+          "energy_overview.carbon_total",
+          "energy_overview.energy_intensity",
+          "energy_overview.green_share"
+        ],
+        "dimensions": [
+          "energy_overview.park_name",
+          "energy_overview.region",
+          "energy_overview.park_type"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "energy_overview.month_end",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "energy_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "energy_overview.electricity_total",
+            "desc"
+          ]
+        ],
+        "limit": 10
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">能耗与碳排</h1><div class="sz-subtitle">数据截至 {{最新月}} · 默认看本年（1 月到最新月）· 碳排 = 网购电量 × 排放因子，单位面积指标是“合计 ÷ 面积月”，按你能看的区域显示</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="月份" data-label="月份" data-param="period" data-precision="month" data-range="{{最新年}}-01~{{最新月}}" data-min="{{最新月-23}}" data-max="{{最新月}}" data-presets="none"></section>
+    <section data-sz="filter@1" data-card="f_region" data-card-title="区域" data-label="区域" data-param="region" data-mode="chips" data-query="q_regions" data-field="energy_overview.region"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_power" data-card-title="区间用电量" data-query="q_monthly" data-x="energy_overview.month_end" data-y="energy_overview.electricity_total" data-value="sum" data-units="wan" data-unit="千瓦时" data-kind="bar"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_carbon" data-card-title="区间碳排" data-query="q_monthly" data-x="energy_overview.month_end" data-y="energy_overview.carbon_total" data-value="sum" data-format="number" data-unit="吨" data-kind="bar" data-good="down"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_intensity" data-card-title="单位面积用电" data-query="q_totals" data-value="energy_overview.energy_intensity" data-decimals="2" data-unit="千瓦时/㎡/月" data-good="down"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_carbon_intensity" data-card-title="单位面积碳排" data-query="q_totals" data-value="energy_overview.carbon_intensity" data-decimals="3" data-unit="千克/㎡/月" data-good="down"></section>
+    <section class="sz-card sz-col-8" data-card="two-years" data-card-title="月度用电：{{最新年-1}} 年与 {{最新年}} 年">
+      <div class="sz-card-head"><h3 class="sz-card-title">月度用电：{{最新年-1}} 年与 {{最新年}} 年</h3><span class="sz-card-sub">千瓦时 · 按月份对齐 · 不随筛选变化（手写图卡）</span></div>
+      <div class="sz-chart" data-chart></div>
+      <script>
+        (function () {
+          // 两年叠在一张图上按月份对齐：组件不能按“年”拆系列，所以手写；取数读页面里的查询声明
+          var el = document.querySelector('[data-card="two-years"] [data-chart]');
+          var request = JSON.parse(document.getElementById("sz-queries").textContent).q_two_years.request;
+          var T = "energy_overview.month_end";
+          var years = ["{{最新年-1}}", "{{最新年}}"];
+          shuzi.query(request, { card: "two-years" }).then(
+            function (result) {
+              var rows = result.data || [];
+              if (!rows.length) {
+                el.className = "sz-empty";
+                el.textContent = "暂无数据";
+                return;
+              }
+              var series = {};
+              years.forEach(function (y) { series[y] = [null, null, null, null, null, null, null, null, null, null, null, null]; });
+              rows.forEach(function (r) {
+                var m = String(r[T + ".month"] || r[T]);
+                if (series[m.slice(0, 4)]) series[m.slice(0, 4)][Number(m.slice(5, 7)) - 1] = Number(r["energy_overview.electricity_total"]);
+              });
+              shuzi.chart(el).setOption({
+                tooltip: { trigger: "axis", valueFormatter: function (v) { return v == null ? "—" : shuzi.format.amount(String(v), 0); } },
+                legend: { top: 0 },
+                grid: { top: 36, left: 8, right: 8, bottom: 8, containLabel: true },
+                xAxis: { type: "category", data: ["1 月", "2 月", "3 月", "4 月", "5 月", "6 月", "7 月", "8 月", "9 月", "10 月", "11 月", "12 月"] },
+                yAxis: { type: "value" },
+                series: years.map(function (y) { return { name: y + " 年", type: "bar", data: series[y] }; })
+              });
+            },
+            function (error) {
+              el.className = "sz-error";
+              el.textContent = error && error.message ? error.message : String(error);
+            }
+          );
+        })();
+      </script>
+    </section>
+    <section class="sz-col-4" data-sz="bar@1" data-card="b_region" data-card-title="区间各区域单位面积碳排" data-query="q_by_region" data-x="energy_overview.region" data-y="energy_overview.carbon_intensity" data-decimals="3" data-filter-param="region" data-highlight="max"></section>
+    <section class="sz-col-12" data-sz="table@1" data-card="t_parks" data-card-title="区间用电最多的 10 个园区" data-query="q_parks" data-columns="energy_overview.park_name,energy_overview.region,energy_overview.park_type,energy_overview.electricity_total,energy_overview.carbon_total,energy_overview.energy_intensity,energy_overview.green_share" data-rank="true" data-percents="energy_overview.green_share" data-badges="energy_overview.park_type" data-page-size="0"></section>
+  </div>
+</main>
+</body>
+</html>

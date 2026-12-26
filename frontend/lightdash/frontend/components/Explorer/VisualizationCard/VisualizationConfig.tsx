@@ -1,0 +1,85 @@
+// @ts-nocheck
+import { assertUnreachable, ChartType } from '@lightdash/common';
+import { Loader, ScrollArea } from '@mantine/core';
+import { lazy, Suspense, useMemo, type FC } from 'react';
+import scrollAreaClasses from '../../../styles/ScrollArea.module.css';
+import { ConfigTabs as BigNumberConfigTabs } from '../../VisualizationConfigs/BigNumberConfig/BigNumberConfigTabs';
+import { ConfigTabs as ChartConfigTabs } from '../../VisualizationConfigs/ChartConfigPanel/ConfigTabs';
+import { ConfigTabs as DataAppVizConfigTabs } from '../../VisualizationConfigs/DataAppVizConfig/DataAppVizConfigTabs';
+import { ConfigTabs as FunnelChartConfigTabs } from '../../VisualizationConfigs/FunnelChartConfig/FunnelChartConfigTabs';
+import { ConfigTabs as GaugeConfigTabs } from '../../VisualizationConfigs/GaugeConfig/GaugeConfigTabs';
+import { ConfigTabs as MapConfigTabs } from '../../VisualizationConfigs/MapConfig';
+import { ConfigTabs as PieChartConfigTabs } from '../../VisualizationConfigs/PieChartConfig/PieChartConfigTabs';
+import { ConfigTabs as SankeyConfigTabs } from '../../VisualizationConfigs/SankeyConfig/SankeyConfigTabs';
+import { ConfigTabs as TableConfigTabs } from '../../VisualizationConfigs/TableConfigPanel/TableConfigTabs';
+import { ConfigTabs as TreemapConfigTabs } from '../../VisualizationConfigs/TreemapConfig/TreemapConfigTabs';
+import classes from './VisualizationConfig.module.css';
+
+
+const CustomVisConfigTabsLazy = lazy(() =>
+    import('../../VisualizationConfigs/ChartConfigPanel/CustomVis/CustomVisConfig').then(
+        (module) => ({ default: module.ConfigTabs }),
+    ),
+);
+
+type Props = {
+    chartType: ChartType;
+};
+
+const VisualizationConfig: FC<Props> = ({ chartType }) => {
+    const ConfigTab = useMemo(() => {
+        switch (chartType) {
+            case ChartType.BIG_NUMBER:
+                return BigNumberConfigTabs;
+            case ChartType.TABLE:
+                return TableConfigTabs;
+            case ChartType.CARTESIAN:
+                return ChartConfigTabs;
+            case ChartType.PIE:
+                return PieChartConfigTabs;
+            case ChartType.FUNNEL:
+                return FunnelChartConfigTabs;
+            case ChartType.TREEMAP:
+                return TreemapConfigTabs;
+            case ChartType.GAUGE:
+                return GaugeConfigTabs;
+            case ChartType.MAP:
+                return MapConfigTabs;
+            case ChartType.CUSTOM:
+
+                return () => (
+                    <Suspense fallback={<Loader size="sm" />}>
+                        <CustomVisConfigTabsLazy />
+                    </Suspense>
+                );
+            case ChartType.SANKEY:
+                return SankeyConfigTabs;
+            case ChartType.DATA_APP_VIZ:
+                return DataAppVizConfigTabs;
+            default:
+                return assertUnreachable(
+                    chartType,
+                    `Chart type ${chartType} not supported`,
+                );
+        }
+    }, [chartType]);
+
+    return (
+        <ScrollArea
+            className={classes.scrollArea}
+            offsetScrollbars
+            scrollbars="y"
+            classNames={{
+                content: scrollAreaClasses.verticalContent,
+            }}
+            // SHUZI-PATCH
+            styles={{ content: { paddingBottom: 96 } }}
+            type="auto" // SHUZI-PATCH
+            scrollbarSize={8}
+        >
+            <ConfigTab />
+        </ScrollArea>
+    );
+};
+
+export default VisualizationConfig;

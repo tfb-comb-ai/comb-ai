@@ -1,0 +1,106 @@
+// @ts-nocheck
+// SHUZI-I18N:
+import { biTranslate as shuziBiTranslate, useBiLocale as shuziBiUseLocale } from "@/lightdash/adapter/i18n";
+import { type DataAppVizContext } from '@lightdash/common';
+import { Box } from '@mantine/core';
+import { useId, type FC, type ReactNode } from 'react';
+import { type SdkUpgradeOffer } from '../../../features/apps/hooks/useSdkUpgradeStatus';
+import { type ChartTypeAppMeta } from '../../../features/chartTypes/builder/appMeta';
+import ChartTypeBuilderWorkspace from '../../../features/chartTypes/builder/ChartTypeBuilderWorkspace';
+import { type ChartTypeBuilderWorkspaceState } from '../../../features/chartTypes/builder/useChartTypeBuilderWorkspace';
+import { type VizBuildRequest } from '../../../features/chartTypes/hooks/useDataAppVizBuild';
+import { ChartGalleryContext } from '../../common/ChartGallery/ChartGalleryContext';
+import { ConfigTabs as DataAppVizConfigTabs } from '../../VisualizationConfigs/DataAppVizConfig/DataAppVizConfigTabs';
+import { deriveAuthoringStatus } from './authoringStatus';
+import ExplorerChartTypeAuthoringHeader from './ExplorerChartTypeAuthoringHeader';
+import classes from './ExplorerChartTypeAuthoringView.module.css';
+
+type Props = {
+    projectUuid: string;
+    app: ChartTypeAppMeta | null;
+    upgrade: (SdkUpgradeOffer & { disabled: boolean }) | null;
+    workspace: ChartTypeBuilderWorkspaceState;
+    previewContext: DataAppVizContext | null;
+    sampleRows: Record<string, string>[];
+    buildContext?: VizBuildRequest['context'];
+
+    warning: ReactNode;
+    onDetailsSaved: () => void;
+    onDone: () => void;
+};
+
+
+const ExplorerChartTypeAuthoringView: FC<Props> = ({
+    projectUuid,
+    app,
+    upgrade,
+    workspace,
+    previewContext,
+    sampleRows,
+    buildContext,
+    warning,
+    onDetailsSaved,
+    onDone,
+}) => {
+const shuziBiLocale = shuziBiUseLocale();
+
+    const titleId = useId();
+    const schema = workspace.dataAppViz?.schema;
+
+
+
+    const hasGeneratedConfig =
+        workspace.previewVersion !== null &&
+        schema !== null &&
+        schema !== undefined &&
+        (schema.fields.length > 0 ||
+            schema.configOptions.length > 0 ||
+            schema.colorPalette != null);
+    return (
+        <Box
+            component="section"
+            className={classes.root}
+            aria-labelledby={titleId}
+            data-testid="chart-type-authoring"
+        >
+            <ExplorerChartTypeAuthoringHeader
+                projectUuid={projectUuid}
+                titleId={titleId}
+                app={app}
+                status={deriveAuthoringStatus(workspace)}
+                upgrade={upgrade}
+                hasHistory={workspace.hasHistory}
+                isHistoryOpen={workspace.isHistoryOpen}
+                warning={warning}
+                onToggleHistory={workspace.toggleHistory}
+                onUpgradeStarted={workspace.openHistory}
+                onDetailsSaved={onDetailsSaved}
+                onDone={onDone}
+            />
+            <ChartTypeBuilderWorkspace
+                projectUuid={projectUuid}
+                workspace={workspace}
+                previewContext={previewContext}
+                sampleRows={sampleRows}
+                currentBuildContext={buildContext}
+                syncPreviewUrlState={false}
+                configurePanel={null}
+                configurationSidebar={
+                    hasGeneratedConfig ? (
+                        <Box
+                            component="aside"
+                            className={classes.configColumn}
+                            aria-label={shuziBiTranslate("lightdash:ui_chart_type_configuration_ea217d26")}
+                        >
+                            <ChartGalleryContext.Provider value={true}>
+                                <DataAppVizConfigTabs />
+                            </ChartGalleryContext.Provider>
+                        </Box>
+                    ) : null
+                }
+            />
+        </Box>
+    );
+};
+
+export default ExplorerChartTypeAuthoringView;

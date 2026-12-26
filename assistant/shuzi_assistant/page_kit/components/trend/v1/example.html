@@ -1,0 +1,2 @@
+<script type="application/json" id="sz-queries">{"q_month": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv", "orders.refund"], "timeDimensions": [{"dimension": "orders.day", "granularity": "month", "dateRange": "last 12 months"}]}}}}</script>
+<section class="sz-col-8" data-sz="trend@1" data-card="trend" data-card-title="月度趋势" data-query="q_month" data-x="orders.day" data-y="orders.gmv,orders.refund" data-stacked="true" data-y-title="元" data-units="wan"></section>

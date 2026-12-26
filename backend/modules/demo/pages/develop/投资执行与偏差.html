@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN" data-style="business-blue">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>投资执行与偏差</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_regions": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_develop_projects",
+      "view": "project_overview",
+      "query": {
+        "measures": [
+          "project_overview.project_count"
+        ],
+        "dimensions": [
+          "project_overview.region"
+        ],
+        "order": [
+          [
+            "project_overview.region",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_cum": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_develop_progress",
+      "view": "progress_overview",
+      "query": {
+        "measures": [
+          "progress_overview.actual_cum_total",
+          "progress_overview.planned_cum_total",
+          "progress_overview.invest_gap"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "progress_overview.month_end",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "progress_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "progress_overview.month_end",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_monthly": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_develop_progress",
+      "view": "progress_overview",
+      "query": {
+        "measures": [
+          "progress_overview.planned_invest_total",
+          "progress_overview.actual_invest_total"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "progress_overview.month_end",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "progress_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "progress_overview.month_end",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_cost_total": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_develop_costs",
+      "view": "cost_overview",
+      "query": {
+        "measures": [
+          "cost_overview.budget_total",
+          "cost_overview.actual_total",
+          "cost_overview.execution_rate",
+          "cost_overview.commitment_rate"
+        ],
+        "filters": [
+          {
+            "member": "cost_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "q_costs": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_develop_costs",
+      "view": "cost_overview",
+      "query": {
+        "measures": [
+          "cost_overview.budget_total",
+          "cost_overview.committed_total",
+          "cost_overview.actual_total"
+        ],
+        "dimensions": [
+          "cost_overview.category"
+        ],
+        "filters": [
+          {
+            "member": "cost_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "cost_overview.budget_total",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_overrun": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_develop_projects",
+      "view": "project_overview",
+      "query": {
+        "measures": [
+          "project_overview.investment_total",
+          "project_overview.forecast_total",
+          "project_overview.forecast_overrun",
+          "project_overview.overrun_rate"
+        ],
+        "dimensions": [
+          "project_overview.project_name",
+          "project_overview.stage",
+          "project_overview.region"
+        ],
+        "filters": [
+          {
+            "member": "project_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "project_overview.forecast_overrun",
+            "desc"
+          ]
+        ],
+        "limit": 8
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">投资执行与偏差</h1><div class="sz-subtitle">截至 {{最新月}} 月末 · 预计超支 = 预计总投资 − 预算总投资，按你能看的区域显示 · 累计投资看区间最后一个月，分项执行和超支是当前状态</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="月份" data-label="月份" data-param="period" data-precision="month" data-range="{{最新月-11}}~{{最新月}}" data-min="{{最新月-23}}" data-max="{{最新月}}" data-presets="none"></section>
+    <section data-sz="filter@1" data-card="f_region" data-card-title="区域" data-label="区域" data-param="region" data-mode="chips" data-query="q_regions" data-field="project_overview.region"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_cum" data-card-title="累计实际投资" data-query="q_cum" data-x="progress_overview.month_end" data-y="progress_overview.actual_cum_total" data-units="yi" data-unit="元" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_gap" data-card-title="累计投资偏差（实际 − 计划）" data-query="q_cum" data-x="progress_overview.month_end" data-y="progress_overview.invest_gap" data-units="wan" data-unit="元" data-kind="line" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="gauge@1" data-card="g_exec" data-card-title="投资执行率" data-query="q_cost_total" data-value="cost_overview.actual_total" data-target="cost_overview.budget_total" data-label="已发生 / 预算" data-units="yi"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_commit" data-card-title="合同签约率" data-query="q_cost_total" data-value="cost_overview.commitment_rate" data-format="percent" data-description="已签合同 / 预算"></section>
+    <section class="sz-col-8" data-sz="trend@1" data-card="t_cum" data-card-title="累计投资：计划与实际" data-query="q_cum" data-x="progress_overview.month_end" data-y="progress_overview.planned_cum_total,progress_overview.actual_cum_total" data-area="false" data-units="yi" data-y-title="元"></section>
+    <section class="sz-col-4" data-sz="bar@1" data-card="b_costs" data-card-title="分项执行：预算、合同与发生" data-query="q_costs" data-x="cost_overview.category" data-y="cost_overview.budget_total,cost_overview.committed_total,cost_overview.actual_total" data-units="yi" data-horizontal="true"></section>
+    <section class="sz-col-6" data-sz="bar@1" data-card="b_monthly" data-card-title="各月投资：计划与实际" data-query="q_monthly" data-x="progress_overview.month_end" data-y="progress_overview.planned_invest_total,progress_overview.actual_invest_total" data-units="wan" data-y-title="元"></section>
+    <section class="sz-col-6" data-sz="table@1" data-card="t_overrun" data-card-title="预计超支最多的项目" data-query="q_overrun" data-columns="project_overview.project_name,project_overview.stage,project_overview.investment_total,project_overview.forecast_total,project_overview.forecast_overrun,project_overview.overrun_rate" data-percents="project_overview.overrun_rate" data-badges="project_overview.stage" data-page-size="0"></section>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,2 @@
+<script type="application/json" id="sz-queries">{"q_region": {"source": "model", "request": {"model_id": "sales", "view": "orders", "query": {"measures": ["orders.gmv", "orders.refund", "orders.profit"], "dimensions": ["orders.region"], "order": {"orders.gmv": "desc"}, "limit": 10}}}}</script>
+<section class="sz-col-6" data-sz="stack100@1" data-card="mix" data-card-title="各区域的收入构成" data-query="q_region" data-x="orders.region" data-y="orders.profit,orders.refund"></section>

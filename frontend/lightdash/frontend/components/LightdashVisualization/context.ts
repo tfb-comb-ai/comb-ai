@@ -1,0 +1,84 @@
+// @ts-nocheck
+import type {
+    ApiErrorDetail,
+    ChartConfig,
+    ChartType,
+    DateZoom,
+    EChartsSeries,
+    ItemsMap,
+    MetricQuery,
+    ParametersValuesMap,
+    StackType,
+} from '@lightdash/common';
+import type { Map as LeafletMap } from 'leaflet';
+import { createContext, type RefObject } from 'react';
+import { type CartesianTypeOptions } from '../../hooks/cartesianChartConfig/useCartesianChartConfig';
+import { type SeriesLike } from '../../hooks/useChartColorConfig/types';
+import { type InfiniteQueryResults } from '../../hooks/useQueryResults';
+import { type EChartsReact } from '../EChartsReactWrapper';
+import { type EchartsSeriesClickEvent } from '../SimpleChart';
+import { type VisualizationConfig } from './types';
+
+export type EmbeddedDashboardInteractivity = {
+    canDrillDown: boolean;
+    canCrossFilter: boolean;
+};
+
+export type SavedChartReference = {
+    uuid: string;
+    chartConfig: ChartConfig;
+};
+
+type VisualizationContext = {
+    minimal: boolean;
+    chartRef: RefObject<EChartsReact | null>;
+    leafletMapRef: RefObject<LeafletMap | null>;
+    pivotDimensions: string[] | undefined;
+    resultsData:
+        | (InfiniteQueryResults & {
+              metricQuery?: MetricQuery;
+              fields?: ItemsMap;
+              resolvedTimezone?: string;
+          })
+        | undefined;
+    isLoading: boolean;
+    columnOrder: string[];
+    itemsMap: ItemsMap | undefined;
+    visualizationConfig: VisualizationConfig;
+
+    setStacking: (value: boolean | StackType | undefined) => void;
+    setCartesianType(args: CartesianTypeOptions | undefined): void;
+
+    onSeriesContextMenu?: (
+        e: EchartsSeriesClickEvent,
+        series: EChartsSeries[],
+    ) => void;
+    setChartType: (value: ChartType) => void;
+    setPivotDimensions: (value: string[] | undefined) => void;
+
+    getSeriesColor: (seriesLike: SeriesLike) => string;
+    getGroupColor: (groupPrefix: string, groupName: string) => string;
+    colorPalette: string[];
+    chartConfig: ChartConfig;
+    savedChartUuid?: string;
+    savedChartReference?: SavedChartReference;
+    apiErrorDetail?: ApiErrorDetail | null;
+    parameters?: ParametersValuesMap;
+
+    containerWidth?: number;
+    containerHeight?: number;
+    isDashboard?: boolean;
+    isEditMode?: boolean;
+    embeddedDashboardInteractivity?: EmbeddedDashboardInteractivity;
+    hasExplorerStore: boolean;
+
+    isTouchDevice: boolean;
+
+    resolvedTimezone?: string;
+
+    dateZoom?: DateZoom;
+};
+
+const Context = createContext<VisualizationContext | undefined>(undefined);
+
+export default Context;

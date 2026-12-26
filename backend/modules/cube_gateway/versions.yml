@@ -1,0 +1,93 @@
+# 已维护的 Cube 版本与兼容边界（Cube 集群与版本管理设计 §5.1）；镜像按摘要固定。
+# 新增版本：补一条、跑 tests/test_cube_versions.py，再在开发栈上走一遍试点升级。
+#
+# behavior：与版本绑定的行为差异，后端按"处理这条查询的实例的版本"取值。
+#   tesseract_view_raw_time_double_tz —— 经视图查询的普通时间维度被转两次时区
+#     （2026-10-09 实测 1.7.8 有；新版本若修好了要改成 false，否则撤回会反向错位）。
+#   tesseract_view_raw_time_single_tz —— 视图层不再重复转换，但仍要撤回 cube 层的一次转换。
+#   access_policy_keeps_security_context —— 视图上的 access_policy（数据范围访问组）和签名上下文里的
+#     快照绑定能一起用。1.7.8 实测不行（模型里有 access_policy 就报 Filter for __shuzi_snapshot_id
+#     is required），1.8.18、1.8.22、1.8.31 实测可以（tests/test_cube_view_access_live.py）；没测过的版本不开。
+# params：相对基础参数清单 params.yml 的差异，按版本号从低到高累积（1.7.32 加的 1.7.50 也有）。
+#   add: [{group, key, kind, …, description: {zh, en}}]  该版本起新增的参数，说明至少写中英文
+#   remove: ["分组.键"]                                   该版本起不支持
+#   change: {"分组.键": {default: "16", maximum: 128}}    该版本起默认值 / 范围变了
+#   rename: {"分组.旧键": 新键}                            该版本起改名，旧键设过的值带到新键
+# 调度器会按官方源码核对每个新版本（源码里找不到的参数不下发，页面标出），通常不用手写；
+# 要开放新参数、或确认是改名时才改这里。
+- version: "1.7.8"
+  status: stable
+  cube_image: cubejs/cube:v1.7.8-jdk@sha256:49b75a4c3e1056d4b044044ecb600d29c7a2beb876460f6ac465451f9cc6380e
+  cubestore_image: cubejs/cubestore:v1.7.8@sha256:24ff9af671982c5418deff011eb42a3df6c8c0e7c61a18b2ae04496383bd5569
+  behavior:
+    tesseract_view_raw_time_double_tz: true
+  params:
+    remove: []
+- version: "1.7.32"
+  # 官方 PR #11712 从此版本修复视图层的重复转换；只核对兼容边界，未做平台整版本实测。
+  status: unverified
+  cube_image: cubejs/cube:v1.7.32-jdk@sha256:8e4ddf039772df198f6f05ac5b5ba0e0236f9f32d7e60cc57f449610c34d4e62
+  cubestore_image: cubejs/cubestore:v1.7.32@sha256:337babd1e351794a28fc0e312952d47e9c62d5001cdf53f76a8e18323dd73b68
+  behavior:
+    tesseract_view_raw_time_double_tz: false
+    tesseract_view_raw_time_single_tz: true
+  params:
+    remove: []
+- version: "1.7.50"
+  status: trial
+  cube_image: cubejs/cube:v1.7.50-jdk@sha256:3de8c1c62aa7ddae795a2d32e38292894846788a03aa4401529867ddb73af96f
+  cubestore_image: cubejs/cubestore:v1.7.50@sha256:689511050c5a43854da70d93ef59620fe11534091e7d6714b3662626adf87d6f
+  behavior:
+    # 2026-10-12 生产试点：普通日期维度 SQL 只做一次 AT TIME ZONE，旧版两次补偿会偏移 -8h。
+    tesseract_view_raw_time_double_tz: false
+    tesseract_view_raw_time_single_tz: true
+  params:
+    remove: []
+- version: "1.8.17"
+  # 开发栈 218 在 2026-11-07 经页面升级用过（当时没进清单）；只按摘要登记，便于回退到它。
+  status: unverified
+  cube_image: cubejs/cube:v1.8.17-jdk@sha256:7b0e36bc01a941ef1b6b304909dfd2beb0ec78a3a91b10a6f3ea528b11854760
+  cubestore_image: cubejs/cubestore:v1.8.17@sha256:a826ffa1f60cc5c6746c480414b8895da5c28a20414cdde156268f082f9bb77d
+  behavior:
+    tesseract_view_raw_time_double_tz: false
+    tesseract_view_raw_time_single_tz: true
+  params:
+    remove: []
+- version: "1.8.18"
+  # 240 生产 2026-11 在用的版本（经页面升级，没进清单）；登记摘要，升级失败时能退回它。
+  status: unverified
+  cube_image: cubejs/cube:v1.8.18-jdk@sha256:ce2353e476324b19c33840b486dfa8c79f809186f820081cd20fb52906679f34
+  cubestore_image: cubejs/cubestore:v1.8.18@sha256:bc26e36e81c9465b46659afdf3818439c26bde2a30a321c6301c1dbf12d1d62e
+  behavior:
+    access_policy_keeps_security_context: true
+    tesseract_view_raw_time_double_tz: false
+    tesseract_view_raw_time_single_tz: true
+  params:
+    remove: []
+- version: "1.8.22"
+  # 2026-11-13 开发栈、11-21 生产各试点过一次，都没通过：开发栈是验收用的 Hive 数仓停了
+  # （旧版本上同样连不上），生产是冷启动后 ClickHouse 直连模型的示例查询超过 60 秒——都不是
+  # 1.8.22 本身的问题（试点比对当时的判法见 rolling.py 的 PILOT_TIMEOUT）。没再单独验证。
+  status: trial
+  cube_image: cubejs/cube:v1.8.22-jdk@sha256:5d0f257e0c17e8dc080b9f666806082b8201f1cc7a222134b135a2f8741b3ca2
+  cubestore_image: cubejs/cubestore:v1.8.22@sha256:d55a6e08aaf9038c704d9ca978af2ffd6fd18590692c03d685ff57b2530d4cf8
+  behavior:
+    access_policy_keeps_security_context: true
+    tesseract_view_raw_time_double_tz: false
+    tesseract_view_raw_time_single_tz: true
+  params:
+    remove: []
+- version: "1.8.31"
+  # 2026-11-21 整版本验证（影响分析与检查清单见 .claude/skills/cube-upgrade-impact）：快照绑定、多阶段合并键
+  # （真 Cube 编出可哈希写法、关掉嵌套循环后走哈希 / 归并）、行权限（REST + PG 端口逐查询复查）、叠加 /
+  # 归因对比、视图普通时间维度只转一次时区，都在 1.8.31 上跑过；开发栈 1.8.17 → 1.8.31 示例查询逐行一致。
+  # PG 端口仍返回浮点金额、仍不支持 SSL。参数：相对 1.7.8 没有删掉 / 改名我们开放的参数。
+  status: stable
+  cube_image: cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380
+  cubestore_image: cubejs/cubestore:v1.8.31@sha256:50e91dc9fb75178424a0d116d47a40143d49bcf5ce1c10bc087389ec805a049e
+  behavior:
+    access_policy_keeps_security_context: true
+    tesseract_view_raw_time_double_tz: false
+    tesseract_view_raw_time_single_tz: true
+  params:
+    remove: []

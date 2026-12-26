@@ -1,0 +1,21 @@
+{
+  "id": "share",
+  "kind": "card",
+  "name": "占比图",
+  "description": "一个度量按一个维度的环形占比图，类目多了自动并成「其他」",
+  "libs": [
+    "echarts"
+  ],
+  "styles": "all",
+  "query": {
+    "measures": [
+      1,
+      1
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  }
+}

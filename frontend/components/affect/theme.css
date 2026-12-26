@@ -1,0 +1,54 @@
+
+
+
+
+
+.ui-tclc,
+.ui-tclc-group,
+.ui-tlc {
+  --aui-ink: var(--foreground);
+  --aui-muted: var(--muted-foreground);
+  --aui-placeholder: color-mix(in oklab, var(--muted-foreground) 65%, transparent);
+  --aui-border: var(--border);
+  --aui-subtle: color-mix(in oklab, var(--muted) 70%, transparent);
+  --aui-surface: var(--card);
+  --aui-red: var(--destructive);
+  --aui-danger: var(--destructive);
+  --aui-focus: var(--ring);
+  --aui-blue: var(--primary);
+  --aui-warning: var(--warning);
+  --aui-orange: var(--warning);
+  --aui-cyan: var(--chart-2);
+  --aui-purple: var(--chart-4);
+  --aui-font: var(--font-sans);
+  --aui-font-mono: var(--font-mono);
+  --aui-radius-lg: var(--radius);
+  --aui-radius: calc(var(--radius) - 2px);
+  --aui-radius-sm: calc(var(--radius) - 4px);
+
+  --aui-shadow-card: 0 0 0 1px var(--border);
+  --aui-ease: var(--ease-out);
+}
+
+
+.ui-tclc.ui-tclc,
+.ui-tclc-group.ui-tclc-group {
+  --ui-tclc-accent: var(--primary);
+  --ui-tclc-code: color-mix(in oklab, var(--muted) 60%, var(--card));
+  --ui-tclc-key: var(--foreground);
+
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+.ui-tclc.ui-tclc .ui-tclc__name {
+  font-family: var(--font-sans);
+}
+.ui-tlc.ui-tlc {
+  --ui-tlc-accent: var(--primary);
+}
+
+.ui-tclc.ui-tclc .ui-tclc__ok path,
+.ui-tclc.ui-tclc .ui-tclc__err path {
+  stroke: var(--card);
+}

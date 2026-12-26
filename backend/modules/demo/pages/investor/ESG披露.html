@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN" data-style="dark-board">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESG 披露</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_regions": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_investor_esg",
+      "view": "investor_esg_overview",
+      "query": {
+        "measures": [
+          "investor_esg_overview.electricity_total"
+        ],
+        "dimensions": [
+          "investor_esg_overview.region"
+        ],
+        "order": [
+          [
+            "investor_esg_overview.region",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_monthly": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_investor_esg",
+      "view": "investor_esg_overview",
+      "query": {
+        "measures": [
+          "investor_esg_overview.electricity_total",
+          "investor_esg_overview.carbon_total",
+          "investor_esg_overview.carbon_intensity",
+          "investor_esg_overview.green_share"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "investor_esg_overview.month_end",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "investor_esg_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "investor_esg_overview.month_end",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_period": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_investor_esg",
+      "view": "investor_esg_overview",
+      "query": {
+        "measures": [
+          "investor_esg_overview.carbon_intensity",
+          "investor_esg_overview.green_share"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "investor_esg_overview.month_end",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "investor_esg_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "q_certs": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_investor_portfolio",
+      "view": "investor_portfolio_overview",
+      "query": {
+        "measures": [
+          "investor_portfolio_overview.gla_total"
+        ],
+        "dimensions": [
+          "investor_portfolio_overview.green_cert"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "investor_portfolio_overview.month_end",
+            "dateRange": {
+              "$param": "month"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "investor_portfolio_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          }
+        ],
+        "order": [
+          [
+            "investor_portfolio_overview.gla_total",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_by_region": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_investor_esg",
+      "view": "investor_esg_overview",
+      "query": {
+        "measures": [
+          "investor_esg_overview.energy_intensity",
+          "investor_esg_overview.carbon_intensity"
+        ],
+        "dimensions": [
+          "investor_esg_overview.region"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "investor_esg_overview.month_end",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "order": [
+          [
+            "investor_esg_overview.energy_intensity",
+            "desc"
+          ]
+        ]
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">ESG 披露</h1><div class="sz-subtitle">数据截至 {{最新月}} · 默认看本年 · 碳排 = 网购电量 × 排放因子（演示口径），单位面积指标 = 合计 ÷ 面积月，和「ESG 与能源」空间同一套数据 · 认证面积看止月</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="月份" data-label="月份" data-param="period" data-precision="month" data-range="{{最新年}}-01~{{最新月}}" data-min="{{最新月-23}}" data-max="{{最新月}}" data-presets="none" data-end-param="month"></section>
+    <section data-sz="filter@1" data-card="f_region" data-card-title="区域" data-label="区域" data-param="region" data-mode="chips" data-query="q_regions" data-field="investor_esg_overview.region"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_power" data-card-title="区间用电量" data-query="q_monthly" data-x="investor_esg_overview.month_end" data-y="investor_esg_overview.electricity_total" data-value="sum" data-units="wan" data-unit="千瓦时" data-kind="bar"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_carbon" data-card-title="区间碳排" data-query="q_monthly" data-x="investor_esg_overview.month_end" data-y="investor_esg_overview.carbon_total" data-value="sum" data-format="number" data-unit="吨" data-kind="bar" data-good="down"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_intensity" data-card-title="单位面积碳排" data-query="q_period" data-value="investor_esg_overview.carbon_intensity" data-decimals="3" data-unit="千克/㎡/月" data-good="down"></section>
+    <section class="sz-col-3" data-sz="kpi@1" data-card="k_green" data-card-title="绿电占比" data-query="q_period" data-value="investor_esg_overview.green_share" data-format="percent"></section>
+    <section class="sz-col-8" data-sz="combo@1" data-card="c_monthly" data-card-title="各月单位面积碳排与绿电占比" data-query="q_monthly" data-x="investor_esg_overview.month_end" data-bars="investor_esg_overview.carbon_intensity" data-lines="investor_esg_overview.green_share" data-decimals="3"></section>
+    <section class="sz-col-4" data-sz="donut@1" data-card="d_certs" data-card-title="止月绿色建筑认证（面积）" data-query="q_certs" data-name="investor_portfolio_overview.green_cert" data-value="investor_portfolio_overview.gla_total" data-units="wan"></section>
+    <section class="sz-col-12" data-sz="bar@1" data-card="b_regions" data-card-title="区间各区域能耗强度" data-query="q_by_region" data-x="investor_esg_overview.region" data-y="investor_esg_overview.energy_intensity" data-decimals="2" data-filter-param="region" data-highlight="max"></section>
+  </div>
+</main>
+</body>
+</html>

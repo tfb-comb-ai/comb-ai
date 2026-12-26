@@ -1,0 +1,19 @@
+{
+  "case_id": "sales-region-east",
+  "final_text": "华东的净销售收入为 969338.86。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.net_revenue"
+        ],
+        "dimensions": [
+          "sales_overview.region"
+        ]
+      }
+    }
+  ],
+  "asked_user": false
+}

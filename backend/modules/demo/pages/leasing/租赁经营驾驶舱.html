@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN" data-style="dark-board">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>租赁经营驾驶舱</title>
+<script type="application/json" id="sz-queries">
+{
+  "q_regions": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_operations",
+      "view": "leasing_overview",
+      "query": {
+        "measures": [
+          "leasing_overview.gla_total"
+        ],
+        "dimensions": [
+          "leasing_overview.region"
+        ],
+        "order": [
+          [
+            "leasing_overview.region",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_types": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_operations",
+      "view": "leasing_overview",
+      "query": {
+        "measures": [
+          "leasing_overview.gla_total"
+        ],
+        "dimensions": [
+          "leasing_overview.park_type"
+        ],
+        "order": [
+          [
+            "leasing_overview.park_type",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_monthly": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_operations",
+      "view": "leasing_overview",
+      "query": {
+        "measures": [
+          "leasing_overview.occupancy_rate",
+          "leasing_overview.rental_income_total",
+          "leasing_overview.noi_total",
+          "leasing_overview.avg_rent"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "leasing_overview.month_end",
+            "granularity": "month",
+            "dateRange": {
+              "$param": "period"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "leasing_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          },
+          {
+            "member": "leasing_overview.park_type",
+            "operator": "equals",
+            "values": {
+              "$param": "type"
+            }
+          }
+        ],
+        "order": [
+          [
+            "leasing_overview.month_end",
+            "asc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_by_region": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_operations",
+      "view": "leasing_overview",
+      "query": {
+        "measures": [
+          "leasing_overview.occupancy_rate",
+          "leasing_overview.rental_income_total"
+        ],
+        "dimensions": [
+          "leasing_overview.region"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "leasing_overview.month_end",
+            "dateRange": {
+              "$param": "month"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "leasing_overview.park_type",
+            "operator": "equals",
+            "values": {
+              "$param": "type"
+            }
+          }
+        ],
+        "order": [
+          [
+            "leasing_overview.occupancy_rate",
+            "desc"
+          ]
+        ]
+      }
+    }
+  },
+  "q_parks": {
+    "source": "model",
+    "request": {
+      "model_id": "demo_leasing_operations",
+      "view": "leasing_overview",
+      "query": {
+        "measures": [
+          "leasing_overview.occupancy_rate",
+          "leasing_overview.rental_income_total",
+          "leasing_overview.noi_total",
+          "leasing_overview.avg_rent"
+        ],
+        "dimensions": [
+          "leasing_overview.park_name",
+          "leasing_overview.region",
+          "leasing_overview.park_type"
+        ],
+        "timeDimensions": [
+          {
+            "dimension": "leasing_overview.month_end",
+            "dateRange": {
+              "$param": "month"
+            }
+          }
+        ],
+        "filters": [
+          {
+            "member": "leasing_overview.region",
+            "operator": "equals",
+            "values": {
+              "$param": "region"
+            }
+          },
+          {
+            "member": "leasing_overview.park_type",
+            "operator": "equals",
+            "values": {
+              "$param": "type"
+            }
+          }
+        ],
+        "order": [
+          [
+            "leasing_overview.rental_income_total",
+            "desc"
+          ]
+        ],
+        "limit": 10
+      }
+    }
+  }
+}
+</script>
+</head>
+<body>
+<main class="sz-page">
+  <header class="sz-header">
+    <div><h1 class="sz-title">租赁经营驾驶舱</h1><div class="sz-subtitle">数据截至 {{最新月}} · 出租率、面积是月末存量（看止月），租金收入、NOI 看区间 · 点区域柱子可以只看那个区域</div></div>
+  </header>
+  <div class="sz-filters">
+    <section data-sz="date-range@1" data-card="f_period" data-card-title="月份" data-label="月份" data-param="period" data-precision="month" data-range="{{最新月-11}}~{{最新月}}" data-min="{{最新月-23}}" data-max="{{最新月}}" data-presets="none" data-end-param="month"></section>
+    <section data-sz="filter@1" data-card="f_region" data-card-title="区域" data-label="区域" data-param="region" data-mode="chips" data-query="q_regions" data-field="leasing_overview.region"></section>
+    <section data-sz="filter@1" data-card="f_type" data-card-title="园区类型" data-label="园区类型" data-param="type" data-mode="chips" data-query="q_types" data-field="leasing_overview.park_type"></section>
+  </div>
+  <div class="sz-grid">
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_occ" data-card-title="出租率" data-query="q_monthly" data-x="leasing_overview.month_end" data-y="leasing_overview.occupancy_rate" data-format="percent" data-kind="line" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_rent" data-card-title="当月租金收入" data-query="q_monthly" data-x="leasing_overview.month_end" data-y="leasing_overview.rental_income_total" data-units="wan" data-unit="元" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_noi" data-card-title="当月 NOI" data-query="q_monthly" data-x="leasing_overview.month_end" data-y="leasing_overview.noi_total" data-units="wan" data-unit="元" data-compare-label="较上月"></section>
+    <section class="sz-col-3" data-sz="kpi-trend@1" data-card="k_avg" data-card-title="平均月租金" data-query="q_monthly" data-x="leasing_overview.month_end" data-y="leasing_overview.avg_rent" data-unit="元/㎡" data-kind="bar" data-compare-label="较上月"></section>
+    <section class="sz-col-12" data-sz="combo@1" data-card="c_trend" data-card-title="各月出租率与租金收入" data-query="q_monthly" data-x="leasing_overview.month_end" data-bars="leasing_overview.rental_income_total,leasing_overview.noi_total" data-lines="leasing_overview.occupancy_rate" data-units="wan" data-y-title="元"></section>
+    <section class="sz-col-5" data-sz="bar@1" data-card="b_region" data-card-title="止月各区域出租率" data-query="q_by_region" data-x="leasing_overview.region" data-y="leasing_overview.occupancy_rate" data-format="percent" data-filter-param="region" data-highlight="max"></section>
+    <section class="sz-col-7" data-sz="table@1" data-card="t_parks" data-card-title="止月租金收入前 10 的园区" data-query="q_parks" data-columns="leasing_overview.park_name,leasing_overview.region,leasing_overview.park_type,leasing_overview.occupancy_rate,leasing_overview.rental_income_total,leasing_overview.noi_total" data-rank="true" data-percents="leasing_overview.occupancy_rate" data-badges="leasing_overview.park_type" data-page-size="0"></section>
+  </div>
+</main>
+</body>
+</html>

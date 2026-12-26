@@ -1,0 +1,17 @@
+{
+  "case_id": "sales-average-order-value",
+  "final_text": "净客单价为 3972.30。",
+  "queries": [
+    {
+      "model_id": "demo_sales_operations",
+      "view": "sales_overview",
+      "query": {
+        "measures": [
+          "sales_overview.average_order_value"
+        ],
+        "dimensions": []
+      }
+    }
+  ],
+  "asked_user": false
+}

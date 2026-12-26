@@ -1,0 +1,11 @@
+.sz-gauge{display:grid;justify-items:center;gap:6px}
+.sz-gauge-head{justify-self:stretch;display:grid;gap:2px}
+.sz-gauge-head b{font-size:22px;font-weight:600;color:var(--sz-accent);font-variant-numeric:tabular-nums}
+.sz-gauge-dial{width:100%;max-width:220px;height:auto;overflow:visible}
+.sz-gauge-track{fill:none;stroke:color-mix(in srgb,var(--sz-muted) 22%,transparent);stroke-width:10;stroke-linecap:round}
+.sz-gauge-fill{fill:none;stroke:var(--sz-accent);stroke-width:10;stroke-linecap:round}
+[data-over="true"] .sz-gauge-fill{stroke:var(--sz-positive)}
+.sz-gauge-knob{fill:var(--sz-surface);stroke:var(--sz-accent);stroke-width:3}
+.sz-gauge-rate{fill:var(--sz-text);font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.sz-gauge-label{fill:var(--sz-muted);font-size:8px}
+.sz-gauge-foot{font-size:12px;color:var(--sz-muted);font-variant-numeric:tabular-nums;text-align:center}

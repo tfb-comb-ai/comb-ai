@@ -1,0 +1,136 @@
+"use client";
+
+import { cn } from "@/lib/utils";
+import { useHostHover } from "./host-hover";
+import type { MotionStyle, SVGMotionProps, Variants } from "motion/react";
+import { LazyMotion, domMin, m, useAnimation, useReducedMotion } from "motion/react";
+import { forwardRef, useCallback, useImperativeHandle, useRef, type SVGAttributes } from "react";
+
+export interface FilePlusIconHandle {
+  startAnimation: () => void;
+  stopAnimation: () => void;
+}
+
+interface FilePlusIconProps extends Omit<
+  SVGAttributes<SVGSVGElement>,
+  | "color"
+  | "onDrag"
+  | "onDragStart"
+  | "onDragEnd"
+  | "onAnimationStart"
+  | "onAnimationEnd"
+  | "onAnimationIteration"
+> {
+  size?: number;
+  duration?: number;
+  isAnimated?: boolean;
+  color?: string;
+}
+
+const FilePlusIcon = forwardRef<FilePlusIconHandle, FilePlusIconProps>(
+  (
+    {
+      onMouseEnter,
+      onMouseLeave,
+      className,
+      size = 24,
+      duration = 0.6,
+      isAnimated = true,
+      color,
+      ...props
+    },
+    ref,
+  ) => {
+    const controls = useAnimation();
+    const reduced = useReducedMotion();
+    const isControlled = useRef(false);
+
+    useImperativeHandle(ref, () => {
+      isControlled.current = true;
+      return {
+        startAnimation: () => (reduced ? controls.start("normal") : controls.start("animate")),
+        stopAnimation: () => controls.start("normal"),
+      };
+    });
+
+    const handleEnter = useCallback(
+      (e?: React.MouseEvent<SVGSVGElement>) => {
+        if (!isAnimated || reduced) return;
+        if (!isControlled.current) controls.start("animate");
+        else onMouseEnter?.(e as any);
+      },
+      [controls, reduced, isAnimated, onMouseEnter],
+    );
+
+    const handleLeave = useCallback(
+      (e?: React.MouseEvent<SVGSVGElement>) => {
+        if (!isControlled.current) controls.start("normal");
+        else onMouseLeave?.(e as any);
+      },
+      [controls, onMouseLeave],
+    );
+
+    const svgRef = useRef<SVGSVGElement>(null);
+
+    useHostHover(svgRef, handleEnter, handleLeave);
+
+    const plusVariants: Variants = {
+      normal: { rotate: 0, scale: 1, transition: { duration: 0 } },
+      animate: {
+        rotate: [0, 90],
+        scale: [1, 1.2, 1],
+        transition: { duration: 0.5 * duration, ease: "easeInOut" },
+      },
+    };
+
+    const popVariants: Variants = {
+      normal: { scale: 1 },
+      animate: {
+        scale: [1, 1.08, 0.98, 1],
+        transition: {
+          duration: 0.6 * duration,
+          ease: "easeInOut",
+          times: [0, 0.4, 0.75, 1],
+        },
+      },
+    };
+
+    return (
+      <LazyMotion features={domMin} strict>
+        <m.svg
+          xmlns="http://www.w3.org/2000/svg"
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          animate={controls}
+          initial="normal"
+          ref={svgRef}
+          className={cn("lucide lucide-file-plus shrink-0", className)}
+          {...(props as SVGMotionProps<SVGSVGElement>)}
+          style={{ color, ...props.style } as MotionStyle}
+        >
+          <m.g
+            variants={popVariants}
+            style={{ transformBox: "view-box", originX: "12px", originY: "12px" }}
+          >
+            <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+            <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+            <m.path
+              d="M9 15h6M12 18v-6"
+              variants={plusVariants}
+              style={{ transformBox: "view-box", originX: "12px", originY: "15px" }}
+            />
+          </m.g>
+        </m.svg>
+      </LazyMotion>
+    );
+  },
+);
+
+FilePlusIcon.displayName = "FilePlusIcon";
+export { FilePlusIcon };

@@ -1,0 +1,170 @@
+{
+  "id": "quadrant",
+  "name": "四象限矩阵",
+  "description": "按两个度量把对象分进四个象限（风险优先级、RFM 价值 × 活跃）：四角写象限名，分界线由你给定、查询算好，或都不写时取图上各点的中位数（结果完整时才算）；点按所在象限着色，图下方四张象限小卡写个数、合计和占比，标题行写“N 项 · 累计 X”。查询每个对象一行",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      2,
+      5
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "name",
+      "type": "field",
+      "label": "对象",
+      "description": "每个点是谁（维度）",
+      "required": true
+    },
+    {
+      "name": "x",
+      "type": "field",
+      "label": "横轴",
+      "description": "横轴的度量",
+      "required": true
+    },
+    {
+      "name": "y",
+      "type": "field",
+      "label": "纵轴",
+      "description": "纵轴的度量",
+      "required": true
+    },
+    {
+      "name": "size",
+      "type": "field",
+      "label": "大小",
+      "description": "点的大小（度量，可选）"
+    },
+    {
+      "name": "x-split",
+      "type": "number",
+      "label": "横轴分界",
+      "description": "横轴上的分界值（如 0.5）；和 x-split-field 二选一，都不写用图上各点的中位数"
+    },
+    {
+      "name": "y-split",
+      "type": "number",
+      "label": "纵轴分界",
+      "description": "纵轴上的分界值；和 y-split-field 二选一，都不写用图上各点的中位数"
+    },
+    {
+      "name": "x-split-field",
+      "type": "field",
+      "label": "横轴分界字段",
+      "description": "查询里算好的横轴分界（度量，如中位数），取第一行"
+    },
+    {
+      "name": "y-split-field",
+      "type": "field",
+      "label": "纵轴分界字段",
+      "description": "查询里算好的纵轴分界（度量），取第一行"
+    },
+    {
+      "name": "labels",
+      "type": "list",
+      "label": "象限名称",
+      "description": "四个象限的名字，顺序：右上,左上,左下,右下（如：立即处置,限期修复,持续观察,排期优化），写在四角和下方小卡上",
+      "maxLength": 40
+    },
+    {
+      "name": "tones",
+      "type": "list",
+      "label": "象限色调",
+      "description": "四个象限的色调，顺序同象限名：danger（警示）、warn（次警示）、accent（主色）、neutral（中性灰）、muted（淡灰）",
+      "default": [
+        "danger",
+        "warn",
+        "muted",
+        "neutral"
+      ],
+      "maxLength": 7,
+      "pattern": "danger|warn|accent|neutral|muted",
+      "patternHint": "只能是 danger / warn / accent / neutral / muted"
+    },
+    {
+      "name": "sum",
+      "type": "field",
+      "label": "合计度量",
+      "description": "象限小卡和标题行里要合计的度量（可选，如潜在损失、消费金额；不写用 size）"
+    },
+    {
+      "name": "sum-format",
+      "type": "enum",
+      "enum": [
+        "currency",
+        "amount",
+        "number"
+      ],
+      "default": "amount",
+      "label": "合计格式",
+      "description": "合计值的数字格式"
+    },
+    {
+      "name": "unit",
+      "type": "string",
+      "default": "项",
+      "label": "计数单位",
+      "description": "小卡里个数的单位（如：项、人、个）",
+      "maxLength": 8
+    },
+    {
+      "name": "x-format",
+      "type": "enum",
+      "enum": [
+        "amount",
+        "number",
+        "percent"
+      ],
+      "default": "number",
+      "label": "横轴格式",
+      "description": "横轴的数字格式"
+    },
+    {
+      "name": "format",
+      "type": "enum",
+      "enum": [
+        "amount",
+        "number",
+        "percent"
+      ],
+      "default": "number",
+      "label": "数字格式",
+      "description": "amount 带千分位和小数；number 默认不带小数；percent 把比率显示成百分比"
+    },
+    {
+      "name": "height",
+      "type": "number",
+      "default": 320,
+      "label": "高度",
+      "description": "绘图区高度（像素），160–1200",
+      "min": 160,
+      "max": 1200,
+      "step": 1
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "default": "",
+      "label": "口径说明",
+      "description": "标题旁的一行小字",
+      "maxLength": 200
+    }
+  ]
+}

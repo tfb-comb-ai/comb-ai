@@ -1,0 +1,44 @@
+{
+  "id": "pareto",
+  "name": "帕累托贡献图",
+  "description": "按贡献从大到小排的柱子，加一条累计占比线（找出占大头的那几项）。查询每个类目一行、一个非负度量，**在查询里按这个度量降序**；累计占比按返回的这些行算",
+  "libs": [
+    "echarts"
+  ],
+  "query": {
+    "measures": [
+      1,
+      1
+    ],
+    "time": false,
+    "dimensions": [
+      1,
+      1
+    ]
+  },
+  "common": "chart",
+  "props": [
+    {
+      "name": "query",
+      "type": "string",
+      "required": true,
+      "label": "查询",
+      "description": "页面里声明的查询名",
+      "maxLength": 64
+    },
+    {
+      "name": "x",
+      "type": "field",
+      "required": true,
+      "label": "类目",
+      "description": "作类目的维度"
+    },
+    {
+      "name": "y",
+      "type": "field",
+      "required": true,
+      "label": "度量",
+      "description": "一个非负的度量；查询要按它降序"
+    }
+  ]
+}

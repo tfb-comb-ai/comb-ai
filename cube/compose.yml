@@ -1,0 +1,150 @@
+# 连接现有 PostgreSQL；不创建数据库容器或数据卷。
+# 复制 .env.example 为 .env，填写后使用 --env-file cube/.env 启动。
+name: shuzi-cube
+services:
+  cube-runtime-init:
+    image: ${CUBE_IMAGE:-cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380}
+    user: "0:0"
+    entrypoint: ["sh", "/shuzi-runtime/init.sh"]
+    network_mode: none
+    restart: "no"
+    volumes:
+      - ./runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+
+  cube:
+    restart: unless-stopped
+    image: ${CUBE_IMAGE:-cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380}
+    # 运行参数在平台设置 → 语义服务器里配：启动脚本读配置代理写的 env，重启号变了自行退出
+    entrypoint: ["sh", "/shuzi-runtime/start.sh", "cube", "--", "docker-entrypoint.sh"]
+    command: ["cubejs", "server"]
+    ports:
+      - "${CUBE_BIND_HOST:-127.0.0.1}:${CUBE_HTTP_PORT:-4000}:4000"
+      - "${CUBE_BIND_HOST:-127.0.0.1}:${CUBE_SQL_PORT:-15432}:15432"
+    environment:
+      NODE_ENV: production
+      CUBEJS_DEV_MODE: "false"
+      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET:?missing Cube secret}
+      CUBEJS_DB_TYPE: postgres
+      CUBEJS_DB_HOST: ${CUBE_PG_HOST:?fill PostgreSQL host}
+      CUBEJS_DB_PORT: "${CUBE_PG_PORT:-5432}"
+      CUBEJS_DB_NAME: ${CUBE_PG_DATABASE:?fill PostgreSQL database}
+      CUBEJS_DB_USER: ${CUBE_READER_USER:?fill PostgreSQL reader user}
+      CUBEJS_DB_PASS: ${CUBE_READER_PASSWORD:?missing reader password}
+      PORT: "4000"
+      # PG 端口（Cube SQL API）：用户名=语义模型 ID，密码=个人访问令牌。不支持 SSL，只在内网开放
+      CUBEJS_PG_SQL_PORT: "15432"
+      CUBEJS_TESSERACT_SQL_PLANNER: "true"
+      CUBEJS_CUBESTORE_HOST: cubestore
+      CUBEJS_CACHE_AND_QUEUE_DRIVER: cubestore
+      CUBEJS_SCHEDULED_REFRESH_DEFAULT: "false"
+      CUBEJS_TELEMETRY: "false"
+      CUBEJS_DB_QUERY_DEFAULT_LIMIT: "500001"
+      # 编排器按模型分，默认每个只跑 2 条：同一模型两条慢查询就把这个模型的查询全堵住（2026-10-09）。
+      # 每个模型一个连接池，调太高模型一多会挤满快照库的连接数
+      CUBEJS_CONCURRENCY: "8"
+      CUBEJS_DB_QUERY_LIMIT: "500001"
+      SHUZI_MODEL_API_URL: ${SHUZI_MODEL_API_URL:-http://shuzi-api:8000/api/v1}
+      SHUZI_CUBE_VERSION: ${CUBE_VERSION:-1.8.31}
+    volumes:
+      - ./cube.js:/cube/conf/cube.js:ro
+      - ./runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+    # 和快照库容器同网，直接用服务名 cube-postgres 互通。
+    # **不要走宿主机**：快照库的端口绑死在 127.0.0.1:55433，容器网络到不了；
+    # 而填 127.0.0.1 更错——在容器里那指容器自己（README 专门警告过，
+    # 之前那个起不来的旧容器就是这么配的）。
+    networks:
+      - shuzi-cube_default
+    depends_on:
+      cubestore:
+        condition: service_started
+      cube-runtime-init:
+        condition: service_completed_successfully
+
+  cube-refresh-worker:
+    restart: unless-stopped
+    image: ${CUBE_REFRESH_IMAGE:-${CUBE_IMAGE:-cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380}}
+    entrypoint:
+      ["sh", "/shuzi-runtime/start.sh", "cube-refresh-worker", "--", "docker-entrypoint.sh"]
+    command: ["cubejs", "server"]
+    environment:
+      NODE_ENV: production
+      CUBEJS_DEV_MODE: "false"
+      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET:?missing Cube secret}
+      CUBEJS_DB_TYPE: postgres
+      CUBEJS_DB_HOST: ${CUBE_PG_HOST:?fill PostgreSQL host}
+      CUBEJS_DB_PORT: "${CUBE_PG_PORT:-5432}"
+      CUBEJS_DB_NAME: ${CUBE_PG_DATABASE:?fill PostgreSQL database}
+      CUBEJS_DB_USER: ${CUBE_READER_USER:?fill PostgreSQL reader user}
+      CUBEJS_DB_PASS: ${CUBE_READER_PASSWORD:?missing reader password}
+      CUBEJS_TESSERACT_SQL_PLANNER: "true"
+      CUBEJS_CUBESTORE_HOST: cubestore
+      CUBEJS_CACHE_AND_QUEUE_DRIVER: cubestore
+      CUBEJS_REFRESH_WORKER: "true"
+      CUBEJS_SCHEDULED_REFRESH_DEFAULT: "true"
+      CUBEJS_TELEMETRY: "false"
+      CUBEJS_DB_QUERY_LIMIT: "500001"
+      SHUZI_MODEL_API_URL: ${SHUZI_MODEL_API_URL:-http://shuzi-api:8000/api/v1}
+      SHUZI_CUBE_VERSION: ${CUBE_REFRESH_VERSION:-${CUBESTORE_VERSION:-${CUBE_VERSION:-1.8.31}}}
+    volumes:
+      - ./cube.js:/cube/conf/cube.js:ro
+      - ./runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+    networks:
+      - shuzi-cube_default
+    depends_on:
+      cubestore:
+        condition: service_started
+      cube-runtime-init:
+        condition: service_completed_successfully
+
+  cubestore:
+    platform: linux/amd64
+    image: ${CUBESTORE_IMAGE:-cubejs/cubestore:v1.8.31@sha256:50e91dc9fb75178424a0d116d47a40143d49bcf5ce1c10bc087389ec805a049e}
+    # 镜像里只有 dash，自己拉不了参数：由配置代理写进共享卷，启动脚本读取
+    entrypoint: ["sh", "/shuzi-runtime/start.sh", "cubestore", "--"]
+    command: ["./cubestored"]
+    environment:
+      CUBESTORE_REMOTE_DIR: /cube/data
+      SHUZI_CUBE_VERSION: ${CUBESTORE_VERSION:-${CUBE_VERSION:-1.8.31}}
+    volumes:
+      - cubestore:/cube/data
+      - ./runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+    networks:
+      - shuzi-cube_default
+    restart: unless-stopped
+    depends_on:
+      cube-runtime-init:
+        condition: service_completed_successfully
+
+  # 配置代理（语义服务器管理设计 §4.2）：每 5 秒向后端拉参数写进共享卷，回报各服务运行状态
+  cube-agent:
+    restart: unless-stopped
+    image: ${CUBE_IMAGE:-cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380}
+    entrypoint: ["node", "/shuzi-runtime/agent.mjs"]
+    environment:
+      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET:?missing Cube secret}
+      SHUZI_MODEL_API_URL: ${SHUZI_MODEL_API_URL:-http://shuzi-api:8000/api/v1}
+      # 默认集群主节点的实例（Cube 集群设计 §3.1）：Cube 的地址要后端（跑在宿主机上）访问得到
+      SHUZI_NODE_SERVICES: cube=http://${CUBE_BIND_HOST:-127.0.0.1}:${CUBE_HTTP_PORT:-4000},cube-refresh-worker,cubestore=${CUBESTORE_NODE_ADDRESS:-cubestore:3030}
+      SHUZI_CUBE_READY_URL: http://cube:4000/readyz
+      # 本机代理的身份（有远程机器时必配，api 也要配同一个值）：内部密钥远程机器也有，不能再当本机身份
+      SHUZI_AGENT_SECRET: ${CUBE_AGENT_SECRET:-}
+    volumes:
+      - ./runtime:/shuzi-runtime:ro
+      - cube-runtime:/runtime
+    networks:
+      - shuzi-cube_default
+    depends_on:
+      cube-runtime-init:
+        condition: service_completed_successfully
+
+volumes:
+  cubestore:
+  cube-runtime:
+
+networks:
+  shuzi-cube_default:
+    external: true

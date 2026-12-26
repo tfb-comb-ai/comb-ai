@@ -1,0 +1,1370 @@
+// @ts-nocheck
+import { z } from 'zod';
+import type {
+    AnyType,
+    ApiExecuteAsyncMetricQueryResults,
+    ApiExecuteAsyncSqlQueryResults,
+    ApiSuccess,
+    ApiSuccessEmpty,
+    CacheMetadata,
+    ItemsMap,
+    KnexPaginatedData,
+    MetricSourcedMergeQuery,
+    ToolDashboardV2Args,
+    ToolName,
+    ToolRunQueryArgs,
+} from '../..';
+import { type UUID } from '../../types/api/uuid';
+import {
+    MAX_RETENTION_WINDOW_HOURS,
+    MIN_RETENTION_WINDOW_HOURS,
+} from '../../types/dataRetention';
+import assertUnreachable from '../../utils/assertUnreachable';
+import { type AiAgentReviewItemStatus } from './aiAgentReviewClassifierTypes';
+import { type AiEvalRunResultAssessment } from './aiEvalAssessment';
+import { type AiComposerChartArtifactConfig } from './composerArtifact';
+import { type AiProjectContextTypedObjectRef } from './projectContext';
+import {
+    type AiAgentBattleProfile,
+    type AiAgentModelConfig,
+    type AiPromptContext,
+    type AiPromptContextInput,
+    type AiPromptResponseTiming,
+    type AiPromptTokenUsage,
+    type AiThreadCreatedFrom,
+} from './requestTypes';
+import { type AgentToolOutput } from './schemas';
+import type {
+    PersistedMergeRunQueryPayload,
+    PersistedRunQueryPayload,
+} from './schemas/persistedRunQueryArgs';
+import { ToolNameSchema } from './schemas/visualizations';
+import { type AiMetricQuery, type AiResultType } from './types';
+
+export * from './adminTypes';
+export * from './aiEvalAssessment';
+export * from './canonicalizeAiMerge';
+export * from './chartConfig/slack';
+export * from './chartConfig/web';
+export * from './constants';
+export * from './coder';
+export * from './composerArtifact';
+export * from './dashboardContext';
+export * from './dashboardLayout';
+export * from './aiAgentReviewClassifierTypes';
+export * from './documentGuidance';
+export * from './documentTypes';
+export * from './filterExploreByTags';
+export * from './projectContext';
+export * from './requestTypes';
+export * from './schemas';
+export * from './schemas/agentReadiness';
+export * from './schemas/agentSuggestions';
+export * from './types';
+export * from './utils';
+export * from './validators';
+
+export type AiMcpServerAuthType = 'none' | 'bearer' | 'oauth';
+export type AiMcpCredentialScope = 'shared' | 'user';
+export type AiMcpServerConnectionStatus =
+    | 'not_connected'
+    | 'connecting'
+    | 'connected'
+    | 'error';
+
+export type AiMcpServer = {
+    uuid: string;
+    projectUuid: string;
+    name: string;
+    url: string;
+    iconUrl: string | null;
+    authType: AiMcpServerAuthType;
+    allowOAuthCredentialSharing: boolean;
+    hasCredentials: boolean;
+    credentialScope: AiMcpCredentialScope | null;
+    connectionStatus: AiMcpServerConnectionStatus | null;
+    error: string | null;
+    connectedByUserUuid: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+};
+
+export type AiMcpServerTool = {
+    uuid: string;
+    mcpServerUuid: string;
+    toolName: string;
+    title: string | null;
+    description: string | null;
+    inputSchema: unknown;
+    annotations: unknown | null;
+    meta: unknown | null;
+    createdAt: Date;
+    updatedAt: Date;
+};
+
+export type AiMcpServerToolInput = Pick<
+    AiMcpServerTool,
+    | 'toolName'
+    | 'title'
+    | 'description'
+    | 'inputSchema'
+    | 'annotations'
+    | 'meta'
+>;
+
+export type AiAgentMcpServerTool = AiMcpServerTool & {
+    agentUuid: string;
+    enabled: boolean;
+};
+
+export type AiAgentMcpServerToolUpdate = Pick<
+    AiAgentMcpServerTool,
+    'toolName' | 'enabled'
+>;
+
+export type AiAgentIntegration = {
+    type: 'slack';
+    channelId: string;
+};
+
+export const baseAgentSchema = z.object({
+    uuid: z.string(),
+    projectUuid: z.string(),
+    organizationUuid: z.string(),
+
+    name: z.string(),
+    description: z.string().nullable(),
+    imageUrl: z.string().url().nullable(),
+    imageUrlSource: z.enum(['upload', 'url']).nullable(),
+
+    tags: z.array(z.string()).nullable(),
+
+    integrations: z.array(
+        z.object({
+            type: z.literal('slack'),
+            channelId: z.string(),
+        }),
+    ),
+
+    createdAt: z.coerce.date(),
+    updatedAt: z.coerce.date(),
+
+    instruction: z
+        .string()
+        .max(
+            8192,
+            'Custom instruction is too long. Maximum allowed is 8,100 characters.',
+        )
+        .nullable(),
+    provider: z.string(),
+    model: z.string(),
+    groupAccess: z.array(z.string()),
+    userAccess: z.array(z.string()),
+    spaceAccess: z.array(z.string()),
+    enableDataAccess: z.boolean(),
+    enableSelfImprovement: z.boolean(),
+    enableContentTools: z.boolean(),
+    enableUserContext: z.boolean(),
+    enableSqlMode: z.boolean(),
+    adminOnly: z.boolean(),
+    modelConfig: z.custom<AiAgentModelConfig>().nullable(),
+    version: z.number(),
+    threadRetentionHours: z
+        .number()
+        .int()
+        .min(MIN_RETENTION_WINDOW_HOURS)
+        .max(MAX_RETENTION_WINDOW_HOURS)
+        .nullable(),
+});
+
+export type BaseAiAgent = z.infer<typeof baseAgentSchema>;
+
+export type AiAgent = Pick<
+    BaseAiAgent,
+    | 'uuid'
+    | 'projectUuid'
+    | 'organizationUuid'
+    | 'integrations'
+    | 'tags'
+    | 'name'
+    | 'description'
+    | 'createdAt'
+    | 'updatedAt'
+    | 'instruction'
+    | 'imageUrl'
+    | 'imageUrlSource'
+    | 'groupAccess'
+    | 'userAccess'
+    | 'spaceAccess'
+    | 'enableDataAccess'
+    | 'enableSelfImprovement'
+    | 'enableContentTools'
+    | 'enableUserContext'
+    | 'enableSqlMode'
+    | 'adminOnly'
+    | 'modelConfig'
+    | 'version'
+    | 'threadRetentionHours'
+>;
+
+export type AiAgentSummary = Pick<
+    AiAgent,
+    | 'uuid'
+    | 'name'
+    | 'description'
+    | 'integrations'
+    | 'tags'
+    | 'projectUuid'
+    | 'organizationUuid'
+    | 'createdAt'
+    | 'updatedAt'
+    | 'instruction'
+    | 'imageUrl'
+    | 'imageUrlSource'
+    | 'groupAccess'
+    | 'userAccess'
+    | 'spaceAccess'
+    | 'enableDataAccess'
+    | 'enableSelfImprovement'
+    | 'enableContentTools'
+    | 'enableUserContext'
+    | 'enableSqlMode'
+    | 'adminOnly'
+    | 'modelConfig'
+    | 'version'
+    | 'threadRetentionHours'
+>;
+
+
+export const isSpaceRestrictedAgent = (
+    agent: Pick<AiAgent, 'spaceAccess'>,
+): boolean => agent.spaceAccess.length > 0;
+
+export const hasAiAgentAccessToSpace = (
+    agent: Pick<AiAgent, 'spaceAccess'>,
+    spaceUuid: string,
+): boolean =>
+    !isSpaceRestrictedAgent(agent) || agent.spaceAccess.includes(spaceUuid);
+
+export type AiAgentUser = {
+    uuid: string;
+    name: string;
+};
+
+export type AiThreadCompaction = {
+    uuid: string;
+    threadUuid: string;
+    compactedThroughPromptUuid: string;
+    triggeringPromptUuid: string;
+    createdAt: string;
+};
+
+export type AiAgentMessageUser<TUser extends AiAgentUser = AiAgentUser> = {
+    role: 'user';
+    uuid: string;
+    threadUuid: string;
+    message: string;
+    createdAt: string;
+
+    user: TUser;
+    context: AiPromptContext;
+    steers: AiPromptSteer[];
+
+
+
+
+
+    hidden: boolean;
+};
+
+export type AiPromptSteer = {
+    uuid: string;
+    promptUuid: string;
+    message: string;
+    createdAt: string;
+    consumedAt: string | null;
+    consumedStep: number | null;
+};
+
+export type AiAgentMessageAssistantArtifact = Pick<
+    AiArtifact,
+    | 'artifactUuid'
+    | 'versionNumber'
+    | 'versionUuid'
+    | 'title'
+    | 'description'
+    | 'artifactType'
+>;
+
+export type AiAgentMessageAssistant = {
+    role: 'assistant';
+    status: 'idle' | 'pending' | 'error';
+    uuid: string;
+    threadUuid: string;
+
+
+    message: string | null;
+
+    errorMessage: string | null;
+    interrupted: boolean;
+
+
+    createdAt: string;
+
+    humanScore: number | null;
+    humanFeedback?: string | null;
+
+    toolCalls: AiAgentToolCall[];
+    toolResults: AiAgentToolResult[];
+    reasoning: AiAgentReasoning[];
+    savedQueryUuid: string | null;
+
+    artifacts: AiAgentMessageAssistantArtifact[] | null;
+    referencedArtifacts: AiAgentMessageAssistantArtifact[] | null;
+    modelConfig: AiAgentModelConfig | null;
+    tokenUsage: AiPromptTokenUsage | null;
+    responseTiming: AiPromptResponseTiming | null;
+};
+
+export type AiAgentMessage<TUser extends AiAgentUser = AiAgentUser> =
+    | AiAgentMessageUser<TUser>
+    | AiAgentMessageAssistant;
+
+export type AiAgentThreadLiveState = 'working' | 'waiting_for_you' | 'idle';
+
+export type AiAgentThreadStateSource = 'deterministic' | 'classified';
+
+export type AiAgentThreadLiveStatus = {
+    threadUuid: string;
+    state: AiAgentThreadLiveState;
+    stateChangedAt: string | null;
+    source: AiAgentThreadStateSource;
+};
+
+export type AiAgentThreadSummary<TUser extends AiAgentUser = AiAgentUser> = {
+    uuid: string;
+    agentUuid: string;
+    createdAt: string;
+    createdFrom: AiThreadCreatedFrom;
+    title: string | null;
+    titleGeneratedAt: string | null;
+    pinnedAt: string | null;
+    battleProfile: AiAgentBattleProfile | null;
+    firstMessage: {
+        uuid: string;
+        message: string;
+    };
+    user: TUser;
+    liveStatus: AiAgentThreadLiveStatus | null;
+};
+
+export type AiAgentThreadShare = {
+    uuid: string;
+    nanoid: string;
+    threadUuid: string;
+    agentUuid: string;
+    projectUuid: string;
+    organizationUuid: string;
+    snapshotPromptUuid: string;
+    createdByUserUuid: string;
+    createdAt: string;
+    revokedAt: string | null;
+    shareUrl: string;
+};
+
+export type AiAgentThread<TUser extends AiAgentUser = AiAgentUser> =
+    AiAgentThreadSummary<TUser> & {
+        messages: AiAgentMessage<TUser>[];
+        compactions: AiThreadCompaction[];
+    };
+
+export type ApiAiAgentResponse = {
+    status: 'ok';
+    results: AiAgent;
+};
+
+export type AiAgentMemorySource = {
+    slug: string;
+    agentUuid: string | null;
+    threadUuid: string;
+    threadTitle: string | null;
+    threadSummary: string;
+};
+
+export type AiAgentMemoryStatus =
+    | 'active'
+    | 'superseded'
+    | 'retired'
+    | 'promoted';
+
+export type AiAgentMemoryEditableStatus = 'active' | 'retired';
+
+
+
+
+
+
+
+export type AiAgentMemoryScope = 'user' | 'project';
+
+export type AiAgentMemory = {
+    uuid: string;
+    slug: string;
+    title: string;
+    rawMemory: string;
+    terms: string[];
+    objects: AiProjectContextTypedObjectRef[];
+    status: AiAgentMemoryStatus;
+    scope: AiAgentMemoryScope;
+    generatedAt: string;
+    citedCount: number;
+    provenance:
+        | { type: 'source_thread'; source: AiAgentMemorySource }
+        | { type: 'consolidated'; sources: AiAgentMemorySource[] };
+    replacementSlug: string | null;
+    promotionReviewItem: {
+        uuid: string;
+        status: AiAgentReviewItemStatus;
+        blocksNewNomination: boolean;
+    } | null;
+};
+
+export type ApiAiAgentMemoryResponse = ApiSuccess<AiAgentMemory>;
+
+
+export type AiAgentUserMemoryItem = {
+    uuid: string;
+    slug: string;
+    title: string;
+
+    summary: string;
+    status: AiAgentMemoryStatus;
+    scope: AiAgentMemoryScope;
+
+    agent: {
+        uuid: string;
+        name: string;
+        imageUrl: string | null;
+    } | null;
+    sourceThreadUuid: string | null;
+    citedCount: number;
+    lastCitedAt: string | null;
+    pulledCount: number;
+    lastPulledAt: string | null;
+    generatedAt: string;
+};
+
+export type AiAgentUserMemoriesSummary = {
+    memories: AiAgentUserMemoryItem[];
+};
+
+export type ApiAiAgentUserMemoriesResponse = ApiSuccess<
+    KnexPaginatedData<AiAgentUserMemoriesSummary>
+>;
+
+
+
+
+
+export type AiAgentMemoryConsolidationInputEntry = {
+    id: string;
+    title: string;
+    memory: string;
+    terms: string[];
+    objects: Array<{
+        object: AiProjectContextTypedObjectRef;
+        resolved: boolean;
+    }>;
+    scope: AiAgentMemoryScope;
+    cited_count: number;
+    age_days: number;
+    generated_at: string;
+};
+
+export type AiAgentMemoryConsolidationOperation =
+    | {
+          type: 'merge';
+          source_slugs: string[];
+          slug: string;
+          title: string;
+          memory: string;
+          terms: string[];
+          objects: AiProjectContextTypedObjectRef[];
+          reason: string;
+      }
+    | {
+          type: 'promote';
+          slug: string;
+          reason: string;
+      }
+    | {
+          type: 'supersede';
+          loser_slug: string;
+          winner_slug: string;
+          reason: string;
+      }
+    | {
+          type: 'retire';
+          slug: string;
+          reason: string;
+      };
+
+export type AiAgentMemoryConsolidationOperationType =
+    AiAgentMemoryConsolidationOperation['type'];
+
+export const AI_AGENT_MEMORY_CONSOLIDATION_OPERATION_TYPES: ReadonlyArray<AiAgentMemoryConsolidationOperationType> =
+    ['merge', 'promote', 'supersede', 'retire'];
+
+export const AI_AGENT_MEMORY_PROMOTION_MIN_CITED_COUNT = 10;
+
+export const hasSufficientPromotionCitations = (citedCount: number): boolean =>
+    citedCount >= AI_AGENT_MEMORY_PROMOTION_MIN_CITED_COUNT;
+
+
+export type AiAgentMemoryConsolidationMergeOperation = Extract<
+    AiAgentMemoryConsolidationOperation,
+    { type: 'merge' }
+>;
+
+
+
+
+
+
+export const getAiAgentMemoryConsolidationOperationSlugs = (
+    operation: AiAgentMemoryConsolidationOperation,
+): string[] => {
+    switch (operation.type) {
+        case 'merge':
+            return operation.source_slugs;
+        case 'promote':
+            return [operation.slug];
+        case 'supersede':
+            return [operation.loser_slug, operation.winner_slug];
+        case 'retire':
+            return [operation.slug];
+        default:
+            return assertUnreachable(operation, 'Unknown consolidation op');
+    }
+};
+
+
+export const AI_AGENT_MEMORY_CONSOLIDATION_REJECTION_REASONS = [
+    'unknown_slug',
+    'duplicate_target',
+    'self_supersede',
+    'insufficient_sources',
+    'insufficient_citations',
+    'promotion_conflict',
+    'promotion_failed',
+    'row_moved',
+] as const;
+
+export type AiAgentMemoryConsolidationRejectionReason =
+    (typeof AI_AGENT_MEMORY_CONSOLIDATION_REJECTION_REASONS)[number];
+
+export type AiAgentMemoryConsolidationRejection = {
+    operation: AiAgentMemoryConsolidationOperation;
+    reason: AiAgentMemoryConsolidationRejectionReason;
+};
+
+export type AiAgentMemoryConsolidationRunStatus = 'succeeded' | 'failed';
+
+
+export const AI_AGENT_MEMORY_CONSOLIDATION_TRIGGERS = [
+    'scheduled',
+    'manual',
+] as const;
+
+export type AiAgentMemoryConsolidationTrigger =
+    (typeof AI_AGENT_MEMORY_CONSOLIDATION_TRIGGERS)[number];
+
+export type ApiUpdateAiAgentMemoryStatusRequest = {
+    status: AiAgentMemoryEditableStatus;
+};
+
+export type ApiUpdateAiAgentMemoryStatusResponse = ApiSuccessEmpty;
+
+export type ApiTriggerAiAgentMemoryDistillResponse = ApiSuccess<{
+    jobId: string;
+}>;
+
+export type ApiAiAgentAvatarUploadResponse = ApiSuccess<AiAgent>;
+
+export type ApiAiAgentSummaryResponse = {
+    status: 'ok';
+    results: AiAgentSummary[];
+};
+
+export type ApiCreateAiAgent = Pick<
+    AiAgent,
+    | 'projectUuid'
+    | 'integrations'
+    | 'tags'
+    | 'name'
+    | 'description'
+    | 'instruction'
+    | 'imageUrl'
+    | 'groupAccess'
+    | 'userAccess'
+    | 'spaceAccess'
+    | 'enableDataAccess'
+    | 'enableSelfImprovement'
+    | 'version'
+> & {
+    enableContentTools?: boolean;
+    enableUserContext?: boolean;
+    enableSqlMode?: boolean;
+    adminOnly?: boolean;
+    mcpServerUuids?: string[];
+    modelConfig?: AiAgentModelConfig | null;
+    threadRetentionHours?: number | null;
+};
+
+export type ApiUpdateAiAgent = Partial<
+    Pick<
+        AiAgent,
+        | 'projectUuid'
+        | 'integrations'
+        | 'tags'
+        | 'name'
+        | 'description'
+        | 'instruction'
+        | 'imageUrl'
+        | 'groupAccess'
+        | 'userAccess'
+        | 'spaceAccess'
+        | 'enableDataAccess'
+        | 'enableSelfImprovement'
+        | 'enableContentTools'
+        | 'enableUserContext'
+        | 'adminOnly'
+        | 'modelConfig'
+        | 'version'
+    >
+> & {
+    uuid: string;
+    enableSqlMode?: boolean;
+    mcpServerUuids?: string[];
+    threadRetentionHours?: number | null;
+};
+
+export type ApiCreateAiAgentResponse = {
+    status: 'ok';
+    results: AiAgent;
+};
+
+export type ApiCreateAiMcpServer = {
+    name: string;
+    url: string;
+    authType: AiMcpServerAuthType;
+    allowOAuthCredentialSharing?: boolean;
+    credentialScope?: AiMcpCredentialScope;
+    credentials?: {
+        bearerToken?: string;
+        clientId?: string;
+        clientSecret?: string;
+    } | null;
+};
+
+export type ApiUpdateAiMcpServerCredentialBody = {
+    bearerToken: string;
+};
+
+export type ApiAiMcpOAuthCredentialRequest = {
+    credentialScope?: AiMcpCredentialScope;
+};
+
+export type ApiAiMcpServerListResponse = ApiSuccess<AiMcpServer[]>;
+export type ApiAiMcpServerResponse = ApiSuccess<AiMcpServer>;
+export type ApiAiMcpServerToolListResponse = ApiSuccess<AiMcpServerTool[]>;
+export type ApiAiAgentMcpServerToolListResponse = ApiSuccess<
+    AiAgentMcpServerTool[]
+>;
+export type ApiUpdateAiAgentMcpServerToolsRequest = {
+    toolSettings: AiAgentMcpServerToolUpdate[];
+};
+export type ApiStartAiMcpOAuthResponse = ApiSuccess<{
+    authorizationUrl: string;
+}>;
+
+
+
+
+export const GITHUB_MCP_SERVER_URL = 'https://api.githubcopilot.com/mcp/';
+export const GITHUB_MCP_SERVER_NAME = 'GitHub';
+
+
+
+export const isGithubMcpServerUrl = (url: string): boolean => {
+    try {
+        return (
+            new URL(url).hostname === new URL(GITHUB_MCP_SERVER_URL).hostname
+        );
+    } catch {
+        return false;
+    }
+};
+
+export type ApiConnectGithubMcpServerBody = {
+    personalAccessToken: string;
+    credentialScope: AiMcpCredentialScope;
+};
+
+
+
+export type AiMcpGithubConnectMode = 'github_app' | 'pat';
+
+export type AiMcpGithubAvailability = {
+
+    available: boolean;
+    availableModes: AiMcpGithubConnectMode[];
+
+
+    alreadyConnected: boolean;
+
+
+    hasGithubAppInstallation: boolean;
+};
+export type ApiAiMcpGithubAvailabilityResponse =
+    ApiSuccess<AiMcpGithubAvailability>;
+
+export type ApiAiAgentThreadSummaryListResponse = {
+    status: 'ok';
+    results: AiAgentThreadSummary[];
+};
+
+export type ApiAiAgentThreadLiveStatusesResponse = {
+    status: 'ok';
+    results: {
+        statuses: AiAgentThreadLiveStatus[];
+        generatedAt: string;
+    };
+};
+
+export type AiAgentThreadFilters = {
+    agentUuid?: string;
+    createdFrom?: AiThreadCreatedFrom;
+    search?: string;
+};
+
+export type AiAgentProjectThreadSummary<
+    TUser extends AiAgentUser = AiAgentUser,
+> = AiAgentThreadSummary<TUser> & {
+    agentName: string;
+    agentImageUrl: string | null;
+};
+
+export type ApiAiAgentProjectThreadSummaryListResponse = ApiSuccess<
+    KnexPaginatedData<AiAgentProjectThreadSummary[]>
+>;
+
+export type ApiAiAgentThreadResponse = {
+    status: 'ok';
+    results: AiAgentThread;
+};
+
+
+
+
+
+
+
+export type AiAgentThreadPullRequest = {
+    prUrl: string;
+    repo: string | null;
+    prNumber: number | null;
+    title: string | null;
+    summary: string | null;
+    state: 'open' | 'merged' | 'closed' | null;
+    additions: number | null;
+    deletions: number | null;
+    changedFiles: number | null;
+    commitSha: string | null;
+};
+
+export type ApiAiAgentThreadPullRequestResponse =
+    ApiSuccess<AiAgentThreadPullRequest | null>;
+
+
+
+
+
+
+
+export type AiAgentThreadWorkstream = {
+    prUrl: string;
+    repository: string;
+    prNumber: number;
+    title: string | null;
+    summary: string | null;
+    state: 'open' | 'merged' | 'closed' | null;
+};
+
+export type ApiAiAgentThreadWorkstreamsResponse = ApiSuccess<
+    AiAgentThreadWorkstream[]
+>;
+
+export type ApiAiAgentThreadCreateRequest = {
+    prompt?: string;
+    context?: AiPromptContextInput;
+    modelConfig?: AiAgentModelConfig;
+    originatingInstallationUuid?: string;
+
+    battleProfile?: AiAgentBattleProfile;
+};
+
+export type ApiAiAgentThreadCreateResponse = ApiSuccess<AiAgentThreadSummary>;
+
+export type ApiAiAgentThreadMessageCreateRequest = {
+    prompt: string;
+    context?: AiPromptContextInput;
+    modelConfig?: AiAgentModelConfig;
+    originatingInstallationUuid?: string;
+
+
+
+
+
+    hidden?: boolean;
+};
+
+export type ApiAiAgentSqlApprovalRequest = {
+    decision: 'approved' | 'rejected';
+};
+
+export type ApiAiAgentThreadStreamRequest = {
+
+
+
+
+
+
+    enableSqlMode?: boolean;
+
+
+
+
+
+    autoApproveSql?: boolean;
+
+
+
+
+
+
+    toolHints?: string[];
+};
+
+export type ApiAiAgentSqlApprovalResponse = ApiSuccess<{
+    decision: 'approved' | 'rejected';
+}>;
+
+export type ApiAiAgentThreadMessageInterruptResponse = ApiSuccess<{
+    interrupted: true;
+}>;
+
+export type ApiAiAgentThreadMessageSteerResponse = ApiSuccess<{
+    steer: AiPromptSteer;
+}>;
+
+export type ApiCreateAiAgentThreadMessageSteer = {
+    message: string;
+};
+
+export type ApiAiAgentThreadMessageCreateResponse = ApiSuccess<
+    AiAgentMessageUser<AiAgentUser>
+>;
+
+export type ApiAiAgentThreadDataAppRestoreRequest = {
+    appUuid: UUID;
+    version: number;
+};
+
+export type ApiAiAgentThreadDataAppRestoreResponse = ApiSuccess<{
+    appUuid: string;
+    version: number;
+    restoredFromVersion: number;
+    promptUuid: string;
+}>;
+
+export type ApiAiAgentStartThreadResponse = {
+    status: 'ok';
+    results: {
+        jobId: string;
+        threadUuid: string;
+    };
+};
+
+export type ApiAiAgentThreadGenerateResponse = {
+    status: 'ok';
+    results: {
+        response: string;
+    };
+};
+
+export type ApiAiAgentThreadGenerateTitleResponse = {
+    status: 'ok';
+    results: {
+        title: string;
+    };
+};
+
+export const AI_AGENT_THREAD_TITLE_MAX_LENGTH = 200;
+
+export type ApiAiAgentThreadUpdateRequest = {
+    title: string;
+};
+
+export type ApiAiAgentThreadMessageViz = {
+    type: AiResultType;
+    metricQuery: AiMetricQuery;
+    chartOptions?: object;
+    results: {
+        rows: Record<string, AnyType>[];
+        cacheMetadata: CacheMetadata;
+        fields: ItemsMap;
+    };
+};
+
+export type ApiAiAgentThreadMessageVizResponse = {
+    status: 'ok';
+    results: ApiAiAgentThreadMessageViz;
+};
+
+export type AiVizMetadata = {
+    title: string | null;
+    description: string | null;
+};
+
+export type ApiAiAgentThreadMessageVizQuery = {
+    source: 'semantic';
+    type: AiResultType;
+    query: ApiExecuteAsyncMetricQueryResults;
+
+    mergeQuery: MetricSourcedMergeQuery | null;
+    metadata: AiVizMetadata;
+};
+
+export type ApiAiAgentThreadMessageVizQueryResponse = {
+    status: 'ok';
+    results: ApiAiAgentThreadMessageVizQuery;
+};
+
+export type ApiAiAgentSqlArtifactVizQuery = {
+    source: 'sql';
+    type: AiResultType.TABLE_RESULT;
+    query: ApiExecuteAsyncSqlQueryResults;
+    sql: string;
+    limit: number;
+    metadata: AiVizMetadata;
+};
+
+export type ApiAiAgentArtifactVizQuery =
+    | ApiAiAgentThreadMessageVizQuery
+    | ApiAiAgentSqlArtifactVizQuery;
+
+export const isAiAgentSqlArtifactVizQuery = (
+    query: ApiAiAgentArtifactVizQuery,
+): query is ApiAiAgentSqlArtifactVizQuery => query.source === 'sql';
+
+export type ApiAiAgentArtifactVizQueryResponse = {
+    status: 'ok';
+    results: ApiAiAgentArtifactVizQuery;
+};
+
+export type AiAgentUserPreferences = {
+    defaultAgentUuid: AiAgent['uuid'];
+};
+
+export type ApiGetUserAgentPreferencesResponse =
+    | ApiSuccess<AiAgentUserPreferences>
+    | ApiSuccessEmpty;
+
+export type ApiUpdateUserAgentPreferences = AiAgentUserPreferences;
+
+export type ApiUpdateUserAgentPreferencesResponse = ApiSuccessEmpty;
+
+
+
+export type AiAgentMcpToolName = string;
+export type AiAgentToolType = 'built-in' | 'mcp';
+export type AiAgentToolName = ToolName | AiAgentMcpToolName;
+
+export type AiAgentToolCallMcpServer = Pick<
+    AiMcpServer,
+    'uuid' | 'name' | 'iconUrl'
+>;
+
+export const isAiAgentMcpToolName = (
+    toolName: string,
+): toolName is AiAgentMcpToolName => toolName.startsWith('mcp_');
+
+export const isAiAgentToolName = (
+    toolName: string,
+): toolName is AiAgentToolName =>
+    ToolNameSchema.safeParse(toolName).success ||
+    isAiAgentMcpToolName(toolName);
+
+type AiAgentBaseToolCall = {
+    uuid: string;
+    promptUuid: string;
+    toolCallId: string;
+    parentToolCallId: string | null;
+    createdAt: Date;
+    toolArgs: object;
+};
+
+export type AiAgentToolCall = AiAgentBaseToolCall &
+    (
+        | {
+              toolType: 'built-in';
+
+              toolName: string;
+          }
+        | {
+              toolType: 'mcp';
+              toolName: AiAgentMcpToolName;
+              mcpServer: AiAgentToolCallMcpServer | null;
+          }
+    );
+
+type AiAgentBaseToolResult = {
+    uuid: string;
+    promptUuid: string;
+    result: string;
+    createdAt: Date;
+    toolCallId: string;
+};
+
+export type AiAgentToolResult = AiAgentBaseToolResult &
+    (
+        | {
+              toolType: 'built-in';
+              toolName: Exclude<ToolName, never>;
+              metadata: AgentToolOutput['metadata'];
+          }
+        | {
+              toolType: 'mcp';
+              toolName: AiAgentMcpToolName;
+              metadata: Record<string, unknown> | null;
+          }
+    );
+
+export type AiAgentReasoning = {
+    uuid: string;
+    promptUuid: string;
+    reasoningId: string;
+    text: string;
+    createdAt: Date;
+};
+
+export type AiAgentExploreAccessSummary = {
+    exploreName: string;
+    joinedTables: string[];
+    dimensions: string[];
+    metrics: string[];
+};
+
+export type ApiAiAgentExploreAccessSummaryResponse = ApiSuccess<
+    AiAgentExploreAccessSummary[]
+>;
+
+export type AiSqlChartArtifactConfig = {
+    source: 'sql';
+    sql: string;
+    limit: number;
+};
+
+export type AiLegacySemanticChartArtifactConfig = ToolRunQueryArgs;
+
+export type AiSemanticChartArtifactConfig = {
+    source: 'semantic';
+    config: PersistedRunQueryPayload;
+
+    contentAsCode?: unknown;
+};
+
+export type AiMergeChartArtifactConfig = {
+    source: 'merge';
+    schemaVersion: 1;
+    config: PersistedMergeRunQueryPayload;
+    contentAsCode?: unknown;
+};
+
+
+
+
+export type AiCustomChartTypeChartArtifactConfig = {
+    source: 'customChartType';
+    schemaVersion: 1;
+    dataAppVizUuid: string;
+
+    dataAppVizVersion?: number;
+    config: PersistedRunQueryPayload;
+    contentAsCode?: unknown;
+};
+
+export type AiChartArtifactConfig =
+    | AiSemanticChartArtifactConfig
+    | AiMergeChartArtifactConfig
+    | AiCustomChartTypeChartArtifactConfig
+    | AiSqlChartArtifactConfig
+    | AiComposerChartArtifactConfig;
+
+export type AiArtifact = {
+    artifactUuid: string;
+    threadUuid: string;
+    promptUuid: string | null;
+    artifactType: 'chart' | 'dashboard';
+    savedQueryUuid: string | null;
+    savedSqlUuid: string | null;
+    savedDashboardUuid: string | null;
+    createdAt: Date;
+    versionNumber: number;
+    versionUuid: string;
+    title: string | null;
+    description: string | null;
+    chartConfig: AiChartArtifactConfig | null;
+    dashboardConfig: ToolDashboardV2Args | null;
+    versionCreatedAt: Date;
+    verifiedByUserUuid: string | null;
+    verifiedAt: Date | null;
+};
+
+export const isAiSqlChartArtifactConfig = (
+    config: unknown,
+): config is AiSqlChartArtifactConfig =>
+    typeof config === 'object' &&
+    config !== null &&
+    'source' in config &&
+    config.source === 'sql' &&
+    'sql' in config &&
+    typeof config.sql === 'string' &&
+    'limit' in config &&
+    typeof config.limit === 'number';
+
+export const isAiMergeChartArtifactConfig = (
+    config: unknown,
+): config is AiMergeChartArtifactConfig =>
+    typeof config === 'object' &&
+    config !== null &&
+    'source' in config &&
+    config.source === 'merge' &&
+    'schemaVersion' in config &&
+    config.schemaVersion === 1 &&
+    'config' in config &&
+    typeof config.config === 'object' &&
+    config.config !== null;
+
+export type AiArtifactTSOACompat = Omit<
+    AiArtifact,
+    'chartConfig' | 'dashboardConfig'
+> & {
+    chartConfig: Record<string, unknown> | null;
+    dashboardConfig: Record<string, unknown> | null;
+};
+
+export type ApiAiAgentArtifactResponse = ApiSuccess<AiArtifact>;
+export type ApiAiAgentArtifactResponseTSOACompat =
+    ApiSuccess<AiArtifactTSOACompat>;
+
+export type AiAgentVerifiedArtifact = {
+    artifactUuid: string;
+    versionUuid: string;
+    artifactType: 'chart' | 'dashboard';
+    title: string | null;
+    description: string | null;
+    verifiedAt: Date;
+    verifiedBy: {
+        userUuid: string;
+        firstName: string;
+        lastName: string;
+    };
+    referenceCount: number;
+    threadUuid: string;
+    promptUuid: string | null;
+};
+
+export type ApiAiAgentVerifiedArtifactsResponse = ApiSuccess<
+    KnexPaginatedData<AiAgentVerifiedArtifact[]>
+>;
+
+export type ApiAiAgentVerifiedQuestionsResponse = ApiSuccess<
+    { question: string; uuid: string }[]
+>;
+
+export type AiAgentEvaluationPrompt = {
+    evalPromptUuid: string;
+    createdAt: Date;
+} & (
+    | {
+          type: 'string';
+          prompt: string;
+          expectedResponse: string | null;
+      }
+    | {
+          type: 'thread';
+          promptUuid: string;
+          threadUuid: string;
+          expectedResponse: string | null;
+      }
+);
+
+export type AiAgentEvaluation = {
+    evalUuid: string;
+    agentUuid: string;
+    title: string;
+    description: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+    prompts: AiAgentEvaluationPrompt[];
+};
+
+export type AiAgentEvaluationSummary = Pick<
+    AiAgentEvaluation,
+    | 'evalUuid'
+    | 'agentUuid'
+    | 'title'
+    | 'description'
+    | 'createdAt'
+    | 'updatedAt'
+>;
+
+export type AiAgentEvaluationRunSummary = {
+    runUuid: string;
+    evalUuid: string;
+    status: 'pending' | 'running' | 'completed' | 'failed';
+    completedAt: Date | null;
+    createdAt: Date;
+    passedAssessments: number;
+    failedAssessments: number;
+};
+
+export type AiAgentEvaluationRun = AiAgentEvaluationRunSummary & {
+    results: AiAgentEvaluationRunResult[];
+};
+
+export type AiAgentEvaluationRunResult = {
+    resultUuid: string;
+    evalPromptUuid: string | null;
+    threadUuid: string | null;
+    status: 'pending' | 'running' | 'completed' | 'assessing' | 'failed';
+    errorMessage: string | null;
+    completedAt: Date | null;
+    createdAt: Date;
+    assessment: AiEvalRunResultAssessment | null;
+    prompt: string | null;
+    expectedResponse: string | null;
+};
+
+
+
+
+
+
+export type CreateEvaluationPrompt =
+    | { prompt: string; expectedResponse: string | null }
+    | {
+          promptUuid: string;
+          threadUuid: string;
+          expectedResponse: string | null;
+      };
+
+
+
+
+export const isStringPrompt = (
+    prompt: CreateEvaluationPrompt,
+): prompt is { prompt: string; expectedResponse: string | null } =>
+    'prompt' in prompt;
+
+
+
+
+export const isThreadPrompt = (
+    prompt: CreateEvaluationPrompt,
+): prompt is {
+    promptUuid: string;
+    threadUuid: string;
+    expectedResponse: string | null;
+} => 'promptUuid' in prompt && 'threadUuid' in prompt;
+
+export type ApiCreateEvaluationRequest = {
+    title: string;
+    description?: string;
+    prompts: CreateEvaluationPrompt[];
+};
+
+export type ApiUpdateEvaluationRequest = {
+    title?: string;
+    description?: string;
+    prompts?: CreateEvaluationPrompt[];
+};
+
+export type ApiAppendEvaluationRequest = {
+    prompts: CreateEvaluationPrompt[];
+};
+
+
+export type ApiAiAgentEvaluationSummaryListResponse = ApiSuccess<
+    AiAgentEvaluationSummary[]
+>;
+export type ApiAiAgentEvaluationResponse = ApiSuccess<AiAgentEvaluation>;
+export type ApiAiAgentEvaluationRunResponse =
+    ApiSuccess<AiAgentEvaluationRunSummary>;
+export type ApiAiAgentEvaluationRunSummaryListResponse = ApiSuccess<
+    KnexPaginatedData<{
+        runs: AiAgentEvaluationRunSummary[];
+    }>
+>;
+export type ApiAiAgentEvaluationRunResultsResponse =
+    ApiSuccess<AiAgentEvaluationRun>;
+
+export type ApiCreateEvaluationResponse = ApiSuccess<
+    Pick<AiAgentEvaluation, 'evalUuid'>
+>;
+export type ApiUpdateEvaluationResponse = ApiSuccess<AiAgentEvaluation>;
+
+export type ApiCloneThreadResponse = ApiSuccess<AiAgentThreadSummary>;
+
+export type ApiCreateAiAgentThreadShareRequest = Record<string, never>;
+export type ApiAiAgentThreadShareResponse = ApiSuccess<AiAgentThreadShare>;
+export type ApiCloneAiAgentThreadShareResponse =
+    ApiSuccess<AiAgentThreadSummary>;
+
+export type ApiAppendInstructionRequest = {
+    instruction: string;
+};
+
+export type ApiAppendInstructionResponse = ApiSuccess<{
+    updatedInstruction: string;
+}>;
+
+export type AgentSummaryContext = {
+    uuid: string;
+    projectUuid: string;
+    name: string;
+    description: string | null;
+    explores: string[];
+    verifiedQuestions: string[];
+    instruction: string | null;
+};
+
+export type AiAgentWithContext = AiAgentSummary & {
+    context: AgentSummaryContext;
+};
+
+export type AiModelOption = {
+    name: string;
+    modelId: string;
+    displayName: string;
+    description: string;
+    provider: string;
+    groupLabel?: string;
+    default: boolean;
+    supportsReasoning: boolean;
+    deprecated: boolean;
+};
+
+export type ApiAiAgentModelOptionsResponse = ApiSuccess<AiModelOption[]>;
