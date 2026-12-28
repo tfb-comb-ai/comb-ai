@@ -9,7 +9,7 @@
 ```bash
 git clone https://github.com/tfb-comb-ai/comb-ai.git
 cd comb-ai
-docker compose -f docker-compose.quickstart.yml up -d --build
+docker compose -f docker-compose.quickstart.yml -f docker-compose.quickstart.build.yml up -d --build
 ```
 
 然后打开 <http://localhost:8080>。第一次构建在 4 核机器上约 5–10 分钟（看网络），之后启动不到一分钟，跑起来约占 2 GB 内存；
@@ -35,6 +35,12 @@ docker compose -f docker-compose.quickstart.yml up -d --build
 | `PIP_INDEX_URL`、`NPM_REGISTRY` | 官方源 | 换包镜像，国内可用 `https://pypi.tuna.tsinghua.edu.cn/simple`、`https://registry.npmmirror.com` |
 | `PYTHON_IMAGE`、`NODE_IMAGE`、`NGINX_IMAGE` | Docker Hub 的镜像 | 从镜像站拉基础镜像 |
 | `CRAFT_GITHUB_PROXY` | 空 | 连不上 GitHub 时，下载 Office 套件网页包用的代理前缀 |
+| `CUBE_IMAGE` | 官方 `cubejs/cube` 不带 JDK 的镜像 | 要用 Hive / Spark 实时直查时换成带 JDK 的镜像（见下） |
+
+一键体验的 Cube 用官方不带 JDK 的镜像（amd64、arm64 都有），所以 **Hive / Spark 实时直查用不了**（抽数不受影响），
+查询时会提示怎么换。带 JDK 的官方镜像只有 x86（amd64），在 x86 机器上要用就在命令前加上
+`CUBE_IMAGE=cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380`。
+正式部署（`docker-compose.prod.yml`）一直用带 JDK 的镜像。
 
 停止：`docker compose -f docker-compose.quickstart.yml down`；加 `-v` 连数据一起删。
 

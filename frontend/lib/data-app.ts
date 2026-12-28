@@ -412,6 +412,51 @@ export function parseQueryMessage(
 }
 
 
+export const HELD_PER_QUERY = 10;
+
+
+
+
+
+export function createQueryHold<M extends { request: unknown }>(
+
+  overflow: (message: M) => void,
+) {
+  const asked = new Set<string>();
+  const held = new Map<string, M[]>();
+  let hidden = false;
+  return {
+    hide() {
+      hidden = true;
+    },
+
+    show(): M[][] {
+      hidden = false;
+      const groups = [...held.values()];
+      held.clear();
+      return groups;
+    },
+
+    reset() {
+      asked.clear();
+      held.clear();
+    },
+
+    take(message: M): boolean {
+      const key = JSON.stringify(message.request);
+      if (!hidden || !asked.has(key)) {
+        asked.add(key);
+        return false;
+      }
+      const list = [...(held.get(key) ?? []), message];
+      while (list.length > HELD_PER_QUERY) overflow(list.shift()!);
+      held.set(key, list);
+      return true;
+    },
+  };
+}
+
+
 export type PickedElement = {
 
   card?: string;

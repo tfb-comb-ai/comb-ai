@@ -376,3 +376,69 @@ def test_warehouse_table_columns只反射列不发取样(monkeypatch: pytest.Mon
     columns, skipped = warehouse.table_columns(None, "c1", "dw", "orders")  # type: ignore[arg-type]
     assert [c.column for c in columns] == ["id"] and skipped == []
     assert seen == {"table": "orders", "schema": "dw", "sample": False}
+
+
+def _driver_errors() -> list[Exception]:
+    from clickhouse_sqlalchemy.exceptions import DatabaseException
+    from requests import ConnectionError as RequestsConnectionError
+    from requests import ReadTimeout
+
+    return [
+        DatabaseException(RuntimeError("Code: 46. DB::Exception: Unknown function leftPad")),
+        ReadTimeout(
+            "HTTPConnectionPool(host='ck-dw.example', port=8123): Read timed out. (read timeout=30)"
+        ),
+        RequestsConnectionError(
+            "HTTPConnectionPool(host='ck-dw.example', port=8123): Max retries exceeded with url: "
+            "/?database=finance_dw&query_id=x (Caused by NewConnectionError('Failed to establish "
+            "a new connection: [Errno 111] Connection refused'))"
+        ),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    list(
+        zip(
+            _driver_errors(),
+            ["Unknown function leftPad", "数仓超时没有回应", "连不上数仓"],
+            strict=True,
+        )
+    ),
+    ids=["clickhouse", "requests-timeout", "requests-refused"],
+)
+def test_驱动自己的异常不漏成500_翻成上游错误带原因(error: Exception, reason: str) -> None:
+
+    sqlite, _ = _sqlite_with_orders()
+
+    @event.listens_for(sqlite, "before_cursor_execute")
+    def _fail(*_args: Any) -> None:
+        raise error
+
+    calls = [
+        lambda: engine._list_tables(sqlite, _SPEC, ""),
+        lambda: engine._describe(sqlite, _SPEC, table="orders", schema="", sample=False),
+        lambda: engine.column_names(sqlite, _SPEC, table="orders", schema=""),
+        lambda: engine._read_rows(sqlite, "SELECT 1", max_rows=10),
+    ]
+    for call in calls:
+        with pytest.raises(InvalidRequestError) as raised:
+            call()
+        assert raised.value.code == ErrorCode.UPSTREAM_ERROR
+        message = raised.value.message
+        assert reason in message, message
+        assert not any(x in message for x in ("ck-dw", "8123", "finance_dw")), message
+
+
+def test_ClickHouse取样失败走sample_error_列照常返回() -> None:
+    sqlite, _ = _sqlite_with_orders()
+    error = _driver_errors()[0]
+
+    @event.listens_for(sqlite, "before_cursor_execute")
+    def _fail_sample(_conn: Any, _cursor: Any, statement: str, *_rest: Any) -> None:
+        if statement.lstrip().upper().startswith("SELECT") and "orders" in statement:
+            raise error
+
+    detail = engine._describe(sqlite, _SPEC, table="orders", schema="", sample=True)
+    assert [c.name for c in detail.columns] == ["id", "amount"]
+    assert "leftPad" in detail.sample_error

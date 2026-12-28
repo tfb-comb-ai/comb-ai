@@ -7445,5 +7445,8 @@
   "m_e901ac0968c5": "Meersalz",
   "m_21d0aec354f1": "Abendwolke",
   "m_c4aa445b580a": "Zurück zu heute",
-  "m_8ff81d95dcc4": "Meine Farben wiederherstellen"
+  "m_8ff81d95dcc4": "Meine Farben wiederherstellen",
+  "m_f4ee02017ee2": "Folgt Produktion",
+  "m_de4b123cee64": "Dieses Modell erbt von der Produktion und folgt deren Datenberechtigungen. Ändern Sie zuerst das Modell, damit es in dieser Umgebung eine eigene Version erhält.",
+  "m_4197e7483d9c": "Diese Modelle erben von der Produktion; die Datenberechtigungen dieser Umgebung greifen erst, wenn das Modell geändert wird: {{v0}}"
 }

@@ -63,7 +63,10 @@ try {
     assert.ok(space);
     const models = await get("/semantic-models/published");
     assert.ok(models.length);
-    await page.evaluate((id) => localStorage.setItem("shuzi.space", id), space.id);
+    await page.evaluate(
+      (id) => [localStorage, sessionStorage].forEach((s) => s.setItem("shuzi.space", id)),
+      space.id,
+    );
     await page.goto(`${base}/explore`);
 
     await page.locator('[data-tour-anchor="explore-search"]').fill(models[0].id);

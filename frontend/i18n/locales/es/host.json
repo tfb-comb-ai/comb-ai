@@ -7445,5 +7445,8 @@
   "m_e901ac0968c5": "Sal marina",
   "m_21d0aec354f1": "Nube del ocaso",
   "m_c4aa445b580a": "Volver a hoy",
-  "m_8ff81d95dcc4": "Restaurar mis colores"
+  "m_8ff81d95dcc4": "Restaurar mis colores",
+  "m_f4ee02017ee2": "Sigue producción",
+  "m_de4b123cee64": "Este modelo hereda de producción y sigue sus permisos de datos. Cambie primero el modelo para que tenga su propia versión en este entorno.",
+  "m_4197e7483d9c": "Estos modelos heredan de producción: los permisos de datos de este entorno no se aplicarán hasta que se cambie el modelo: {{v0}}"
 }

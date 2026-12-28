@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from datetime import datetime
 from datetime import timezone as dt_timezone
@@ -7,6 +8,16 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from modules.cube_gateway import versions
+
+logger = logging.getLogger(__name__)
+
+
+def shifted_by_cube(payload: dict[str, Any]) -> bool:
+
+    engine = payload.get("dbType")
+    if engine is None:
+        logger.warning("Cube 的 /load 响应没有 dbType，普通时间维度按通用写法撤回时区")
+    return engine != "clickhouse" or bool(payload.get("external"))
 
 
 def normalize_plain_times(

@@ -15,7 +15,10 @@ async function api(path, method = "GET", data) {
   return response.status() === 204 ? null : response.json();
 }
 async function useSpace(id, query = "") {
-  await page.evaluate((id) => localStorage.setItem("shuzi.space", id), id);
+  await page.evaluate(
+    (id) => [localStorage, sessionStorage].forEach((s) => s.setItem("shuzi.space", id)),
+    id,
+  );
   await page.goto(base + "/reports" + query);
   await page.getByRole("heading", { name: "报表&图表开发", exact: true }).waitFor();
 }
@@ -121,7 +124,10 @@ try {
       const f = await api(`/spaces/${personal.id}/files/${id}`);
       await api(`/spaces/${personal.id}/files/${id}`, "DELETE", { expected_revision: f.revision });
     }
-    await page.evaluate((id) => localStorage.setItem("shuzi.space", id), personal.id);
+    await page.evaluate(
+      (id) => [localStorage, sessionStorage].forEach((s) => s.setItem("shuzi.space", id)),
+      personal.id,
+    );
   }
   if (source) await source.cleanup();
   await browser.close();

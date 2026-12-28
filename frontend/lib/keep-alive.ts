@@ -31,6 +31,17 @@ export function createKeepStore<N, E>(options: {
   };
   const find = (id: string) => entries.find((entry) => entry.id === id);
 
+  let turn = 0;
+  const shownAt = new Map<string, number>();
+  const dispose = (dead: KeptEntry<N, E>[]) => {
+    if (!dead.length) return;
+    dead.forEach((e) => {
+      shownAt.delete(e.id);
+      options.disposeNode(e.node, e.id);
+    });
+    commit(entries.filter((e) => !dead.includes(e)));
+  };
+
   return {
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -42,6 +53,7 @@ export function createKeepStore<N, E>(options: {
 
 
     show(id: string, element: E): N {
+      shownAt.set(id, ++turn);
       const existing = find(id);
       if (!existing) {
         const node = options.makeNode();
@@ -69,19 +81,32 @@ export function createKeepStore<N, E>(options: {
 
 
     drop(id: string) {
-      const existing = find(id);
-      if (!existing) return;
-      options.disposeNode(existing.node, id);
-      commit(entries.filter((e) => e !== existing));
+      dispose(entries.filter((e) => e.id === id));
     },
 
 
     keepOnly(ids: Iterable<string>) {
       const alive = new Set(ids);
-      const dead = entries.filter((e) => !alive.has(e.id));
-      if (!dead.length) return;
-      dead.forEach((e) => options.disposeNode(e.node, e.id));
-      commit(entries.filter((e) => alive.has(e.id)));
+      dispose(entries.filter((e) => !alive.has(e.id)));
+    },
+
+
+
+
+
+    trim(
+      limit: number,
+      mustKeep: (id: string) => boolean,
+      before?: (entry: KeptEntry<N, E>) => void,
+    ) {
+      const excess = entries.length - limit;
+      if (excess <= 0) return;
+      const dead = entries
+        .filter((e) => !e.visible && !mustKeep(e.id))
+        .sort((a, b) => (shownAt.get(a.id) ?? 0) - (shownAt.get(b.id) ?? 0))
+        .slice(0, excess);
+      dead.forEach((e) => before?.(e));
+      dispose(dead);
     },
   };
 }

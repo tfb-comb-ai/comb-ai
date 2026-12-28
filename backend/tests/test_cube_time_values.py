@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from modules.cube_gateway import versions
-from modules.cube_gateway.time_values import normalize_plain_times
+from modules.cube_gateway.time_values import normalize_plain_times, shifted_by_cube
 
 
 @pytest.mark.parametrize(
@@ -49,3 +49,15 @@ def test_已关闭所有时间补偿的版本保持原值(monkeypatch):
         rows, dimensions=["report.day"], timezone="Asia/Shanghai", version="2.0.0"
     )
     assert rows == [{"report.day": "2026-01-01T00:00:00.000"}]
+
+
+def test_响应缺dbType按通用写法撤并告警_缺external当不是(caplog):
+
+    with caplog.at_level("WARNING", logger="modules.cube_gateway.time_values"):
+        assert shifted_by_cube({"data": []}) is True
+    assert "dbType" in caplog.text
+    caplog.clear()
+    assert shifted_by_cube({"dbType": "clickhouse"}) is False
+    assert shifted_by_cube({"dbType": "clickhouse", "external": True}) is True
+    assert shifted_by_cube({"dbType": "postgres"}) is True
+    assert caplog.text == ""

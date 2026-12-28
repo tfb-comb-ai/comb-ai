@@ -34,8 +34,9 @@ const source = Array.from({ length: 9000 }, (_, i) => ({
   region: i < 300 ? "华东" : i % 2 ? "华南" : "华东",
   amount: String(i),
 }));
+
+
 const draft = {
-  id: "filter_smoke",
   name: "筛选预览",
   space_id: null,
   tables: [
@@ -166,6 +167,8 @@ try {
   );
   const preview = page.getByRole("region", { name: "数据预览", exact: true });
   await preview.getByText(/仅预览前 300 行/).waitFor();
+  if (process.env.SHOT_DIR)
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/preparation-preview-no-id.png` });
   assert.equal(posts.length, 1);
   assert.equal(posts[0], null, "第一次预览不带筛选");
 

@@ -95,3 +95,39 @@ describe("页签保活仓库", () => {
     expect(store.getSnapshot()).toEqual([]);
   });
 });
+
+describe("上限：超出时释放最久没看的", () => {
+  const open = (store: ReturnType<typeof make>["store"], ids: string[]) =>
+    ids.forEach((id, i) => {
+      if (i) store.hide(ids[i - 1]);
+      store.show(id, id.toUpperCase());
+    });
+  const ids = (store: ReturnType<typeof make>["store"]) => store.getSnapshot().map((e) => e.id);
+
+  it("按最近一次显示的先后，不是打开的先后；没超就不动", () => {
+    const { store, disposedIds } = make();
+    open(store, ["a", "b", "c"]);
+    store.trim(3, () => false);
+    expect(disposedIds).toEqual([]);
+    store.hide("c");
+    store.show("a", "A");
+    store.hide("a");
+    store.show("d", "D");
+    const before = vi.fn();
+    store.trim(3, () => false, before);
+    expect(disposedIds).toEqual(["b"]);
+    expect(before.mock.calls.map(([entry]) => entry.id)).toEqual(["b"]);
+    expect(ids(store)).toEqual(["a", "c", "d"]);
+  });
+
+  it("有草稿、正忙的跳过，轮到下一个；都不能动就先超着，正显示的永远不动", () => {
+    const { store } = make();
+    open(store, ["a", "b", "c", "d"]);
+    store.trim(3, (id) => id === "a");
+    expect(ids(store)).toEqual(["a", "c", "d"]);
+    store.trim(1, (id) => id !== "d");
+    expect(ids(store)).toEqual(["a", "c", "d"]);
+    store.trim(0, () => false);
+    expect(ids(store)).toEqual(["d"]);
+  });
+});

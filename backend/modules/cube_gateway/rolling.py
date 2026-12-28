@@ -15,8 +15,13 @@ from contracts.errors import ConflictError, InvalidQueryError, InvalidRequestErr
 from core.settings import get_settings
 from db.models import CubeCluster, CubeInstance, CubeNode, CubeRollingJob
 from modules.cube_gateway import cluster, job_log, registry, releases
-from modules.cube_gateway.client import CubeClient, CubeTimeoutError, CubeTransportError
-from modules.cube_gateway.time_values import normalize_plain_times
+from modules.cube_gateway.client import (
+    CubeClient,
+    CubeTimeoutError,
+    CubeTransportError,
+    load_rows,
+)
+from modules.cube_gateway.time_values import normalize_plain_times, shifted_by_cube
 
 DRAIN_SECONDS = 30
 
@@ -585,7 +590,8 @@ def sample(
                 }
                 results = []
                 for query in queries:
-                    rows = cube.load(query, context)
+                    payload = cube.load_response(query, context)
+                    rows = load_rows(payload)
 
                     plain_times = [
                         member.removeprefix("analysis.")
@@ -593,7 +599,7 @@ def sample(
                         if member in times
                     ]
                     zone = query.get("timezone") or "UTC"
-                    if plain_times and zone != "UTC":
+                    if plain_times and zone != "UTC" and shifted_by_cube(payload):
                         normalize_plain_times(
                             rows,
                             dimensions=plain_times,

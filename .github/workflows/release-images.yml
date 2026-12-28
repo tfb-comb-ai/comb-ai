@@ -1,44 +1,199 @@
 name: Release images
 
-# 打版本号 tag 时构建镜像并推到 GHCR：ghcr.io/<组织>/<仓库>-backend|assistant|web:<tag>
+# 三个镜像（ghcr.io/<组织>/<仓库>-backend|assistant|web），amd64 和 arm64 各在自己架构的 GitHub 托管机上原生构建，
+# 不走 QEMU 模拟。每个架构构建完先起一整套一键体验检查（页面、登录、看板有数）。
+#
+# - 打 v* tag：两个架构都检查通过后才把两份合成一个多架构版本号发布；任何一步失败，版本号一个都不发。
+# - 手动触发（Actions 页面 Run workflow）：只构建和检查，不推任何镜像。发布前先手动跑一次。
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
+
+concurrency:
+  group: release-images-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   image:
-    # 只在我们组织下的库（正式库、演练库）上跑：fork 到别的账号打 tag 不推
+    # 只在我们组织下的库（正式库、演练库）上跑：fork 到别的账号不跑
     if: github.repository_owner == 'tfb-comb-ai'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      packages: write
     strategy:
-      fail-fast: false
+      # 一个架构失败另一个也不用跑完：反正不会发布
+      fail-fast: true
       matrix:
-        name: [backend, assistant, web]
         include:
-          - name: backend
-            context: backend
-          - name: assistant
-            context: assistant
-          - name: web
-            context: frontend
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    env:
+      PREFIX: ghcr.io/${{ github.repository }}
+      RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # 一键体验里写的版本必须就是这次发布的 tag：README 让用户直接拉它
+      - name: 核对一键体验的版本号
+        if: env.RELEASE == 'true'
+        run: |
+          found=$(grep -o 'COMB_VERSION:-[^}]*' docker-compose.quickstart.yml | sort -u)
+          if [ "$found" != "COMB_VERSION:-${GITHUB_REF_NAME}" ]; then
+            echo "::error::docker-compose.quickstart.yml 里的版本是 ${found:-（没有）}，这次发布的是 ${GITHUB_REF_NAME}"
+            exit 1
+          fi
+
+      # 助手镜像的 APT_MIRROR 默认是国内镜像站，GitHub 的机器在海外，换回 Debian 官方源（后端镜像同样认这个值）。
+      # 两次构建出同一份内容：检查用的是加载到本机的那份，推的是之后按摘要推的那份（全部命中缓存）
+      - name: 固定镜像时间
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: 构建（加载到本机）
+        run: |
+          set -eu
+          for pair in backend:backend assistant:assistant web:frontend; do
+            name=${pair%%:*}; context=${pair#*:}
+            docker buildx build --load \
+              --platform "linux/${{ matrix.arch }}" \
+              --build-arg "SHUZI_VERSION=${GITHUB_REF_NAME}" \
+              --build-arg "SHUZI_REVISION=${GITHUB_SHA}" \
+              --build-arg "APT_MIRROR=http://deb.debian.org" \
+              -t "comb-ai-ci-${name}:check" "$context"
+          done
+
+      - name: 起一键体验并检查
+        env:
+          COMB_IMAGE_PREFIX: comb-ai-ci
+          COMB_VERSION: check
+        run: |
+          docker compose -f docker-compose.quickstart.yml up -d
+          python3 scripts/quickstart_smoke.py --list "$RUNNER_TEMP/boards.tsv"
+
+      # 真实浏览器：首页免登录直接进来、每个看板的图块画出来了。Playwright 版本同 frontend 的锁文件，
+      # 官方镜像自带浏览器（amd64 / arm64 都有），不往仓库加依赖
+      - name: 浏览器打开首页和每个看板
+        run: |
+          v=$(python3 -c 'import json; print(json.load(open("frontend/package-lock.json"))["packages"]["node_modules/playwright-core"]["version"])')
+          docker run --rm --network host -v "$PWD/scripts:/src:ro" -v "$RUNNER_TEMP:/out:ro" \
+            "mcr.microsoft.com/playwright:v${v}-noble" sh -c \
+            "cd /tmp && npm i -q --no-audit --no-fund playwright-core@${v} >/dev/null && cp /src/quickstart_page.mjs . && node quickstart_page.mjs /out/boards.tsv"
+
+      - name: 失败时的日志
+        if: failure()
+        env:
+          COMB_IMAGE_PREFIX: comb-ai-ci
+          COMB_VERSION: check
+        run: docker compose -f docker-compose.quickstart.yml logs --no-color --tail 200
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        if: env.RELEASE == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 只按摘要推、不打版本号：版本号由 publish 在两个架构都通过之后一起打
+      - name: 按摘要推送
+        if: env.RELEASE == 'true'
+        run: |
+          set -eu
+          mkdir -p digests
+          for pair in backend:backend assistant:assistant web:frontend; do
+            name=${pair%%:*}; context=${pair#*:}
+            docker buildx build \
+              --platform "linux/${{ matrix.arch }}" \
+              --build-arg "SHUZI_VERSION=${GITHUB_REF_NAME}" \
+              --build-arg "SHUZI_REVISION=${GITHUB_SHA}" \
+              --build-arg "APT_MIRROR=http://deb.debian.org" \
+              --output "type=image,name=${PREFIX}-${name},push-by-digest=true,name-canonical=true,push=true" \
+              --metadata-file "meta-${name}.json" "$context"
+            python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["containerimage.digest"])' \
+              "meta-${name}.json" > "digests/${name}"
+          done
+          cat digests/*
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: env.RELEASE == 'true'
+        with:
+          name: digests-${{ matrix.arch }}
+          path: digests/
+          retention-days: 1
+
+  publish:
+    needs: image
+    if: github.repository_owner == 'tfb-comb-ai' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PREFIX: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: digests-*
+          path: digests
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
-        with:
-          context: ${{ matrix.context }}
-          push: true
-          tags: ghcr.io/${{ github.repository }}-${{ matrix.name }}:${{ github.ref_name }}
-          # 后端镜像里记版本，系统设置里给平台管理员看；另两个镜像没有这几个参数，多传无害
-          build-args: |
-            SHUZI_VERSION=${{ github.ref_name }}
-            SHUZI_REVISION=${{ github.sha }}
+
+      # 版本号已经存在时：内容和这次的一样就跳过，不一样就停下、一个都不改（发布过的版本号不能换内容）。
+      # 三个镜像是一个一个打的，中途失败会只打上一部分：在 Actions 里“Re-run failed jobs”只重跑这个任务，
+      # 用的还是同一批摘要，已打的跳过、缺的补上。整次重跑会重新构建、摘要不同，已打上的版本号会让这里停下。
+      - name: 打版本号（多架构）
+        run: |
+          set -eu
+          for name in backend assistant web; do
+            for arch in amd64 arm64; do test -s "digests/digests-${arch}/${name}"; done
+          done
+          manifests() { python3 -c 'import json,sys; print(" ".join(sorted(m["digest"] for m in json.load(sys.stdin)["manifests"])))'; }
+          todo=""
+          for name in backend assistant web; do
+            sources="${PREFIX}-${name}@$(cat digests/digests-amd64/${name}) ${PREFIX}-${name}@$(cat digests/digests-arm64/${name})"
+            # 只有“不存在”才去打；查询本身出错（网络、权限）就停，免得把已有的版本号当成没有而覆盖掉
+            if existing=$(docker buildx imagetools inspect --raw "${PREFIX}-${name}:${GITHUB_REF_NAME}" 2>inspect.err); then
+              want=$(docker buildx imagetools create --dry-run -t "${PREFIX}-${name}:${GITHUB_REF_NAME}" $sources | manifests)
+              if [ "$(echo "$existing" | manifests)" != "$want" ]; then
+                echo "::error::${PREFIX}-${name}:${GITHUB_REF_NAME} 已经存在、内容和这次构建的不一样，停下，不改任何版本号"
+                exit 1
+              fi
+              echo "${name}: 版本号已存在、内容相同，跳过"
+            elif grep -qi "not found" inspect.err; then
+              todo="$todo $name"
+            else
+              cat inspect.err; exit 1
+            fi
+          done
+          for name in $todo; do
+            docker buildx imagetools create -t "${PREFIX}-${name}:${GITHUB_REF_NAME}" \
+              "${PREFIX}-${name}@$(cat digests/digests-amd64/${name})" \
+              "${PREFIX}-${name}@$(cat digests/digests-arm64/${name})"
+          done
+
+      - name: 核对两个架构都在
+        run: |
+          set -eu
+          for name in backend assistant web; do
+            platforms=$(docker buildx imagetools inspect "${PREFIX}-${name}:${GITHUB_REF_NAME}" --format '{{json .Manifest.Manifests}}' \
+              | python3 -c 'import json,sys; print(" ".join(sorted(m["platform"]["os"]+"/"+m["platform"]["architecture"] for m in json.load(sys.stdin) if m["platform"]["os"] != "unknown")))')
+            echo "${name}: ${platforms}"
+            [ "$platforms" = "linux/amd64 linux/arm64" ]
+          done

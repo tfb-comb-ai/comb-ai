@@ -231,11 +231,59 @@ def test_quickstart_one_command_stack() -> None:
         for port in service.get("ports", []):
             assert port.startswith(("127.0.0.1:", "${COMB_BIND:-127.0.0.1}:")), (name, port)
     current = versions.get(versions.DEFAULT_VERSION)
+
+    assert f"CUBE_IMAGE:-cubejs/cube:v{versions.DEFAULT_VERSION}@sha256:" in text
     assert current.cube_image in text
     assert current.cubestore_image in text
+
+    for doc in ("deployment.md", "deployment.en.md"):
+        path = ROOT / "scripts/community/overlay/docs" / doc
+        if not path.exists():
+            path = ROOT / "docs" / doc
+        assert f"CUBE_IMAGE={current.cube_image}" in path.read_text(), doc
+    assert "platform:" not in text
     for name in ("cube", "cube-refresh-worker", "cubestore"):
         assert "SHUZI_CUBE_VERSION" in services[name]["environment"], name
     assert "cube=http://cube:4000" in services["cube-agent"]["environment"]["SHUZI_NODE_SERVICES"]
+
+
+def test_quickstart_pulls_released_images_and_can_build_from_source() -> None:
+
+    text = (ROOT / "docker-compose.quickstart.yml").read_text()
+    services = yaml.safe_load(text)["services"]
+
+    for name in ("cube", "cube-refresh-worker", "cube-agent"):
+        assert services[name]["user"] == "1001:1001", name
+    versions_found = set(re.findall(r"COMB_VERSION:-([^}]*)\}", text))
+    assert len(versions_found) == 1 and re.fullmatch(r"v\d+\.\d+\.\d+", versions_found.pop())
+    assert ":latest" not in text
+    built = {
+        "api": "backend",
+        "scheduler": "backend",
+        "migrate": "backend",
+        "backend-init": "backend",
+        "assistant": "assistant",
+        "web": "web",
+    }
+    for name, image in built.items():
+        assert "build" not in services[name], name
+        assert services[name]["image"].startswith(
+            "${COMB_IMAGE_PREFIX:-ghcr.io/tfb-comb-ai/comb-ai}-" + image + ":${COMB_VERSION:-"
+        ), name
+    build_text = (ROOT / "docker-compose.quickstart.build.yml").read_text()
+
+    overlay = yaml.safe_load(build_text)["services"]
+    contexts = {"backend": "./backend", "assistant": "./assistant", "web": "./frontend"}
+    for name, image in built.items():
+        assert overlay[name]["image"] == f"comb-ai-{image}:quickstart", name
+        assert overlay[name]["build"]["context"] == contexts[image], name
+    assert set(overlay) == set(built)
+
+    release_path = ROOT / ".github/workflows/release-images.yml"
+    if not release_path.exists():
+        release_path = ROOT / "scripts/community/overlay/.github/workflows/release-images.yml"
+    release = release_path.read_text()
+    assert "grep -o 'COMB_VERSION:-[^}]*' docker-compose.quickstart.yml" in release
 
 
 def test_quickstart_has_valid_jwt_key() -> None:

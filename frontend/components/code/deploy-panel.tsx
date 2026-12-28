@@ -693,11 +693,17 @@ function RowPolicyScopeDialog({
     setSaving(true);
     setError("");
     try {
-      await api.put(
+      const saved = await api.put<CodeEnvironmentOut>(
         codeApi(spaceId, `/environments/${encodeURIComponent(environment.name)}/row-policies`),
         { row_policies: rowPolicies, expected_revision: environment.revision },
       );
       toast.success(t("envSettingsSaved"));
+      if (saved?.row_policy_ineffective?.length) {
+
+        toast.warning(
+          translate("host:m_4197e7483d9c", { v0: saved.row_policy_ineffective.join("、") }),
+        );
+      }
       onSaved();
       onClose();
     } catch (cause) {
@@ -723,8 +729,16 @@ function RowPolicyScopeDialog({
             spaceId={spaceId}
             value={rowPolicies}
             readOnly={!canBind}
+            production={environment.row_policy_production}
             onChange={setRowPolicies}
           />
+          {!!environment.row_policy_ineffective?.length && (
+            <p className="text-muted-foreground text-xs" data-testid="row-policy-ineffective">
+              {translate("host:m_4197e7483d9c", {
+                v0: environment.row_policy_ineffective.join("、"),
+              })}
+            </p>
+          )}
           {error && (
             <p role="alert" className="text-destructive text-xs">
               {error}

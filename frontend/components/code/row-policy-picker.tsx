@@ -193,6 +193,7 @@ export function ModelRow({
   part = "all",
   gone = false,
   pending = false,
+  effect,
   onChange,
 }: {
   spaceId: string;
@@ -212,6 +213,8 @@ export function ModelRow({
   gone?: boolean;
 
   pending?: boolean;
+
+  effect?: boolean;
   onChange: (next: RowPolicyChoice | undefined) => void;
 }) {
   const mode = modeOf(choice);
@@ -244,6 +247,16 @@ export function ModelRow({
                     data-testid="row-policy-pending"
                   >
                     {translate("host:m_8eb69dfdd475")}
+                  </span>
+                )}
+                {effect && (
+                  <span
+                    className="text-muted-foreground ml-1.5 text-xs"
+                    data-testid="row-policy-effect"
+                    title={translate("host:m_de4b123cee64")}
+                  >
+
+                    {translate("host:m_f4ee02017ee2")}
                   </span>
                 )}
               </span>
@@ -366,11 +379,14 @@ export function RowPolicyPicker({
   spaceId,
   value,
   readOnly = false,
+  production,
   onChange,
 }: {
   spaceId: string;
   value: Choices;
   readOnly?: boolean;
+
+  production?: string[] | null;
   onChange: (next: Choices) => void;
 }) {
   const resources = useQuery({
@@ -412,6 +428,7 @@ export function RowPolicyPicker({
           readOnly={readOnly}
           gone={resources.isSuccess && !live.has(code) && !fresh.has(code)}
           pending={fresh.has(code)}
+          effect={!!production?.includes(code)}
           onChange={(next) => {
             const { [code]: _old, ...rest } = value;
             onChange(next ? { ...rest, [code]: next } : rest);

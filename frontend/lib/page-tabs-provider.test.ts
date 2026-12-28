@@ -2,12 +2,18 @@
 
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keepOnlyTabs, readTabState, writeTabState } from "./tab-state";
 
 const stubs = vi.hoisted(() => ({
   router: { push: vi.fn(), replace: vi.fn() },
-  client: { invalidateQueries: vi.fn(), removeQueries: vi.fn(), setQueryData: vi.fn() },
+  client: {
+    invalidateQueries: vi.fn(),
+    removeQueries: vi.fn(),
+    resetQueries: vi.fn(),
+    setQueryData: vi.fn(),
+  },
+  who: { actor: "actor", space: "current" },
   confirm: vi.fn(),
   switchSpace: vi.fn(),
   dropKept: vi.fn(),
@@ -28,21 +34,21 @@ vi.mock("@/components/keep-alive", () => ({
 }));
 vi.mock("@/components/space-provider", () => ({
   useSpace: () => ({
-    current: { id: "current" },
+    current: { id: stubs.who.space },
     spaces: [{ id: "personal", kind: "personal", owner_id: "actor" }],
   }),
 }));
 vi.mock("@/lib/space-hooks", () => ({
   useSpaceIdentity: () => ({
     tenant: "tenant",
-    actor: "actor",
+    actor: stubs.who.actor,
     me: { data: { actor_id: "actor" } },
   }),
   spaceListKey: () => ["spaces"],
 }));
 vi.mock("@/lib/space-switch", () => ({
   performSpaceSwitch: stubs.switchSpace,
-  planSpaceSwitch: () => ({ target: "/" }),
+  planScopeSwitch: () => ({ target: "/" }),
   planLinkSwitch: () => ({ target: "/" }),
 }));
 
@@ -59,12 +65,13 @@ function Probe() {
 }
 beforeEach(async () => {
   vi.clearAllMocks();
+  Object.assign(stubs.who, { actor: "actor", space: "current" });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   stubs.confirm.mockResolvedValue(false);
   keepOnlyTabs([]);
   sessionStorage.clear();
   sessionStorage.setItem(
-    "shuzi.page-tabs",
+    "shuzi.page-tabs:tenant/actor/current",
     JSON.stringify([
       { path: "/", label: "Home" },
       { path: codePage, label: "Code" },
@@ -138,7 +145,9 @@ it("a page that names its tab on mount does not wipe the restored tabs", async (
   root = createRoot(container);
   await act(async () => root.render(createElement(PageTabsProvider, null, createElement(Titled))));
   expect(tabs.tabs.map((tab) => tab.path)).toEqual(["/", codePage, other]);
-  const saved = JSON.parse(sessionStorage.getItem("shuzi.page-tabs")!) as { path: string }[];
+  const saved = JSON.parse(sessionStorage.getItem("shuzi.page-tabs:tenant/actor/current")!) as {
+    path: string;
+  }[];
   expect(saved.map((tab) => tab.path)).toEqual(["/", codePage, other]);
 });
 
@@ -152,4 +161,72 @@ it("deleting the current space confirms resource drafts under the change URL", a
   expect(stubs.confirm).toHaveBeenCalledOnce();
   expect(request).not.toHaveBeenCalled();
   expect(readTabState("/code", "draft")).toBe("unsaved code");
+});
+
+it("删除当前空间期间当前空间先换了：清掉的是被删的那组，不是换过去的那组", async () => {
+  stubs.confirm.mockResolvedValue(true);
+  const next = "shuzi.page-tabs:tenant/actor/next";
+  sessionStorage.setItem(next, JSON.stringify([{ path: "/sql", label: "SQL" }]));
+  let finish!: () => void;
+  const request = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+  let pending!: Promise<boolean>;
+  await act(async () => {
+    pending = tabs.deleteSpace("current", request);
+  });
+  expect(request).toHaveBeenCalledOnce();
+
+  stubs.who.space = "next";
+  await act(async () => root.render(createElement(PageTabsProvider, null, createElement(Probe))));
+  await act(async () => {
+    finish();
+    await pending;
+  });
+  expect(sessionStorage.getItem("shuzi.page-tabs:tenant/actor/current")).toBeNull();
+  expect(sessionStorage.getItem(next)).not.toBeNull();
+});
+
+describe("页面开着的时候换了人或空间", () => {
+  const rerender = () =>
+    act(async () => root.render(createElement(PageTabsProvider, null, createElement(Probe))));
+  const bobs = "shuzi.page-tabs:tenant/bob/current";
+
+  it("换了人登录：换成他自己的页签，上一个人的页签、内容、缓存都不留", async () => {
+    writeTabState("/code", "page.unsaved", false);
+    sessionStorage.setItem(bobs, JSON.stringify([{ path: "/sql", label: "Bob" }]));
+    const token = tabs.refreshToken;
+    stubs.who.actor = "bob";
+    await rerender();
+    expect(tabs.tabs.map((tab) => tab.path)).toEqual(["/", "/sql", codePage]);
+    expect(tabs.tabs.at(-1)!.label).not.toBe("Code");
+    expect(readTabState("/code", "draft")).toBeUndefined();
+    expect(stubs.keepOnlyKept).toHaveBeenLastCalledWith([]);
+    expect(stubs.client.resetQueries).toHaveBeenCalled();
+    expect(tabs.refreshToken).toBeGreaterThan(token);
+    const mine = JSON.parse(
+      sessionStorage.getItem("shuzi.page-tabs:tenant/actor/current")!,
+    ) as unknown[];
+    expect(mine).toHaveLength(3);
+  });
+
+  it("眼前这一页正在编辑：不重建，别的照样换掉", async () => {
+    writeTabState(other, "draft", "other");
+    const token = tabs.refreshToken;
+    stubs.who.actor = "bob";
+    await rerender();
+    expect(tabs.tabs.map((tab) => tab.path)).toEqual(["/", codePage]);
+    expect(readTabState("/code", "draft")).toBe("unsaved code");
+    expect(readTabState(other, "draft")).toBeUndefined();
+    expect(tabs.refreshToken).toBe(token);
+    expect(stubs.client.resetQueries).not.toHaveBeenCalled();
+  });
+
+  it("同一个标签页里重新登录成别人：上一个人的草稿在页面渲染之前就没了", async () => {
+    await act(async () => root.unmount());
+    expect(readTabState("/code", "draft")).toBe("unsaved code");
+    stubs.who.actor = "bob";
+    root = createRoot(container);
+    await rerender();
+    expect(readTabState("/code", "draft")).toBeUndefined();
+    expect(stubs.keepOnlyKept).toHaveBeenCalledWith([]);
+  });
 });

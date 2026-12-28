@@ -10,7 +10,6 @@
 
 
 
-
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -20,7 +19,12 @@ import { useLocale } from "@/i18n/provider";
 import { translate } from "@/i18n/runtime";
 import type { SpaceSummary } from "@/lib/contracts.gen";
 import { useSpaceIdentity, useSpaces } from "@/lib/space-hooks";
-import { SPACE_STORAGE_KEY as STORAGE_KEY, selectSpace } from "@/lib/space-selection";
+import {
+  chooseSpace,
+  readSpaceChoice,
+  rememberSpaceHere,
+  selectSpace,
+} from "@/lib/space-selection";
 
 interface SpaceContextValue {
   spaces: SpaceSummary[];
@@ -43,15 +47,11 @@ export function SpaceProvider({ children }: { children: React.ReactNode }) {
   const { data, isLoading, error, refetch } = useSpaces();
   const { me } = useSpaceIdentity();
   const actorId = me.data?.actor_id;
-  const [wantedId, setWantedId] = useState<string | null>(null);
 
-  useEffect(() => {
-    try {
-      setWantedId(localStorage.getItem(STORAGE_KEY));
-    } catch {
 
-    }
-  }, []);
+  const [wantedId, setWantedId] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : readSpaceChoice(),
+  );
 
   const spaces = useMemo(() => data ?? [], [data]);
 
@@ -61,6 +61,11 @@ export function SpaceProvider({ children }: { children: React.ReactNode }) {
     [spaces, wantedId, actorId],
   );
 
+  const currentId = current?.id;
+  useEffect(() => {
+    if (currentId) rememberSpaceHere(currentId);
+  }, [currentId]);
+
   const value = useMemo<SpaceContextValue>(
     () => ({
       spaces,
@@ -68,11 +73,7 @@ export function SpaceProvider({ children }: { children: React.ReactNode }) {
       isLoading,
       setCurrentId: (id) => {
         setWantedId(id);
-        try {
-          localStorage.setItem(STORAGE_KEY, id);
-        } catch {
-
-        }
+        chooseSpace(id);
       },
     }),
     [spaces, current, isLoading],

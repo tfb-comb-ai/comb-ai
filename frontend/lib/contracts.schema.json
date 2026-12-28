@@ -6230,6 +6230,36 @@
           "title": "Row Policies",
           "type": "object"
         },
+        "row_policy_ineffective": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Row Policy Ineffective"
+        },
+        "row_policy_production": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Row Policy Production"
+        },
         "separate_author": {
           "default": false,
           "title": "Separate Author",
@@ -8816,6 +8846,36 @@
           },
           "title": "Row Policies",
           "type": "object"
+        },
+        "row_policy_ineffective": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Row Policy Ineffective"
+        },
+        "row_policy_production": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Row Policy Production"
         },
         "separate_author": {
           "default": false,

@@ -96,7 +96,10 @@ const ROWS = [
 const files = new Map();
 
 
-const code = createCodeFixture({ spaceId: "seed" });
+
+
+const SPACE_ID = STAGE === "comb-week" ? "5eed0000-0000-4000-8000-000000000001" : "seed";
+const code = createCodeFixture({ spaceId: SPACE_ID });
 const repoReport = (kind) =>
   [...code.resources.entries()].find(([key]) => key.startsWith(kind + "/"));
 let seq = 0;
@@ -114,7 +117,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 950 }, loc
     route.fulfill({
       json: [
         {
-          id: "seed",
+          id: SPACE_ID,
           name: "Smoke",
           kind: "personal",
           tenant_id: "smoke",
@@ -626,7 +629,7 @@ async function finish(summary) {
 
 
   const DEV_WARNINGS =
-    /forwardRef render functions|Unsupported style property|React does not recognize|Invalid attribute name|has been disposed|`immediatelyRender` defaults to false|changing an uncontrolled input to be controlled|cannot be a descendant of|cannot contain a nested|This will cause a hydration error/;
+    /forwardRef render functions|Unsupported style property|React does not recognize|Invalid attribute name|has been disposed|`immediatelyRender` defaults to false|changing an uncontrolled input to be controlled|cannot be a descendant of|cannot contain a nested|This will cause a hydration error|was preloaded using link preload but not used/;
 
   const HOST_JOBS = /status of 500 .* @ .*\/api\/v1\/jobs\?/;
   const known = errors.filter((e) => HOST_JOBS.test(e));
@@ -941,7 +944,7 @@ if (STAGE === "comb-week") {
         y: tiles.reduce((y, t) => y + t.h, 0),
         w: 36,
         h,
-        properties: { savedChartUuid: reportIdOf("seed", "chart", codeName), chartName: title },
+        properties: { savedChartUuid: reportIdOf(SPACE_ID, "chart", codeName), chartName: title },
       });
   }
   code.resources.set("dashboard/cw_board", {
@@ -949,7 +952,72 @@ if (STAGE === "comb-week") {
     name: "每周配色看板",
     version: 1,
   });
-  const boardUrl = `${base}/reports?file=${reportIdOf("seed", "dashboard", "cw_board")}`;
+
+  for (const [kind, codeName, name] of [
+    ["chart", "cw_bar", "估值柱图"],
+    ["chart", "cw_table", "估值明细"],
+    ["dashboard", "cw_board", "每周配色看板"],
+  ]) {
+    const id = reportIdOf(SPACE_ID, kind, codeName);
+    files.set(id, {
+      id,
+      space_id: SPACE_ID,
+      parent_id: null,
+      name,
+      kind,
+      path: "/" + name,
+      revision: 1,
+      latest_version: 1,
+      published_version: 1,
+      created_by: "smoke",
+      updated_by: "smoke",
+      created_at: now(),
+      updated_at: now(),
+      deleted_at: null,
+      expires_at: null,
+      trash_root_id: null,
+      source_file_id: null,
+      document: null,
+      versions: [],
+    });
+  }
+
+  code.resources.set("workflow/visual", {
+    definition: {
+      name: "估值数据核对",
+      description: "",
+      schedule: null,
+      error_handlers: [],
+      lane: "",
+      timeout_seconds: 0,
+      spec: {
+        nodes: [
+          { id: "start", kind: "start", label: "开始", config: {}, position: { x: 100, y: 80 } },
+          { id: "end", kind: "end", label: "结束", config: {}, position: { x: 100, y: 340 } },
+        ],
+        edges: [{ source: "start", target: "end" }],
+      },
+    },
+    name: "估值数据核对",
+    version: 1,
+  });
+
+  await page.route("**/api/v1/spaces/*/resources/report/*/access", (route) =>
+    route.fulfill({
+      json: {
+        kind: "report",
+        resource_id: decodeURIComponent(new URL(route.request().url()).pathname.split("/")[7]),
+        space_id: SPACE_ID,
+        inherit: true,
+        revision: 1,
+        grants: [],
+        allowed_actions: ["view", "edit", "export"],
+        platform_required_actions: [],
+        explanation: [],
+      },
+    }),
+  );
+  const boardUrl = `${base}/reports?file=${reportIdOf(SPACE_ID, "dashboard", "cw_board")}`;
 
 
   await page.addInitScript(() => {
@@ -967,13 +1035,34 @@ if (STAGE === "comb-week") {
   await page.clock.install({ time: dateOf(1) });
 
 
+
+
+
   const ratioOf = async (locator) => {
     const box = await locator.boundingBox();
     if (!box || box.width < 2 || box.height < 2) return null;
-    const png = (await locator.screenshot({ animations: "disabled" })).toString("base64");
-    const color = await locator.evaluate((el) => getComputedStyle(el).color);
-    return page.evaluate(
-      async ({ png, color }) => {
+    const holder = (
+      await locator.evaluateHandle((el) => {
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode())
+          if (n.textContent.trim() && n.parentElement.checkVisibility({ opacityProperty: true })) {
+            const r = n.parentElement.getBoundingClientRect();
+            if (r.width >= 2 && r.height >= 2) return n.parentElement;
+          }
+        return null;
+      })
+    ).asElement();
+    const text = !!holder;
+    const target = holder ?? (await locator.elementHandle());
+    const png = (await target.screenshot({ animations: "disabled" })).toString("base64");
+    const { color, size, weight, opacity } = await target.evaluate((t) => {
+      const s = getComputedStyle(t);
+      let opacity = 1;
+      for (let el = t; el; el = el.parentElement) opacity *= Number(getComputedStyle(el).opacity);
+      return { color: s.color, size: s.fontSize, weight: s.fontWeight, opacity };
+    });
+    const r = await page.evaluate(
+      async ({ png, color, opacity }) => {
         const img = new Image();
         img.src = `data:image/png;base64,${png}`;
         await img.decode();
@@ -993,6 +1082,7 @@ if (STAGE === "comb-week") {
         const p = document.createElement("canvas").getContext("2d");
         p.fillStyle = `rgb(${bg.join(",")})`;
         p.fillRect(0, 0, 1, 1);
+        p.globalAlpha = opacity;
         p.fillStyle = color;
         p.fillRect(0, 0, 1, 1);
         const fg = [...p.getImageData(0, 0, 1, 1).data].slice(0, 3);
@@ -1011,18 +1101,100 @@ if (STAGE === "comb-week") {
           bg: hex(bg),
         };
       },
-      { png, color },
+      { png, color, opacity },
     );
+    return { ...r, text, size, weight, ...(opacity < 1 && { opacity }) };
   };
-  const report = { contrast: [], status: [], charts: [], scroll: [], checks: [] };
-  const measure = async (where, day, mode, label, locator) => {
+  const report = {
+    contrast: [],
+    status: [],
+    statusSkipped: [],
+    charts: [],
+    scroll: [],
+    checks: [],
+  };
+
+
+
+  const measure = async (where, day, mode, label, locator, { nontext = false } = {}) => {
     const el = locator.first();
+    const min = nontext ? 3 : 4.5;
     if (!(await el.isVisible().catch(() => false))) {
-      report.contrast.push({ where, day, mode, label, ratio: null });
+      report.contrast.push({
+        where,
+        day,
+        mode,
+        label,
+        min,
+        ratio: null,
+        reason: "元素找不到或不可见",
+      });
       return;
     }
     const r = await ratioOf(el);
-    report.contrast.push({ where, day, mode, label, ...r });
+    if (r && !nontext && !r.text)
+      report.contrast.push({
+        where,
+        day,
+        mode,
+        label,
+        min,
+        ...r,
+        measured: r.ratio,
+        ratio: null,
+        reason: "按文字量，但元素里没有看得见的文字",
+      });
+    else report.contrast.push({ where, day, mode, label, min, ratio: null, ...r });
+  };
+
+
+
+
+
+  const opaque = async (dialog) => {
+    const ok = await dialog
+      .evaluate(
+        (el) =>
+          new Promise((resolve) => {
+            const start = Date.now();
+            const tick = () => {
+
+              for (const a of document.getAnimations())
+                try {
+                  a.finish();
+                } catch {}
+              if (getComputedStyle(el).opacity === "1") resolve(true);
+              else if (Date.now() - start > 30_000) resolve(false);
+              else setTimeout(tick, 100);
+            };
+            tick();
+          }),
+      )
+      .catch(() => false);
+    if (!ok) await fail("弹窗 30 秒内没有变成不透明，量到的会是半透明叠加的颜色");
+  };
+
+
+  const measureSelected = async (where, day, mode, dialog) => {
+    const radios = dialog.locator('[role="radio"][aria-checked="true"]');
+    const n = await radios.count();
+    if (!n) report.contrast.push({ where, day, mode, label: "选中的选项", ratio: null });
+    for (let i = 0; i < n; i++) {
+      const radio = radios.nth(i);
+      const name = ((await radio.innerText()) || (await radio.getAttribute("value")) || "").trim();
+      const bare = !(await radio.innerText()).trim();
+      await measure(where, day, mode, `选中的选项：${name}`, radio, { nontext: bare });
+      if (bare)
+        await measure(
+          where,
+          day,
+          mode,
+          `选中的选项：${name} 的名字`,
+          (await radio.getAttribute("id"))
+            ? dialog.locator(`label[for="${await radio.getAttribute("id")}"]`)
+            : radio.locator("xpath=ancestor::label[1]"),
+        );
+    }
   };
   const STATUS =
     /\b(?:text|bg)-(?:red|green|emerald|amber|yellow|orange|rose|sky|blue|lime|teal|cyan|violet|purple|pink|fuchsia|indigo)-\d{2,3}\b/;
@@ -1030,32 +1202,28 @@ if (STAGE === "comb-week") {
     const handles = await page.locator("[class*='text-'][class*='-'], [class*='bg-']").all();
     let n = 0;
     for (const h of handles) {
-      if (n >= 40) break;
       const cls = (await h.getAttribute("class").catch(() => "")) ?? "";
       if (!STATUS.test(cls)) continue;
       if (!(await h.isVisible().catch(() => false))) continue;
       const text = ((await h.innerText().catch(() => "")) ?? "").trim();
       if (!text) continue;
-      n++;
-      const r = await ratioOf(h).catch(() => null);
-      if (r)
-        report.status.push({
-          where,
-          day,
-          mode,
-          cls: cls.match(new RegExp(STATUS, "g")).join(" "),
-          text: text.slice(0, 20),
-          ...r,
-        });
+      if (++n > 40) {
+        console.log(`${where} 第 ${day} 天 ${mode}：状态色元素超过 40 个，只量了前 40 个`);
+        break;
+      }
+      const row = {
+        where,
+        day,
+        mode,
+        cls: cls.match(new RegExp(STATUS, "g")).join(" "),
+        text: text.slice(0, 20),
+      };
+
+      const r = await ratioOf(h).catch((e) => ({ ratio: null, error: e.message.split("\n")[0] }));
+      if (r) report.status.push({ ...row, ...r });
+      else report.statusSkipped.push({ ...row, reason: "小于 2px" });
     }
   };
-  const normal = (c) =>
-    page.evaluate((c) => {
-      const p = document.createElement("canvas").getContext("2d");
-      p.fillStyle = c;
-      return p.fillStyle.toLowerCase();
-    }, c);
-
 
 
   const STATUS_LIGHT = [
@@ -1196,28 +1364,49 @@ if (STAGE === "comb-week") {
       }));
       if (attrs.scheme !== "week" || attrs.day !== String(day) || attrs.dark !== (mode === "dark"))
         await fail(`${tag}：首屏属性不对 ${JSON.stringify(attrs)}`);
-      await page.screenshot({ path: `${dir}/dashboard-${tag}.png` });
-      const fills = await page.evaluate(() =>
-        [...document.querySelectorAll("[_echarts_instance_] path[fill]")]
-          .map((p) => p.getAttribute("fill"))
-          .filter((f) => f && f !== "none" && !f.startsWith("url")),
-      );
-      const fillSet = new Set(await Promise.all([...new Set(fills)].map(normal)));
+
+
       const want = [week[day - 1][mode].c1, week[day - 1][mode].c2].map((c) => c.toLowerCase());
 
-      const got = want.filter((c) => fillSet.has(c));
-      report.charts.push({ day, mode, want, got, sample: [...fillSet].slice(0, 6) });
+      const tileFills = () => {
+        const p = document.createElement("canvas").getContext("2d");
+        return [...document.querySelectorAll("[_echarts_instance_]")].map((chart) => [
+          ...new Set(
+            [...chart.querySelectorAll("path[fill]")]
+              .map((el) => el.getAttribute("fill"))
+              .filter((f) => f && f !== "none" && !f.startsWith("url"))
+              .map((f) => {
+                p.fillStyle = f;
+                return p.fillStyle.toLowerCase();
+              }),
+          ),
+        ]);
+      };
+      const complete = (tiles) =>
+        tiles.length > 0 && tiles.every((f) => want.every((c) => f.includes(c)));
+      let tiles = await page.evaluate(tileFills);
+      for (let i = 0; i < 120 && !complete(tiles); i++) {
+        await page.waitForTimeout(250);
+        tiles = await page.evaluate(tileFills);
+      }
+      const drawn = complete(tiles);
+      const got = want.filter((c) => tiles.length && tiles.every((f) => f.includes(c)));
+      report.charts.push({
+        day,
+        mode,
+        want,
+        got,
+        drawn,
+        tiles: tiles.length,
+        short: tiles.filter((f) => !want.every((c) => f.includes(c))).map((f) => f.slice(0, 6)),
+      });
+      await page.screenshot({ path: `${dir}/dashboard-${tag}.png` });
       await measure(
         "看板",
         day,
         mode,
-        "表格正文",
-        page
-          .locator("[_echarts_instance_]")
-          .first()
-          .locator("xpath=ancestor::*[contains(@class,'react-grid-item')]")
-          .locator("td")
-          .first(),
+        "表格正文 金额",
+        page.locator("td").filter({ hasText: /^CN¥1,000\.50$/ }),
       );
       await measure(
         "看板",
@@ -1226,46 +1415,60 @@ if (STAGE === "comb-week") {
         "表格正文 td",
         page.locator("td").filter({ hasText: "资产 001" }),
       );
-      await measure("看板", day, mode, "侧栏菜单", page.locator('[data-sidebar="menu-button"]'));
+
+      if (await page.locator('[data-collapsible="icon"]').count()) {
+        await page.locator('[data-sidebar="trigger"]').first().click();
+        await page.locator('[data-collapsible="icon"]').waitFor({ state: "detached" });
+        await page.evaluate(() =>
+          document.getAnimations().forEach((a) => {
+            try {
+              a.finish();
+            } catch {}
+          }),
+        );
+      }
       await measure(
         "看板",
         day,
         mode,
-        "页头按钮",
+        "侧栏菜单",
+        page.locator('[data-slot="sidebar-menu-button"]:not([data-brand-home])'),
+      );
+
+      await measure(
+        "看板",
+        day,
+        mode,
+        "页头按钮（图标）",
         page.getByRole("button", { name: /编辑看板|Edit dashboard/ }),
+        { nontext: true },
       );
       await measure("看板", day, mode, "次要文字", page.locator("main .text-muted-foreground"));
       await probeStatus(day, mode);
 
       const look = page.getByRole("button", { name: /^(外观|Appearance)$/ });
       if (
-        await look
+        !(await look
           .first()
           .isVisible()
-          .catch(() => false)
-      ) {
-        await look.first().click();
-        const inApp = page.getByRole("dialog");
-        await inApp.waitFor();
-        await page.waitForTimeout(800);
-        await page.screenshot({ path: `${dir}/dashboard-dialog-${tag}.png` });
-        await measure("看板上的弹窗（磨砂）", day, mode, "标题", inApp.getByRole("heading"));
-        await measure(
-          "看板上的弹窗（磨砂）",
-          day,
-          mode,
-          "次要文字",
-          inApp.locator(".text-muted-foreground"),
-        );
-        await measure(
-          "看板上的弹窗（磨砂）",
-          day,
-          mode,
-          "选中的选项",
-          inApp.locator('[role="radio"][aria-checked="true"]'),
-        );
-        await page.keyboard.press("Escape");
-      } else report.checks.push({ day, mode, inAppDialog: "看板页没有外观按钮" });
+          .catch(() => false))
+      )
+        await fail(`${tag}：看板页找不到外观按钮，看板上的弹窗那组量不到`);
+      await look.first().click();
+      const inApp = page.getByRole("dialog");
+      await inApp.waitFor();
+      await opaque(inApp);
+      await page.screenshot({ path: `${dir}/dashboard-dialog-${tag}.png` });
+      await measure("看板上的弹窗（磨砂）", day, mode, "标题", inApp.getByRole("heading"));
+      await measure(
+        "看板上的弹窗（磨砂）",
+        day,
+        mode,
+        "次要文字",
+        inApp.locator(".text-muted-foreground"),
+      );
+      await measureSelected("看板上的弹窗（磨砂）", day, mode, inApp);
+      await page.keyboard.press("Escape");
 
       await page.goto(`${base}/login`, { waitUntil: "networkidle" });
       await page.screenshot({ path: `${dir}/login-${tag}.png` });
@@ -1276,7 +1479,7 @@ if (STAGE === "comb-week") {
       await page.getByRole("button", { name: /^(外观|Appearance)$/ }).click();
       const dialog = page.getByRole("dialog");
       await dialog.waitFor();
-      await page.waitForTimeout(800);
+      await opaque(dialog);
       await page.screenshot({ path: `${dir}/appearance-${tag}.png` });
       await measure("外观弹窗（磨砂）", day, mode, "标题", dialog.getByRole("heading"));
       await measure(
@@ -1286,13 +1489,7 @@ if (STAGE === "comb-week") {
         "次要文字",
         dialog.locator(".text-muted-foreground"),
       );
-      await measure(
-        "外观弹窗（磨砂）",
-        day,
-        mode,
-        "选中的选项",
-        dialog.locator('[role="radio"][aria-checked="true"]'),
-      );
+      await measureSelected("外观弹窗（磨砂）", day, mode, dialog);
       const frosted = await dialog.evaluate((el) => {
         const s = getComputedStyle(el);
         return s.backdropFilter || s.webkitBackdropFilter;
@@ -1345,9 +1542,13 @@ if (STAGE === "comb-week") {
             requestAnimationFrame(tick);
           }),
       );
-      const before = await page.evaluate(() =>
-        [...document.querySelectorAll("*")].reduce((s, el) => s + el.scrollTop, 0),
-      );
+
+      const before = await page.evaluate(() => {
+        window.__cwScroll = new Map(
+          [...document.querySelectorAll("*")].map((el) => [el, el.scrollTop]),
+        );
+        return [...window.__cwScroll.values()].reduce((s, t) => s + t, 0);
+      });
       for (let i = 0; i < 20; i++) {
         await page.mouse.wheel(0, 300);
         await page.waitForTimeout(100);
@@ -1356,19 +1557,35 @@ if (STAGE === "comb-week") {
         [...document.querySelectorAll("*")].reduce((s, el) => s + el.scrollTop, 0),
       );
       result[label] = { fps: Math.round(await frames), scrolled: after - before };
+      if (!(result[label].scrolled > 0))
+        await fail(`${scheme}：${label}滚不动（scrolled ${after - before}）`);
+
+
+
+      if (label === "长看板") {
+        result.tabbar = await page.evaluate(() => {
+          const moved = [...window.__cwScroll]
+            .filter(([el, t]) => el.scrollTop !== t)
+            .map(([el]) => el);
+          const outer = moved.find((el) => !moved.some((o) => o !== el && o.contains(el)));
+          const bar =
+            document.querySelector(".app-chrome") ??
+            document.querySelector('header[data-slot="workspace-toolbar"]');
+          if (!bar || !outer) return { error: bar ? "没有容器滚动" : "找不到标签栏" };
+          const gap = outer.getBoundingClientRect().top - bar.getBoundingClientRect().bottom;
+
+          const m = getComputedStyle(bar).backgroundColor.match(/^rgba?\(([^)]+)\)$/);
+          const parts = m ? m[1].split(/[ ,/]+/).filter(Boolean) : [];
+          const alpha = !m ? NaN : parts.length > 3 ? Number(parts[3]) : 1;
+          const name = (el) => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "");
+          return { container: name(outer), gap: Math.round(gap * 10) / 10, alpha };
+        });
+        const t = result.tabbar;
+        if (t.error || !(t.gap >= -0.5 || t.alpha >= 1))
+          await fail(`${scheme}：滚动后正文会从标签栏后面透出来 ${JSON.stringify(t)}`);
+      }
     }
     await page.screenshot({ path: `${dir}/scrolled-${scheme}.png` });
-
-    result.tabbarAlpha = await page.evaluate(() => {
-      const bg = getComputedStyle(document.querySelector(".app-chrome")).backgroundColor;
-
-      const m = bg.match(/^rgba?\(([^)]+)\)$/);
-      if (!m) return NaN;
-      const parts = m[1].split(/[ ,/]+/).filter(Boolean);
-      return parts.length > 3 ? Number(parts[3]) : 1;
-    });
-    if (!(result.tabbarAlpha >= 1))
-      await fail(`${scheme}：滚动后标签栏透明（alpha ${result.tabbarAlpha}）`);
     return result;
   };
   await page.emulateMedia({ colorScheme: "light" });
@@ -1385,6 +1602,11 @@ if (STAGE === "comb-week") {
     const fixed = await page.evaluate(() => document.documentElement.dataset.scheme);
     report.checks.push({ fixedChoice: fixed });
     if (fixed !== "week-5") await fail("固定选的 week-5 被换掉了：" + fixed);
+    await page.clock.setSystemTime(dateOf(4));
+    await page.reload({ waitUntil: "networkidle" });
+    const thursday = await page.evaluate(() => document.documentElement.dataset.scheme);
+    report.checks.push({ fixedThursday: thursday });
+    if (thursday !== "week-5") await fail("跨到周四，固定选的 week-5 被换掉了：" + thursday);
 
 
     await page.evaluate(() => localStorage.removeItem("shuzi.appearance-scheme"));
@@ -1394,6 +1616,7 @@ if (STAGE === "comb-week") {
     report.checks.push({ embed });
     if (embed !== "week-1") await fail("嵌入页没有固定周一初芽：" + embed);
   }
+
 
 
   await page.clock.setSystemTime(dateOf(5));
@@ -1458,7 +1681,7 @@ if (STAGE === "comb-week") {
       }
       if (toasts.size) report.checks.push({ exportToasts: { mode, toasts: [...toasts] } });
       await page.screenshot({ path: `${dir}/export-after-${mode}.png` });
-      const buf = uploads.at(-1);
+      const buf = uploads[before];
       const at = buf ? buf.indexOf(Buffer.from([0x89, 0x50, 0x4e, 0x47])) : -1;
       if (at >= 0) {
         const png = buf.subarray(at);
@@ -1488,12 +1711,12 @@ if (STAGE === "comb-week") {
               if (near(i, monday)) m++;
               if (near(i, friday)) f++;
             }
-            return { monday: m, friday: f };
+            return { monday: m, friday: f, share: Math.round((m / (d.length / 4)) * 1e4) / 1e4 };
           },
           {
             b64: png.toString("base64"),
-            monday: week[0][mode].paper,
-            friday: week[4][mode].paper,
+            monday: week[0][mode].page,
+            friday: week[4][mode].page,
           },
         );
         report.checks.push({ exportPixels: { mode, ...hits } });
@@ -1505,17 +1728,32 @@ if (STAGE === "comb-week") {
 
   await writeFile(`${dir}/report.json`, JSON.stringify(report, null, 2));
 
+
+
+
+
+  const bad = report.contrast.filter((c) => c.ratio === null || c.ratio < c.min);
+  const badStatus = report.status.filter((c) => !(c.ratio >= 4.5));
+  if (report.statusSkipped.length)
+    console.log("状态色太小没量（不判）：", report.statusSkipped.length, "个");
+  const badCharts = report.charts.filter((c) => !c.drawn || c.got.length < c.want.length);
   const exported = report.checks.filter((c) => "exportPixels" in c).map((c) => c.exportPixels);
-  if (
-    exported.length !== 2 ||
-    exported.some((e) => typeof e === "string" || !(e.monday > 0) || e.friday > 0)
-  )
-    await fail("看板导出没有截到用周一配色的 PNG：" + JSON.stringify(exported));
-  const low = report.contrast.filter((c) => c.ratio !== null && c.ratio < 4.5);
-  console.log("低于 4.5 的界面文字：", JSON.stringify(low, null, 1));
-  console.log("图表：", JSON.stringify(report.charts.filter((c) => c.got.length < 2)));
+  console.log("对比度不达标或量不到：", JSON.stringify(bad, null, 1));
+  console.log("状态色不达标：", JSON.stringify(badStatus));
+  console.log("图表没画完或缺色：", JSON.stringify(badCharts));
   console.log("滚动：", JSON.stringify(report.scroll));
   console.log("检查：", JSON.stringify(report.checks.filter((c) => !("dialogBackdrop" in c))));
+  const problems = [];
+  if (bad.length) problems.push(`对比度不达标或量不到 ${bad.length} 处`);
+  if (badStatus.length) problems.push(`状态色不达标 ${badStatus.length} 处`);
+  if ((!exportOnly && report.charts.length !== 14) || badCharts.length)
+    problems.push(`图表采样 ${report.charts.length} 次、没画完或缺色 ${badCharts.length} 次`);
+  if (
+    exported.length !== 2 ||
+    exported.some((e) => typeof e === "string" || !(e.share >= 0.01) || e.friday > 0)
+  )
+    problems.push("看板导出没有截到用周一配色的 PNG：" + JSON.stringify(exported));
+  if (problems.length) await fail(problems.join("；"));
   await finish(`comb-week: 截图与 report.json 在 ${dir}`);
   process.exit(0);
 }

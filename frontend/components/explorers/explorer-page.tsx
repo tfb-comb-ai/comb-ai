@@ -20,6 +20,7 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
+import { onKeptDropped, useKeptBusy, useKeptTabKey } from "@/components/keep-alive";
 import { ConfigToolbar, type ExplorerControls } from "./config-toolbar";
 const Perspective = dynamic(() => import("./perspective-editor"), {
   ssr: false,
@@ -65,14 +66,18 @@ export function ModelExplorer({
   const ctrl = useRef<AbortController | null>(null);
   const ready = useCallback((value: ExplorerControls | null) => setControls(value), []);
   const failed = useCallback((message: string) => setError(message), []);
+  const resumed = useRef<ExplorerControls | null>(null);
   useEffect(() => {
     if (!controls || !onEditorReady) return;
+    const skip = controls.resumed && resumed.current !== controls;
+    if (skip) resumed.current = controls;
     let cancelled = false;
     void (async () => {
       try {
 
 
-        if (!isEmptyConfig(initialConfig)) await controls.restore(initialConfig);
+        if (!skip && !isEmptyConfig(initialConfig)) await controls.restore(initialConfig);
+        controls.settled?.();
         if (!cancelled) onEditorReady(controls);
       } catch (e) {
         if (!cancelled) failed(e instanceof Error ? e.message : translate("host:m_1e11924d2d85"));
@@ -83,10 +88,20 @@ export function ModelExplorer({
       onEditorReady(null);
     };
   }, [controls, initialConfig, onEditorReady, failed]);
+  const keptKey = useKeptTabKey();
+  const asked = useRef<unknown[]>([]);
+  const fetching = useRef(0);
+  useKeptBusy(() => fetching.current > 0);
   useEffect(() => {
     if (tool === "graphic") return;
+
+    const wanted = [binding, retry, reportId];
+    if (keptKey && asked.current.length && wanted.every((v, i) => v === asked.current[i])) return;
+    asked.current = wanted;
+    ctrl.current?.abort();
     const abort = new AbortController();
     ctrl.current = abort;
+    fetching.current += 1;
     setLoading(true);
     setError("");
     setResult(null);
@@ -105,10 +120,13 @@ export function ModelExplorer({
           setError(e instanceof Error ? e.message : translate("host:m_b78cd049a052"));
       })
       .finally(() => {
+        fetching.current -= 1;
         if (!abort.signal.aborted) setLoading(false);
       });
-    return () => abort.abort();
-  }, [binding, tool, retry, reportId]);
+
+    if (keptKey) onKeptDropped(keptKey, () => abort.abort());
+    else return () => abort.abort();
+  }, [binding, tool, retry, reportId, keptKey]);
   const identity = explorerIdentity(
     binding,
     tool,

@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import hashlib
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, NamedTuple
@@ -154,8 +158,15 @@ def _context(
             cache[code] = _published_model(session, space_id, table.get(("model", code), code))
         return cache[code]
 
+    revisions: dict[str, int] = {}
+
     def revision(dataset: str) -> int:
 
+        if dataset not in revisions:
+            revisions[dataset] = live_revision(dataset)
+        return revisions[dataset]
+
+    def live_revision(dataset: str) -> int:
         live = session.scalar(
             select(DatasetCollection.published_revision).where(
                 DatasetCollection.id == table.get(("dataset", dataset), dataset)
@@ -364,62 +375,108 @@ def _scan_for_read(
     )
 
 
+_DECODED: ContextVar[dict[Any, Any] | None] = ContextVar("decoded_trees", default=None)
+
+
+@contextmanager
+def decoding() -> Iterator[None]:
+    if _DECODED.get() is not None:
+        yield
+        return
+    token = _DECODED.set({})
+    try:
+        yield
+    finally:
+        _DECODED.reset(token)
+
+
 def _decode_all(
+    session: Session, repo: Any, files: dict[str, str]
+) -> tuple[list[Decoded], list[Issue]]:
+    memo = _DECODED.get()
+    if memo is None:
+        return _decode_tree(session, repo, files)
+    digest = hashlib.sha256(repo.id.encode())
+    for path in sorted(files):
+        digest.update(b"\0" + path.encode() + b"\0" + files[path].encode())
+    key = digest.hexdigest()
+    if key not in memo:
+        memo[key] = _decode_tree(session, repo, files)
+    decoded: tuple[list[Decoded], list[Issue]] = memo[key]
+    return decoded
+
+
+def _decode_tree(
     session: Session, repo: Any, files: dict[str, str]
 ) -> tuple[list[Decoded], list[Issue]]:
     resources, issues = discover(files)
     ctx = _context(session, repo.space_id, resources, repo, files)
     ctx.script = script_codec.lookup(resources, files)
     decoded = [_decode(r, files, ctx) for r in resources]
-    from modules.governance import metric_code
-
     return (
         decoded,
         issues
         + _cross_check(decoded, files)
         + _direct_checks(session, repo.space_id, decoded)
-        + metric_code.tree_issues(session, repo.tenant_id, files),
+        + metric_code_issues(session, repo.tenant_id, files),
     )
+
+
+def metric_code_issues(session: Session, tenant_id: str, files: dict[str, str]) -> list[Issue]:
+    from modules.governance import metric_code
+
+    return metric_code.tree_issues(session, tenant_id, files)
 
 
 def _direct_checks(session: Session, space_id: str, decoded: list[Decoded]) -> list[Issue]:
 
-    datasets = {
+    datasets = _datasets_by_id(decoded)
+    issues: list[Issue] = []
+    with models.direct_lookups(session):
+        for item in decoded:
+            issues += _direct_issues(session, space_id, item, datasets)
+    return issues
+
+
+def _datasets_by_id(decoded: list[Decoded]) -> dict[str, DatasetCollectionDraft]:
+    return {
         d.definition.id: d.definition
         for d in decoded
         if d.resource.kind == "dataset" and isinstance(d.definition, DatasetCollectionDraft)
     }
+
+
+def _direct_issues(
+    session: Session, space_id: str, item: Decoded, datasets: dict[str, DatasetCollectionDraft]
+) -> list[Issue]:
+    draft = item.definition
+    if item.resource.kind != "model" or not isinstance(draft, SemanticModelDraft):
+        return []
     issues: list[Issue] = []
-    for item in decoded:
-        draft = item.definition
-        if item.resource.kind != "model" or not isinstance(draft, SemanticModelDraft):
-            continue
-        entries = {}
-        for cube, binding in draft.bindings.items():
-            target = datasets.get(binding.collection_id or "")
-            entry = (
-                next((t for t in target.tables if t.id == binding.table_id), None)
-                if target
-                else None
-            )
-            if entry is not None:
-                entries[cube] = entry
-        if not any(entry.direct for entry in entries.values()) and not any(
-            b.registration_id for b in draft.bindings.values()
-        ):
-            broken = registry.broken_sql(without_synonyms(draft.native))
-            if broken:
-                issues.append(Issue(item.resource.file(MANIFEST_OF["model"]), broken))
-            continue
-        for where, message in models.direct_problems(
-            session, draft.space_id or space_id, draft.bindings, entries, native=draft.native
-        ):
-            path = (
-                item.resource.file(f"cubes/{where}.yml")
-                if where
-                else item.resource.file(MANIFEST_OF["model"])
-            )
-            issues.append(Issue(path, message))
+    entries = {}
+    for cube, binding in draft.bindings.items():
+        target = datasets.get(binding.collection_id or "")
+        entry = (
+            next((t for t in target.tables if t.id == binding.table_id), None) if target else None
+        )
+        if entry is not None:
+            entries[cube] = entry
+    if not any(entry.direct for entry in entries.values()) and not any(
+        b.registration_id for b in draft.bindings.values()
+    ):
+        broken = registry.broken_sql(without_synonyms(draft.native))
+        if broken:
+            issues.append(Issue(item.resource.file(MANIFEST_OF["model"]), broken))
+        return issues
+    for where, message in models.direct_problems(
+        session, draft.space_id or space_id, draft.bindings, entries, native=draft.native
+    ):
+        path = (
+            item.resource.file(f"cubes/{where}.yml")
+            if where
+            else item.resource.file(MANIFEST_OF["model"])
+        )
+        issues.append(Issue(path, message))
     return issues
 
 
@@ -626,11 +683,59 @@ def get_resource(
     kind: str,
     code: str,
 ) -> CodeResourceDocument:
-    decoded, extra, _files, blobs = _scan_for_read(session, principal, space_id, change_id)
-    item = _find(decoded, kind, code)
-    if item is None or item.resource.kind != kind:
+
+    _space, repo, _level = service._access(session, principal, space_id, "view")
+    store = service._store(repo)
+    committed, work, _change = service._current(session, repo, store, change_id)
+    blobs = service._overlay(committed, work)
+    resources, extra = discover(blobs)
+    hidden = visibility.hidden(
+        session, principal, spaces.require_space(session, principal, space_id), blobs
+    )
+    target = next(
+        (
+            r
+            for r in resources
+            if r.code == code
+            and (r.kind == kind or (kind in REPORT_KINDS and r.kind in REPORT_KINDS))
+            and not hidden.directory(r.directory)
+        ),
+        None,
+    )
+    if target is None or target.kind != kind:
         raise NotFoundError("资源不存在")
-    return _document(item, extra, blobs)
+    needed = [r for r in resources if r.kind in _NEEDS.get(target.kind, ())]
+
+    read = [target, *needed, *(r for r in resources if r.kind in ("dataset", "script"))]
+    dirs = tuple({r.directory + "/" for r in read})
+    files = {p: engine.get_blob(store, b).decode() for p, b in blobs.items() if p.startswith(dirs)}
+    ctx = _context(session, repo.space_id, resources, repo, files)
+    ctx.script = script_codec.lookup(resources, files)
+    item = _decode(target, files, ctx)
+    others = [_decode(r, files, ctx) for r in needed if r != target]
+    if target.kind == "dashboard":
+        others += [Decoded(r, r.code, None, []) for r in resources if r.kind == "chart"]
+    prefix = target.directory + "/"
+    own = {p: t for p, t in files.items() if p.startswith(prefix)}
+    extra += [i for i in _cross_check([item, *others], files) if i.path.startswith(prefix)]
+    with models.direct_lookups(session):
+        extra += _direct_issues(session, repo.space_id, item, _datasets_by_id([item, *others]))
+    extra += metric_code_issues(session, repo.tenant_id, own)
+    return _document(
+        item,
+        [i for i in extra if not hidden.path(i.path)],
+        {p: b for p, b in blobs.items() if p.startswith(prefix) and not hidden.path(p)},
+    )
+
+
+_NEEDS: dict[str, tuple[str, ...]] = {
+    "model": ("dataset",),
+    "chart": ("model",),
+    "perspective": ("model", "dataset"),
+    "graphic": ("dataset",),
+    "dashboard": ("model",),
+    "workflow": ("table",),
+}
 
 
 def get_resource_at(

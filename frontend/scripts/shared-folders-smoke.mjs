@@ -410,7 +410,9 @@ try {
   await page.goto(`${base}/workflows?folder=team-readonly`);
   await assert.doesNotReject(() => page.locator('[data-folder-id="team-readonly"]').waitFor());
 
-  await page.evaluate(() => localStorage.setItem("shuzi.space", "personal"));
+  await page.evaluate(() =>
+    [localStorage, sessionStorage].forEach((s) => s.setItem("shuzi.space", "personal")),
+  );
   await page.goto(`${base}/workflows?folder=personal-folder`);
   const personalTree = page.locator('nav[data-space-id="personal"]');
   await personalTree.locator('[data-folder-id="personal-folder"]').waitFor();

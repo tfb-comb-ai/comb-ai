@@ -78,6 +78,16 @@ def test_看不到的成员不出现在候选里_也不说它存在() -> None:
     assert "是度量" not in raised2.value.message
 
 
+def test_只有不设粒度的时间维度_说要加粒度或度量维度() -> None:
+    td = {"dimension": "v.month_start", "dateRange": ["2026-01-01", "2026-01-31"]}
+    with pytest.raises(InvalidQueryError) as raised:
+        validated_query(_req(timeDimensions=[td]), META)
+    assert "粒度" in raised.value.message and "度量" in raised.value.message
+    validated_query(_req(timeDimensions=[{**td, "granularity": "month"}]), META)
+    validated_query(_req(measures=["v.rent_ytd"], timeDimensions=[td]), META)
+    validated_query(_req(dimensions=["v.park_name"]), META)
+
+
 def test_筛选成员写错_带名字和候选() -> None:
     with pytest.raises(InvalidQueryError) as raised:
         validated_query(
@@ -251,11 +261,104 @@ def test_数据库原话不给调用方_只给固定的话(error: str, expect: s
         assert leaked not in full, (leaked, full)
 
 
-@pytest.mark.parametrize("code", [241, 159, 60, 516])
+@pytest.mark.parametrize("code", [60, 516])
 def test_ClickHouse_自己的故障仍是上游错误(code: int) -> None:
     body = {"error": f"Error: Query failed: Error: Code: {code}. DB::Exception: something broke"}
     with pytest.raises(CubeTransportError):
         _client(400, body).compile_sql({"measures": ["v.x"]}, CTX)
+
+
+_MEMORY = (
+    "Error: Query failed: Error: Code: 241, e.displayText() = DB::Exception: Memory limit "
+    "(for query) exceeded: would use 9.40 GiB (attempt to allocate chunk of ? bytes), maximum: "
+    "9.31 GiB: While executing AggregatingTransform hr.pay.salary_raw (version 20.8.9.6)"
+)
+
+
+def test_ClickHouse_超内存_说查得太大_不可重试_原话不给() -> None:
+    with pytest.raises(InvalidQueryError) as raised:
+        _client(400, {"error": _MEMORY}).load_response({"measures": ["v.x"]}, CTX)
+    assert "内存上限" in raised.value.message and "缩小" in raised.value.message
+    failed = mcp.failed(raised.value, raised.value.message)
+    error = json.loads(failed["content"][1]["text"])["error"]
+    assert error["code"] == "INVALID_PARAMS" and error["retryable"] is False
+    tool = json.dumps(failed, ensure_ascii=False)
+    for leaked in ("salary_raw", "hr.pay", "GiB", "Aggregating"):
+        assert leaked not in tool
+
+
+_NEW = "Error: Query failed: Error: {}; query id: 2ccec689-60ede484"
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        _NEW.format(
+            "Query memory limit exceeded: would use 29.21 MiB (attempt to allocate chunk of "
+            "7.50 MiB), maximum: 28.61 MiB: While executing AggregatingTransform. "
+        )
+    ],
+    ids=["26.5"],
+)
+def test_新版本ClickHouse超内存_没有码也认得(error: str) -> None:
+    with pytest.raises(InvalidQueryError) as raised:
+        _client(400, {"error": error}).load_response({"measures": ["v.x"]}, CTX)
+    assert "内存上限" in raised.value.message
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        _MEMORY.replace("(for query)", "(total)"),
+        _MEMORY.replace("(for query)", "(for user)"),
+        _NEW.format("(total) memory limit exceeded: would use 643.45 MiB, maximum: 667.57 MiB. "),
+        _NEW.format("User memory limit exceeded: would use 49.26 MiB, maximum: 47.68 MiB. "),
+    ],
+    ids=["20.8-total", "20.8-user", "26.5-total", "26.5-user"],
+)
+def test_ClickHouse_整台服务器或账号内存不够_说稍后再查_可重试(error: str) -> None:
+    from contracts.errors import UpstreamError
+
+    with pytest.raises(UpstreamError) as raised:
+        _client(400, {"error": error}).load_response({"measures": ["v.x"]}, CTX)
+    assert "稍后再查" in raised.value.message and "内存上限" not in raised.value.message
+    error_body = json.loads(mcp.failed(raised.value, raised.value.message)["content"][1]["text"])
+    assert error_body["error"]["code"] == "UPSTREAM_UNAVAILABLE"
+    assert error_body["error"]["retryable"] is True
+
+
+def test_Impala的内存上限原文_不被认成ClickHouse服务器内存紧张() -> None:
+    error = (
+        "Error: Memory limit exceeded: Error occurred on backend dw-node:22000 by fragment "
+        "e64b1f0a:2. Memory left in process limit: 1.2 GB. Query(e64b1f0a) limit 2.0 GB"
+    )
+    with pytest.raises(Exception) as raised:
+        _client(400, {"error": error}).load_response({"measures": ["v.x"]}, CTX)
+    assert "稍后再查" not in str(raised.value) and "内存上限" not in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        _NEW.format("Timeout exceeded: elapsed 3000.157571 ms, maximum: 3000 ms. "),
+        _NEW.format("Estimated query execution time (15.61907 seconds) is too long. Maximum: 3. "),
+    ],
+    ids=["26.5-159", "26.5-160"],
+)
+def test_新版本ClickHouse执行超时_没有码也按引擎超时(error: str) -> None:
+    from modules.cube_gateway.client import CubeEngineTimeoutError
+
+    with pytest.raises(CubeEngineTimeoutError):
+        _client(400, {"error": error}).load_response({"measures": ["v.x"]}, CTX)
+
+
+@pytest.mark.parametrize("code", [159, 160])
+def test_ClickHouse_执行超时_按引擎超时_不可重试(code: int) -> None:
+    from modules.cube_gateway.client import CubeEngineTimeoutError
+
+    body = {"error": _CH.format(code, "Timeout exceeded: elapsed 600 seconds, maximum: 600")}
+    with pytest.raises(CubeEngineTimeoutError):
+        _client(400, body).load_response({"measures": ["v.x"]}, CTX)
 
 
 def test_试点报告照旧写数据库原话_只给平台管理员看() -> None:

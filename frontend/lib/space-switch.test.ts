@@ -1,6 +1,14 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { planSpaceSwitch, spaceNeutralPath } from "./space-switch";
+import { saveTabs, saveWorkspacePath, tabScope } from "./page-tabs";
+import { readSpaceChoice, chooseSpace, rememberSpaceHere } from "./space-selection";
+import { planScopeSwitch, planSpaceSwitch, spaceNeutralPath } from "./space-switch";
+
+beforeEach(() => {
+  sessionStorage.clear();
+  localStorage.clear();
+});
 
 describe("切换空间时地址退回列表页", () => {
   it.each([
@@ -17,6 +25,8 @@ describe("切换空间时地址退回列表页", () => {
     ["/admin/collections/edit?id=c1", "/data-factory?kind=collection"],
     ["/models/edit?id=m1", "/data-factory?kind=model"],
     ["/explore?model=m1&view=v", "/explore"],
+    ["/code?change=c1", "/code"],
+    ["/docs?p=explore/a", "/docs?p=explore/a"],
   ])("%s → %s", (input, expected) => {
     expect(spaceNeutralPath(input)).toBe(expected);
   });
@@ -57,5 +67,51 @@ describe("页签整体重映射", () => {
       { path: "/sql", label: "我的查询" },
     ]);
     expect(plan.target).toBe("/sql");
+  });
+});
+
+describe("换成目标空间自己的那一组", () => {
+  const inA = [
+    { path: "/", label: "工作台" },
+    { path: "/reports/library?file=a", label: "甲" },
+    { path: "/workflows/edit?id=w1", label: "日结" },
+  ];
+  const inB = [
+    { path: "/", label: "工作台" },
+    { path: "/sql", label: "SQL" },
+    { path: "/reports/library?file=b", label: "乙" },
+  ];
+  const b = tabScope("t", "user:u", "b");
+
+  it("来过的空间：页签、顺序、停在哪都和离开时一样", () => {
+    saveTabs(inB, b);
+    saveWorkspacePath("/reports/library?file=b", b);
+    expect(planScopeSwitch(b, inA, "/reports/library?file=a", "工作台")).toEqual({
+      tabs: inB,
+      target: "/reports/library?file=b",
+    });
+
+    const settings = "/settings?scope=spaces&section=members";
+    expect(planScopeSwitch(b, inA, settings, "工作台")).toEqual({ tabs: inB, target: settings });
+  });
+
+  it("没来过的空间：首页加当前这一页的列表页，不带旧空间别的页签", () => {
+    const plan = planScopeSwitch(b, inA, "/reports/library?file=a", "工作台");
+    expect(plan.tabs.map((tab) => tab.path)).toEqual(["/", "/reports/library"]);
+    expect(plan.target).toBe("/reports/library");
+  });
+});
+
+describe("当前空间每个浏览器标签页各记各的", () => {
+  it("自己记过就用自己的；别处切了空间只影响没记过的（新开的标签页）", () => {
+    localStorage.setItem("shuzi.space", "a");
+    expect(readSpaceChoice()).toBe("a");
+    rememberSpaceHere("a");
+    localStorage.setItem("shuzi.space", "b");
+    expect(readSpaceChoice()).toBe("a");
+    chooseSpace("c");
+    expect(readSpaceChoice()).toBe("c");
+    sessionStorage.clear();
+    expect(readSpaceChoice()).toBe("c");
   });
 });

@@ -31,3 +31,8 @@ SET allow_suspicious_low_cardinality_types = 1;
 CREATE TABLE IF NOT EXISTS default.lcd (id UInt32, city Nullable(String), d LowCardinality(Date)) ENGINE = MergeTree ORDER BY id;
 TRUNCATE TABLE default.lcd;
 INSERT INTO default.lcd SELECT id, city, order_date FROM default.orders;
+
+CREATE TABLE IF NOT EXISTS default.zip (id UInt32, t3 DateTime64(3, 'UTC'), t6 DateTime64(6, 'UTC'), amount Decimal(38, 6)) ENGINE = MergeTree ORDER BY id;
+TRUNCATE TABLE default.zip;
+INSERT INTO default.zip SELECT id, toDateTime64(created_at, 3, 'UTC'), toDateTime64(created_at, 6, 'UTC'), amount FROM default.orders;
+INSERT INTO default.zip SELECT 7, fromUnixTimestamp64Milli(toInt64(253402271999000), 'UTC'), fromUnixTimestamp64Micro(toInt64(253402271999000000), 'UTC'), 1;

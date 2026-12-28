@@ -149,6 +149,8 @@ module = [
     "ijson.*",
     "clickhouse_connect.*",
     "pymysql.*",
+    "clickhouse_sqlalchemy.*",
+    "requests.*",
 ]
 ignore_missing_imports = true
 

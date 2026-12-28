@@ -43,6 +43,8 @@ def run(
     answer: tuple[int, object] | None = None,
     listed: list[str] | None = None,
     secret: str = SECRET,
+    jvm: str | None = None,
+    java_home: str | None = None,
 ) -> tuple[dict, list[str]]:
     seen: list[str] = []
 
@@ -91,8 +93,11 @@ def run(
         "CUBEJS_API_SECRET": secret,
         "SHUZI_MODEL_API_URL": f"http://127.0.0.1:{server.server_address[1]}",
         "SHUZI_RUNTIME_DIR": str(tmp_path),
+        "SHUZI_JVM_DIR": jvm or str(tmp_path),
         "SHUZI_JDBC_JAR_DIR": str(legacy),
     }
+    if java_home:
+        env["JAVA_HOME"] = java_home
     code = f"const c = require({json.dumps(str(CUBE_JS))});\n(async () => {{ {script} }})()" + (
         ".catch(e => process.stdout.write(JSON.stringify({error: String(e.message)})));"
     )
@@ -182,6 +187,35 @@ def test_unknown_datasource_is_rejected(tmp_path: Path) -> None:
         "await c.driverFactory({dataSource: 'other'}); process.stdout.write('{}');", tmp_path
     )
     assert "Unknown data source" in result["error"] and seen == []
+
+
+@pytest.mark.parametrize("kind", ["hive", "spark"])
+def test_jdbc_without_java_says_how_to_switch_the_image(kind: str, tmp_path: Path) -> None:
+
+    result, seen = run(
+        f"await c.driverFactory({{dataSource: 'wh_{kind}_' + 'a'.repeat(16)}});"
+        "process.stdout.write('{}');",
+        tmp_path,
+        jvm=str(tmp_path / "no-jvm"),
+    )
+    assert "没有 Java" in result["error"] and "CUBE_IMAGE=cubejs/cube:v" in result["error"]
+    assert "-jdk" in result["error"] and seen == []
+
+    result, seen = run(
+        f"await c.driverFactory({{dataSource: 'wh_{kind}_' + 'a'.repeat(16)}});"
+        "process.stdout.write('{}');",
+        tmp_path,
+    )
+    assert result == {} and len(seen) == 1
+
+    result, seen = run(
+        f"await c.driverFactory({{dataSource: 'wh_{kind}_' + 'a'.repeat(16)}});"
+        "process.stdout.write('{}');",
+        tmp_path,
+        jvm=str(tmp_path / "no-jvm"),
+        java_home="/opt/java",
+    )
+    assert result == {} and len(seen) == 1
 
 
 def test_backend_refusal_sentence_reaches_the_caller(tmp_path: Path) -> None:
@@ -392,6 +426,7 @@ class ClickHouseQuery {
     return {
       statements: { group_by_exprs: "{{ group_by | map(attribute='index') | join(', ') }}", select: "S" },
       expressions: { order_by: "{% if index %} {{ index }} {% else %} {{ expr }} {% endif %}", cast: "C" },
+      tesseract: { time_param_cast: "parseDateTime64BestEffort({{ expr }}, 6, 'UTC')" },
       filters: Object.fromEntries(["time_range_filter", "time_not_in_range_filter", "gt", "gte", "lt", "lte",
         "time_in", "time_not_in", "equals", "not_equals"].map((name) => [name, `{{ column }} ${name} {{ param }}`])),
     };
@@ -400,6 +435,10 @@ class ClickHouseQuery {
   addInterval(date, interval) { return this.applyInterval("addDate", date, interval); }
   subtractInterval(date, interval) { return this.applyInterval("subDate", date, interval); }
   timestampPrecision() { return 3; }
+  // Tesseract 写出来的样子：等于筛选的值经 time_param_cast，日期范围经 dateTimeCast
+  buildSqlAndParams() {
+    return ["t = parseDateTime64BestEffort(?, 6, 'UTC') AND t >= parseDateTime64BestEffort(?, 6)", ["v", "w"]];
+  }
   dateTimeCast(value, timezone) {
     return timezone ? `toDateTime64(${value}, 3, '${timezone}')` : `parseDateTime64BestEffort(${value}, ${this.timestampPrecision()})`;
   }
@@ -1103,6 +1142,47 @@ def test_clickhouse_dialect_groups_and_orders_by_expression(tmp_path: Path) -> N
     assert "isNotDistinctFrom" not in result["expressions"]["is_not_distinct_from"]
 
 
+@pytest.mark.parametrize("zone", ["UTC", "Asia/Shanghai", "America/New_York"])
+def test_clickhouse_time_filter_values_read_in_query_timezone(tmp_path: Path, zone: str) -> None:
+
+    result = run_driver(
+        "clickhouse",
+        "clickhouse-driver",
+        f"const Q = c.dialectFactory({{dataSource}}); const q = new Q(); q.timezone = '{zone}';"
+        "say(q.buildSqlAndParams());",
+        tmp_path,
+    )
+    assert result == [
+        f"t = parseDateTime64BestEffort(?, 6, '{zone}') AND t >= parseDateTime64BestEffort(?, 6)",
+        ["v", "w"],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("cast", "warned"),
+    [
+        ("parseDateTime64BestEffort({{ expr }}, 6, 'UTC')", 0),
+        ("parseDateTime64BestEffort({{ expr }}, 3, 'UTC')", 1),
+    ],
+)
+def test_clickhouse_time_param_cast_drift_is_reported(
+    tmp_path: Path, cast: str, warned: int
+) -> None:
+
+    path = "schema-compiler/dist/src/adapter/ClickHouseQuery.js"
+    stub = DRIVER_STUBS[path].replace("parseDateTime64BestEffort({{ expr }}, 6, 'UTC')", cast)
+    result = run_driver(
+        "clickhouse",
+        "clickhouse-driver",
+        "const warns = []; console.warn = (m) => warns.push(String(m));"
+        "const Q = c.dialectFactory({dataSource}); new Q().sqlTemplates(); new Q().sqlTemplates();"
+        "say(warns.filter((m) => m.includes('time_param_cast')));",
+        tmp_path,
+        **{path: stub},
+    )
+    assert len(result) == warned
+
+
 OLD_LATE = (
     "这个 ClickHouse 版本（20.8 一类）按时间分组时，1970-01-01（常见的默认日期）及更早、2106-02-06 以后的时间会落到错的日子："
     "请先筛掉这些行，或在数据集 SQL 里把默认日期换成空值（Date 列写 nullIf(列, toDate(0))，"
@@ -1256,6 +1336,34 @@ def test_clickhouse_time_constants_outside_what_old_servers_parse(tmp_path: Path
         "`a`.c < fromUnixTimestamp64Micro(toInt64(7258118400500000))"
     )
 
+    assert out("DateTime64(3)", ">=", "1899-12-31 19:00:00", ", 'America/New_York'") == (
+        "`a`.c >= fromUnixTimestamp64Milli(toInt64(-2208988800000))"
+    )
+
+    sh, ny = ", 'Asia/Shanghai'", ", 'America/New_York'"
+    assert out("DateTime64(3)", ">=", "0001-01-01", ", 'UTC'") == (
+        "`a`.c >= fromUnixTimestamp64Milli(toInt64(-62135596800000))"
+    )
+    assert out("DateTime64(6)", ">=", "0001-01-01", sh).startswith(
+        "`a`.c >= fromUnixTimestamp64Micro(toInt64(-62135"
+    )
+    for op in ("=", "<>", ">=", "<", "<=", ">"):
+        assert out("DateTime64(3)", op, "9999-12-31 23:59:59", sh) == (
+            f"`a`.c {op} fromUnixTimestamp64Milli(toInt64(253402271999000))"
+        )
+    assert out("DateTime64(6)", "=", "9999-12-31 23:59:59", sh) == (
+        "`a`.c = fromUnixTimestamp64Micro(toInt64(253402271999000000))"
+    )
+    assert out("DateTime64(3)", "<", "0001-01-01", ny) == (
+        "`a`.c < fromUnixTimestamp64Milli(toInt64(-62135579038000))"
+    )
+
+    assert out("DateTime64(3)", ">=", "0000-12-31T16:00:00.000Z") == (
+        "`a`.c >= fromUnixTimestamp64Milli(toInt64(-62135625600000))"
+    )
+
+    assert out("DateTime64(9)", "=", "9999-12-31 23:59:59", sh) == "0"
+
     assert out("Date", "<=", "9999-12-31T23:59:59.999Z") == every
     assert out("Nullable(Date)", ">", "2200-01-01T00:00:00.000Z") == "0"
     assert out("DateTime64(9)", "<", "9999-12-31T23:59:59.999Z", ", 'UTC'") == every
@@ -1344,6 +1452,7 @@ def test_clickhouse_column_type_errors_keep_the_server_text_out(tmp_path: Path) 
         "t >= parseDateTimeBestEffort('2026-12-01T00:00:00.000Z')",
         "(t >= parseDateTime64BestEffort('2026-12-01', 6, 'UTC') AND t <= parseDateTime64BestEffort('2026-12-01', 6, 'UTC'))",
         "(t < parseDateTime64BestEffort('2026-12-01 03:00:00', 6, 'UTC') OR t > parseDateTime64BestEffort('2026-12-01 03:00:00', 6, 'UTC'))",
+        "t = parseDateTime64BestEffort('2026-12-01 01:00:00', 6, 'Asia/Shanghai')",
     ],
 )
 def test_clickhouse_unmarked_time_constants_in_any_comparison_are_refused(

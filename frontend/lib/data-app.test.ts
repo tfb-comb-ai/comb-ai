@@ -15,6 +15,8 @@ import {
   parseQueryMessage,
   safeFileName,
   SANDBOX,
+  createQueryHold,
+  HELD_PER_QUERY,
 } from "./data-app";
 import { formatAmount, formatPercent } from "./format";
 
@@ -707,5 +709,39 @@ describe("编辑面板重做（设计 §8）：任意元素、继承、截图", 
     const env = { origin: "https://shuzi.example", sources: [], styles: ["light"], libs };
     expect(buildSrcdoc("<p>x</p>", { ...env, mark: true })).toContain("html-to-image.js");
     expect(buildSrcdoc("<p>x</p>", env)).not.toContain("html-to-image.js");
+  });
+});
+
+describe("隐藏时的取数", () => {
+  const ask = (id: string, view: string) => ({ id, request: { view } });
+  it("没问过的照常取，重复的留到重新显示、同一条归一组", () => {
+    const hold = createQueryHold<{ id: string; request: unknown }>(() => {});
+    expect(hold.take(ask("1", "a"))).toBe(false);
+    expect(hold.take(ask("2", "a"))).toBe(false);
+    hold.hide();
+    expect(hold.take(ask("3", "a"))).toBe(true);
+    expect(hold.take(ask("4", "a"))).toBe(true);
+    expect(hold.take(ask("5", "b"))).toBe(false);
+    expect(hold.show().map((group) => group.map((m) => m.id))).toEqual([["3", "4"]]);
+    expect(hold.show()).toEqual([]);
+    expect(hold.take(ask("6", "a"))).toBe(false);
+  });
+  it("隐藏很久、同一条重复很多次：只留最近的几次，更早的交出去回掉", () => {
+    const dropped: string[] = [];
+    const hold = createQueryHold<{ id: string; request: unknown }>((m) => dropped.push(m.id));
+    hold.take(ask("0", "a"));
+    hold.hide();
+    for (let i = 1; i <= HELD_PER_QUERY + 3; i++) expect(hold.take(ask(String(i), "a"))).toBe(true);
+    expect(dropped).toEqual(["1", "2", "3"]);
+    expect(hold.show()[0]).toHaveLength(HELD_PER_QUERY);
+  });
+  it("页面重新加载过：上一份问过的、留着的都不算", () => {
+    const hold = createQueryHold<{ id: string; request: unknown }>(() => {});
+    hold.take(ask("1", "a"));
+    hold.hide();
+    hold.take(ask("2", "a"));
+    hold.reset();
+    expect(hold.take(ask("3", "a"))).toBe(false);
+    expect(hold.show()).toEqual([]);
   });
 });

@@ -274,3 +274,20 @@ def test_cube_js自己拒绝的固定句子原样给用户_别的500照旧不外
     with pytest.raises(CubeTransportError) as caught_other:
         client.compile_sql({"measures": ["v.x"]}, context())
     assert "snap_abc" not in caught_other.value.message
+
+
+def test_cube镜像没有java时说清楚怎么换镜像() -> None:
+
+    sentence = (
+        "这台 Cube 的镜像没有 Java，Hive 实时直查用不了：请设 CUBE_IMAGE=cubejs/cube:v1.8.31-jdk "
+        "换成带 JDK 的镜像后重新启动（这个镜像只有 x86 / amd64），或者把这个连接改成抽数"
+    )
+
+    def refused(_request, _host) -> httpx.Response:
+        return httpx.Response(500, json={"error": f"Error: {sentence}\n    at driverFactory"})
+
+    _, transport = recording(refused)
+    client = CubeClient(URLS, SECRET, timeout=5, transport=transport)
+    with pytest.raises(CubeTransportError) as caught:
+        client.compile_sql({"measures": ["v.x"]}, context())
+    assert caught.value.message == sentence

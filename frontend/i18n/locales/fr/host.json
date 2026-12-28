@@ -7445,5 +7445,8 @@
   "m_e901ac0968c5": "Sel marin",
   "m_21d0aec354f1": "Nuage du soir",
   "m_c4aa445b580a": "Revenir à aujourd’hui",
-  "m_8ff81d95dcc4": "Rétablir mes couleurs"
+  "m_8ff81d95dcc4": "Rétablir mes couleurs",
+  "m_f4ee02017ee2": "Suit la production",
+  "m_de4b123cee64": "Ce modèle hérite de la production et suit ses permissions de données. Modifiez d'abord le modèle pour qu'il ait sa propre version dans cet environnement.",
+  "m_4197e7483d9c": "Ces modèles héritent de la production : les choix de permissions de données de cet environnement ne s'appliqueront qu'après modification du modèle : {{v0}}"
 }

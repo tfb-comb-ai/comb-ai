@@ -3,9 +3,8 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
-from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
-from contextvars import ContextVar
+from collections.abc import Callable, Mapping, Sequence
+from contextlib import AbstractContextManager
 from datetime import datetime, timedelta, timezone
 from typing import Any, cast
 
@@ -2329,35 +2328,17 @@ def _models_binding(files: dict[str, str], dataset: str) -> list[str]:
     return sorted(out)
 
 
-_DECODED: ContextVar[dict[Any, Any] | None] = ContextVar("applying_decoded", default=None)
-
-
-@contextmanager
-def _decoding() -> Iterator[None]:
-    if _DECODED.get() is not None:
-        yield
-        return
-    token = _DECODED.set({})
-    try:
-        yield
-    finally:
-        _DECODED.reset(token)
-
-
-def _decode_tree(session: Session, repo: CodeRepo, texts: dict[str, str]) -> Any:
+def _decoding() -> AbstractContextManager[None]:
 
     from modules.codebase import resources
 
-    memo = _DECODED.get()
-    if memo is None:
-        return resources._decode_all(session, repo, texts)
-    digest = hashlib.sha256(repo.id.encode())
-    for path in sorted(texts):
-        digest.update(b"\0" + path.encode() + b"\0" + texts[path].encode())
-    key = digest.hexdigest()
-    if key not in memo:
-        memo[key] = resources._decode_all(session, repo, texts)
-    return memo[key]
+    return resources.decoding()
+
+
+def _decode_tree(session: Session, repo: CodeRepo, texts: dict[str, str]) -> Any:
+    from modules.codebase import resources
+
+    return resources._decode_all(session, repo, texts)
 
 
 def _dataset_entries(
@@ -2404,7 +2385,9 @@ def _native_errors(
         return None, {}
     specs: dict[str, Any] = {}
     extra: list[tuple[str, str]] = []
-    memo = _DECODED.get()
+    from modules.codebase import resources
+
+    memo = resources._DECODED.get()
     assert memo is not None
     warehouse_memo = memo.setdefault(("warehouse",), {})
     for cube, binding in draft.bindings.items():

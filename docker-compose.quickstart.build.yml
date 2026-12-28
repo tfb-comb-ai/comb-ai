@@ -1,0 +1,44 @@
+# 一键体验，从源码构建三个镜像（后端、助手、前端），不拉 GHCR 上发布的：
+#
+#   docker compose -f docker-compose.quickstart.yml -f docker-compose.quickstart.build.yml up -d --build
+#
+# 只是在 docker-compose.quickstart.yml 上补 build、把镜像名换成本地的，别的都以那个文件为准。
+# 只加键、不删键，所以不需要新版 Compose 的 !reset。
+#
+# 构建参数：默认走官方源；国内网络可在命令前设 PIP_INDEX_URL / NPM_REGISTRY / *_IMAGE 换镜像站（见 docs/deployment.md）。
+# 体验用的镜像跳过“升级系统包”那一层（APT_MIRROR / APK_MIRROR=none），构建更快、少一处联网失败；正式部署别跳。
+
+x-build-args: &build-args
+  PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim}
+  PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+  APT_MIRROR: ${APT_MIRROR:-none}
+
+x-backend-build: &backend-build
+  image: comb-ai-backend:quickstart
+  build:
+    context: ./backend
+    args: *build-args
+
+services:
+  backend-init: *backend-build
+  migrate: *backend-build
+  api: *backend-build
+  scheduler: *backend-build
+
+  assistant:
+    image: comb-ai-assistant:quickstart
+    build:
+      context: ./assistant
+      args: *build-args
+
+  web:
+    image: comb-ai-web:quickstart
+    build:
+      context: ./frontend
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:22-alpine}
+        NGINX_IMAGE: ${NGINX_IMAGE:-nginx:1.30-alpine}
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+        APK_MIRROR: ${APK_MIRROR:-none}
+        # 下载 Craft 网页包要连 GitHub；连不上时设成国内代理前缀（如 https://ghfast.top/），照样核对 sha256
+        CRAFT_GITHUB_PROXY: ${CRAFT_GITHUB_PROXY:-}

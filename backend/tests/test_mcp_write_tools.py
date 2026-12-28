@@ -771,6 +771,30 @@ def test_a_new_table_saved_through_mcp_ignores_the_owner(env: Env, pats) -> None
         assert "intruder" not in text_ and "冒名" not in text_, text_
 
 
+def test_a_new_dataset_saved_through_mcp_without_id_gets_its_code_as_id(
+    env: Env, pats, monkeypatch
+) -> None:
+
+    from modules.codebase import mcp_write
+
+    monkeypatch.setattr(mcp_write, "_target", lambda *_a: "stash")
+    token = pats["owner"]
+    code = f"mcp_ds_{uuid.uuid4().hex[:6]}"
+    saved = ok(
+        tool(
+            env,
+            token,
+            "code_save",
+            kind="dataset",
+            code=code,
+            definition={"name": "新数据集", "tables": []},
+            base={},
+        )
+    )
+    assert saved["saved_to"] == "stash", saved
+    assert env.ok("GET", f"/stash/dataset/{code}")["definition"]["id"] == code
+
+
 @pytest.mark.parametrize("switch", ["off", "on"])
 def test_code_get_does_not_read_codeowners(env: Env, pats, switch, request) -> None:
 

@@ -307,6 +307,9 @@ def test_试点比对_第一个公开视图_结果不同或跑不通都算问题
         def meta(self, context):
             return META
 
+        def load_response(self, query, context, **_):
+            return {"data": self.load(query, context)}
+
         def load(self, query, context):
             model = "m1" if context is contexts[0][1] else "m2"
             loaded.append((self.url, model, query))
@@ -491,6 +494,9 @@ def test_试点比对加一条非_UTC_时区的时间维度查询(monkeypatch) -
         def meta(self, context):
             return meta
 
+        def load_response(self, query, context, **_):
+            return {"data": self.load(query, context)}
+
         def load(self, query, context):
             loaded.append((self.url, query))
             if "timezone" in query and self.url == "http://new":
@@ -559,6 +565,9 @@ def test_试点按实例版本补偿普通时间维度_相同日期不能误拒�
             assert received is context
             return meta
 
+        def load_response(self, query, received, **_):
+            return {"data": self.load(query, received)}
+
         def load(self, query, received):
             assert received is context
             if query["dimensions"] == ["report.day"]:
@@ -574,6 +583,43 @@ def test_试点按实例版本补偿普通时间维度_相同日期不能误拒�
     assert rolling.compare(None, "http://new", "http://old") == []
     amounts["http://new"] = "2.000000"
     assert rolling.compare(None, "http://new", "http://old")
+
+
+def test_试点比对ClickHouse出的普通时间维度不按版本撤时区(monkeypatch) -> None:
+
+    meta = {
+        "cubes": [
+            {
+                "name": "report",
+                "type": "view",
+                "measures": [{"name": "report.amount"}],
+                "dimensions": [{"name": "report.day", "type": "time"}],
+            }
+        ]
+    }
+    monkeypatch.setattr(rolling.registry, "published_contexts", lambda session: [("m", {})])
+    running = {"http://new": "1.8.31", "http://old": "1.7.8"}
+    monkeypatch.setattr(rolling.cluster, "instance_version", lambda session, url: running[url])
+
+    class Client:
+        def __init__(self, urls, *args):
+            self.instance = urls[0]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def meta(self, context):
+            return meta
+
+        def load_response(self, query, context, **_):
+            row = {"report.day": "2026-12-25T00:00:00.000", "report.amount": "1"}
+            return {"data": [row], "dbType": "clickhouse", "external": False}
+
+    monkeypatch.setattr(rolling, "CubeClient", Client)
+    assert rolling.compare(None, "http://new", "http://old") == []
 
 
 def test_试点补偿不改变粒度时间维度(monkeypatch) -> None:
@@ -611,6 +657,9 @@ def test_试点补偿不改变粒度时间维度(monkeypatch) -> None:
 
         def meta(self, context):
             return meta
+
+        def load_response(self, requested, context, **_):
+            return {"data": self.load(requested, context)}
 
         def load(self, requested, context):
             assert requested is query
@@ -839,6 +888,9 @@ def test_试点比对_超时写明等了多久_升级前多快(monkeypatch) -> N
 
         def meta(self, context):
             return META
+
+        def load_response(self, query, context, **_):
+            return {"data": self.load(query, context)}
 
         def load(self, query, context):
             raise rolling.CubeTimeoutError("查询超时")

@@ -105,9 +105,15 @@ const model = {
       ["fd", "SELECT * FROM `default`.`orders` AS `o` WHERE {FILTER_PARAMS.fd.order_date.filter('`o`.`order_date`')}", ["order_date"]],
 
       ["d9", "SELECT `id`, toDateTime64(`created_at`, 9, 'UTC') AS `t`, `amount` FROM `default`.`orders`", ["t"]],
+      ["d6", "SELECT `id`, toDateTime64(`created_at`, 6, 'UTC') AS `t`, `amount` FROM `default`.`orders`", ["t"]],
+
+      ["z3", "SELECT `id`, `t3` AS `t`, `amount` FROM `default`.`zip`", ["t"]],
+      ["z6", "SELECT `id`, `t6` AS `t`, `amount` FROM `default`.`zip`", ["t"]],
 
       ["nul", "SELECT `id`, if(`id` = 4, NULL, `created_at`) AS `t`, `amount` FROM `default`.`orders`", ["t"]],
       ["nd", "SELECT `id`, if(`id` = 4, NULL, `order_date`) AS `d`, `amount` FROM `default`.`orders`", ["d"]],
+
+      ["d32", "SELECT `id`, toDate32(`order_date`) AS `d`, `amount` FROM `default`.`orders`", ["d"]],
 
       [
         "dup",
@@ -153,6 +159,8 @@ const model = {
   views: [
     { name: "s64", cubes: [{ join_path: "p64", includes: ["region", "t", "n"] }] },
     { name: "lsales", cubes: [{ join_path: "lcd", includes: ["city", "order_date", "n"] }] },
+
+    ...["nd", "d32", "d64"].map((name) => ({ name: `v_${name}`, cubes: [{ join_path: name, includes: "*" }] })),
     {
       name: "sales",
       cubes: [
@@ -422,6 +430,54 @@ const CASES = [
     ];
   }),
 
+
+
+  ...[
+    ["DateTime64(3)", "d64.t"],
+    ["DateTime64(6)", "d6.t"],
+    ["DateTime64(9)", "d9.t"],
+  ].flatMap(([type, dimension]) => {
+    const measures = [`${dimension.split(".")[0]}.n`];
+    const timezone = "Asia/Shanghai";
+    const unreadable = (rows) => (version) => (version >= 21.3 ? { error: "Cannot read DateTime" } : rows);
+    const overflow = (rows) => (version) => (version >= 21.3 && type === "DateTime64(9)" ? { error: "overflow" } : rows);
+    const filter = (operator, value) => ({ measures, timezone, filters: [{ member: dimension, operator, values: [value] }] });
+    return [
+      [`${type} 上海筛 0001-01-01 到 9999-12-31`, { measures, timezone, timeDimensions: [{ dimension, dateRange: ["0001-01-01", "9999-12-31"] }] }, unreadable([["6"]]), true],
+      [`${type} 上海等于 9999-12-31 23:59:59`, filter("equals", "9999-12-31 23:59:59"), overflow([["0"]]), true],
+      [`${type} 上海等于 0001-01-01`, filter("equals", "0001-01-01"), [["0"]], true],
+      [`${type} 上海不晚于 9999-12-31 23:59:59`, filter("beforeOrOnDate", "9999-12-31 23:59:59"), overflow([["6"]]), true],
+      [`${type} 上海不早于 0001-01-01`, filter("afterOrOnDate", "0001-01-01"), unreadable([["6"]]), true],
+    ];
+  }),
+
+  ...[
+    ["DateTime64(3)", "z3", "t3", "Milli", 1000n],
+    ["DateTime64(6)", "z6", "t6", "Micro", 1000000n],
+  ].flatMap(([type, cube, column, unit, scale]) => {
+    const dimension = `${cube}.t`;
+    const measures = [`${cube}.n`];
+    const timezone = "Asia/Shanghai";
+    const at = (seconds, extra = 0n) => `fromUnixTimestamp64${unit}(toInt64(${BigInt(seconds) * scale + extra}), 'UTC')`;
+    const end = at(253402271999);
+    const count = (where) => ({ native: `SELECT toString(count()) FROM default.zip WHERE ${where}` });
+    const filter = (operator) => ({ measures, timezone, filters: [{ member: dimension, operator, values: ["9999-12-31 23:59:59"] }] });
+    return [
+      [`${type} 有上海 9999-12-31 23:59:59 的行：等于`, filter("equals"), count(`${column} = ${end}`), true],
+      [`${type} 有上海 9999-12-31 23:59:59 的行：不等于`, filter("notEquals"), count(`${column} != ${end}`), true],
+      [`${type} 有上海 9999-12-31 23:59:59 的行：早于`, filter("beforeDate"), count(`${column} < ${end}`), true],
+      [`${type} 有上海 9999-12-31 23:59:59 的行：不早于`, filter("afterOrOnDate"), count(`${column} >= ${end}`), true],
+      [`${type} 有上海 9999-12-31 23:59:59 的行：晚于`, filter("afterDate"), count(`${column} > ${end}`), true],
+      [`${type} 有上海 9999-12-31 23:59:59 的行：不晚于`, filter("beforeOrOnDate"), count(`${column} <= ${end}`), true],
+      [
+        `${type} 有上海 9999-12-31 23:59:59 的行：同一天的日期范围`,
+        { measures, timezone, timeDimensions: [{ dimension, dateRange: ["9999-12-31", "9999-12-31"] }] },
+        count(`${column} >= ${at(253402185600)} AND ${column} < ${at(253402272000)}`),
+        true,
+      ],
+    ];
+  }),
+
   [
     "Date 列筛 2120-01-01 以后",
     { measures: ["sales.n"], filters: [{ member: "sales.order_date", operator: "afterDate", values: ["2120-01-01"] }] },
@@ -630,6 +686,20 @@ function dateCases() {
 }
 
 
+
+
+
+const PLAIN = [
+  ["Date", "sales.order_date", "concat(toString(order_date), 'T00:00:00')", "default.orders"],
+  ["LowCardinality(Date)", "lsales.order_date", "concat(toString(d), 'T00:00:00')", "default.lcd"],
+  ["Nullable(Date)", "v_nd.d", "concat(toString(if(id = 4, NULL, order_date)), 'T00:00:00')", "default.orders"],
+  ["Date32", "v_d32.d", "concat(toString(order_date), 'T00:00:00')", "default.orders", 21.9],
+  ["DateTime", "sales.created_at", "replaceOne(toString(toTimeZone(created_at, tz)), ' ', 'T')", "default.orders"],
+  ["DateTime64(3)", "v_d64.t", "replaceOne(substring(toString(toTimeZone(toDateTime64(created_at, 3, 'UTC'), tz)), 1, 19), ' ', 'T')", "default.orders"],
+];
+const PLAIN_ZONES = ["UTC", "Asia/Shanghai", "America/New_York"];
+
+
 const DATE_LOAD = [
   ["日期范围", { timeDimensions: [{ dimension: "sales.order_date", dateRange: ["2026-12-01", "2026-12-02"] }] }, null,
     "SELECT toString(count()) FROM default.orders WHERE order_date BETWEEN toDate('2026-12-01') AND toDate('2026-12-02')"],
@@ -640,7 +710,7 @@ function dateLoadCases() {
   const cases = [];
   for (const [label, view, table, column] of DATE_COLUMNS) {
     const raw = (text) => text.replaceAll("order_date", column).replaceAll("default.orders", table);
-    for (const timezone of ["UTC", "Asia/Shanghai"]) {
+    for (const timezone of PLAIN_ZONES) {
       for (const [name, query, granularity, native] of DATE_LOAD) {
         const keys = granularity ? [`${view}.order_date.${granularity}`, `${view}.n`] : [`${view}.n`];
         const sql = granularity
@@ -660,7 +730,7 @@ async function native(sql) {
   return text.split("\n").filter(Boolean).map((line) => line.split("\t"));
 }
 
-async function load(cube, query, actor) {
+async function load(cube, query, actor, whole) {
   for (let tries = 0; tries < 30; tries += 1) {
     const response = await fetch(`http://${cube}:4000/cubejs-api/v1/load`, {
       method: "POST",
@@ -670,7 +740,7 @@ async function load(cube, query, actor) {
     const body = await response.json();
     if (body.error === "Continue wait") continue;
     if (body.error) throw new Error(String(body.error).split("\n")[0]);
-    return body.data;
+    return whole ? body : body.data;
   }
   throw new Error("一直 Continue wait");
 }
@@ -691,7 +761,9 @@ async function run(cube) {
   const zone = (await native("SELECT timezone()"))[0][0];
   const only = process.env.ONLY === "date";
   for (let [name, query, wanted, ordered, actor = TOKEN_USER, known] of only ? [] : CASES) {
-    const expected = typeof wanted === "function" ? wanted(number) : wanted;
+    let expected = typeof wanted === "function" ? wanted(number) : wanted;
+
+    if (expected.native) expected = await native(expected.native);
     known = typeof known === "function" ? known(number) : known;
     if (expected.error) {
 
@@ -749,6 +821,37 @@ async function run(cube) {
       report(name, path, expected, rowsOf(await load(cube, query, TOKEN_USER), keys));
     } catch (error) {
       report(name, path, expected, null, error.message);
+    }
+  }
+  for (const [name, member, expr, table, since] of PLAIN) {
+    if (since && number < since) continue;
+    for (const timezone of PLAIN_ZONES) {
+      const label = `普通 ${name}（查询时区 ${timezone}）`;
+      const path = `load 经网关（服务器 ${zone}）`;
+      const view = member.split(".")[0];
+      const sql = `SELECT ${expr.replaceAll("tz", `'${timezone}'`)} AS k, toString(count()) FROM ${table} GROUP BY k`;
+      const sort = (rows) => rows.map((row) => row.map((v) => (v === "\\N" ? null : v))).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+      const expected = sort(await native(sql));
+      try {
+        const body = await load(cube, { dimensions: [member], measures: [`${view}.n`], timezone }, TOKEN_USER, true);
+
+        if (body.dbType !== "clickhouse" || body.external) throw new Error(`dbType=${body.dbType} external=${body.external}：网关会撤一次时区`);
+        const rows = rowsOf(body.data, [member, `${view}.n`]);
+        report(label, path, expected, sort(rows));
+
+        const values = body.data.map((row) => row[member]).filter((v) => v !== null);
+        const counts = [];
+        for (const value of values) {
+          const [hit] = await load(cube, { measures: [`${view}.n`], filters: [{ member, operator: "equals", values: [value] }], timezone }, TOKEN_USER);
+          counts.push([value, norm(hit?.[`${view}.n`] ?? "0")]);
+        }
+        const [all] = await load(cube, { measures: [`${view}.n`], filters: [{ member, operator: "equals", values }], timezone }, TOKEN_USER);
+        counts.push(["多选全部", norm(all?.[`${view}.n`] ?? "0")]);
+        const want = [...rows.filter(([v]) => v !== null).map(([, n], i) => [values[i], n]), ["多选全部", String(rows.filter(([v]) => v !== null).reduce((a, [, n]) => a + Number(n), 0))]];
+        report(`${label} 取到的值放进等于`, path, want, counts);
+      } catch (error) {
+        report(label, path, expected, null, error.message);
+      }
     }
   }
   await client.end();

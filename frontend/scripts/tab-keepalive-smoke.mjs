@@ -37,7 +37,11 @@ const others = ((await json(`/spaces/${space.id}/files?recursive=true&limit=200`
   .slice(0, 2);
 assert.ok(others.length === 2, "要再有两张别的图表，才能开出 4 个页签");
 const models = await json("/semantic-models");
-const model = models.find((m) => m.draft?.id === "demo_bi_catalog") ?? models[0];
+
+const model =
+  models.find((m) => m.draft?.id === "demo_bi_catalog") ??
+  models.find((m) => m.draft?.space_id === space.id) ??
+  models[0];
 assert.ok(model, "没有语义模型");
 
 const browser = await chromium.launch(
@@ -60,7 +64,12 @@ page.on("dialog", async (d) => {
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("request", (r) => {
   const url = r.url();
-  if (/\/api\/v1\/spaces/.test(url) && ["PUT", "POST", "PATCH", "DELETE"].includes(r.method()))
+  if (
+    /\/api\/v1\/spaces/.test(url) &&
+    !/\/code\/stash\//.test(url) &&
+    !/\/files\/[^/]+\/views$/.test(url) &&
+    ["PUT", "POST", "PATCH", "DELETE"].includes(r.method())
+  )
     writes.push(`${r.method()} ${url}`);
   if (/\/api\/v1\//.test(url) && !/jobs|auth\/|preferences/.test(url)) requests.push(url);
 });
@@ -261,21 +270,57 @@ try {
   step("4 个报表页签全部保活（Next 自带的只能留 3 个）");
 
 
+
+  let stashRevision = 0;
+  await page.route("**/api/v1/spaces/*/code/stash/**", async (route) => {
+    const request = route.request();
+    if (request.method() === "GET") return route.continue();
+    if (request.method() === "DELETE") return route.fulfill({ status: 204 });
+    const body = request.postDataJSON() ?? {};
+    const [kind, code] = new URL(request.url()).pathname
+      .split("/")
+      .slice(-2)
+      .map(decodeURIComponent);
+    return route.fulfill({
+      json: {
+        kind,
+        code,
+        definition: body.definition,
+        base: body.base ?? {},
+        revision: ++stashRevision,
+        updated_at: new Date().toISOString(),
+      },
+    });
+  });
+  const homeLabel = await page.locator("header a[href='/']").first().innerText();
   await go(`/models/edit?id=${model.draft.id}`);
   await wait(5000);
-  const name = page.locator(`input[value='${model.draft.name}']`);
+
+  const settings = async () => {
+    await page.getByRole("button", { name: "模型设置" }).first().click();
+    await wait(800);
+  };
+  const nameValue = () =>
+    page.evaluate((n) => {
+      const inputs = [...document.querySelectorAll("[role=dialog] input")];
+      return inputs.map((el) => el.value).find((v) => v.startsWith(n)) ?? null;
+    }, model.draft.name);
+  await settings();
+  const name = page.locator(`[role=dialog] input[value='${model.draft.name}']`);
   assert.equal(await name.count(), 1, "没找到模型名称输入框");
   await name.evaluate((el) => (el.dataset.probe = "name"));
   await page.locator("[data-probe=name]").click();
   await page.keyboard.type("（改）", { delay: 40 });
   await wait(600);
   const edited = await page.locator("[data-probe=name]").inputValue();
+  await page.keyboard.press("Escape");
+  await wait(600);
   await tab("工作台").click();
   await wait(2500);
   assert.equal(await confirm.count(), 0);
   assert.equal(
     await page.locator("header a[href='/']").first().innerText(),
-    "工作台",
+    homeLabel,
     "隐藏的编辑器把「工作台」页签改名了",
   );
   await page
@@ -284,10 +329,20 @@ try {
     .first()
     .click();
   await wait(3500);
-  assert.equal(await page.locator("[data-probe=name]").inputValue(), edited, "模型草稿丢了");
+  await settings();
+  assert.equal(await nameValue(), edited, "模型草稿丢了");
+  await page.keyboard.press("Escape");
+  await wait(600);
   step("模型编辑器：草稿保住，页签标题不串");
 
 
+  await go(`/reports?file=${chart.id}`);
+  await wait(5000);
+  await page.getByRole("button", { name: "编辑图表" }).first().click();
+  await wait(3500);
+  await page.getByText("交易对手", { exact: true }).first().click();
+  await wait(2500);
+  assert.equal(await saveEnabled(), true);
   await tab("工作台").click();
   await wait(2000);
   browserDialogs.length = 0;

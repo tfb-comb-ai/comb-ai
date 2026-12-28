@@ -16,6 +16,8 @@
 - MySQL and SQL Server are case-insensitive by default, so row-level security values are matched case-insensitively as well.
 - Company sign-in (OIDC / OAuth2) and Feishu sign-in have not been tested against real Entra or Feishu tenants.
 - The "models with data permissions over limit" notice in the copy dialog is currently in Chinese only and displays in Chinese even in other UI languages.
+- Quickstart's Cube has no JDK, so Hive and Spark direct queries don't work there. The official Cube JDK image is x86 only, so these two direct queries aren't available on Apple-silicon Macs or arm64 Linux. See [Deployment](deployment.en.md).
+- Apple-silicon Macs and arm64 Linux: the third-party images Quickstart uses all exist for arm64, but building and running our own three images on arm64 hasn't been tested yet, and no arm64 images have been released.
 
 ### Not yet tested
 

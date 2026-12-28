@@ -16,6 +16,8 @@
 - MySQL、SQL Server 默认不分大小写，行权限的值也跟着不分大小写。
 - 公司账号登录（OIDC / OAuth2）、飞书登录没有在真实的 Entra、飞书租户上走过。
 - 复制对话框里「开了数据权限的模型超出上限」的提示只有中文，其他语言界面也显示中文。
+- 一键体验的 Cube 不带 JDK，Hive / Spark 实时直查用不了；带 JDK 的官方 Cube 镜像只有 x86，在 Apple 芯片的 Mac 和 arm64 Linux 上没法用这两种直查。见 [部署](deployment.md)。
+- Apple 芯片的 Mac 和 arm64 Linux：一键体验用到的第三方镜像都有 arm64 版本，但我们自己的三个镜像在 arm64 上的构建和运行还没实测过，也还没有发布 arm64 镜像。
 
 ### 未经实测
 

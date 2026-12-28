@@ -22,7 +22,7 @@ const html = (name) => `<!doctype html><html><body style="height:3000px"><h1>${n
 var ask=function(v){return shuzi.query({model_id:"m",view:"${name}",query:{measures:["${name}."+v]}})};
 ask("one").then(function(){return ask("two")}).then(function(){document.getElementById("out").textContent="好了"},function(e){document.getElementById("out").textContent="失败 "+e.message});
 </script></body></html>`;
-const apps = { a: html("a"), b: html("b") };
+const apps = Object.fromEntries([..."abcdefgh"].map((name) => [name, html(name)]));
 const now = new Date().toISOString();
 const file = (code) => ({
   id: reportIdOf(SPACE, "dataapp", code),
@@ -137,6 +137,25 @@ await tab("报表a").hover();
 await page.locator("[role=tab]", { hasText: "报表a" }).getByRole("button").last().click();
 await page.waitForTimeout(500);
 assert.equal(await page.locator('iframe[title="Data App"]').count(), 1, "关页签后隐藏的框要销毁");
+
+
+if (!legacy) {
+  delay = 0;
+  for (const next of files.slice(2)) {
+    await page.evaluate((id) => window.next.router.push(`/reports/library?file=${id}`), next.id);
+    await ready(next.name.slice(-1));
+    await page.waitForTimeout(300);
+  }
+  assert.equal(await page.locator('iframe[title="Data App"]').count(), 6, "最多同时留 6 份");
+  const before = asked.length;
+  await tab("报表b").click();
+  await ready("b");
+  assert.deepEqual(asked.slice(before), ["b.one", "b.two"], "释放过的点回来重新取一遍");
+  assert.equal(await page.locator('iframe[title="Data App"]').count(), 6);
+  await tab("报表h").click();
+  await ready("h");
+  assert.equal(asked.length, before + 2, "没被释放的不重新取");
+}
 assert.deepEqual(errors, []);
 console.log("通过");
 await browser.close();

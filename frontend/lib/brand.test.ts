@@ -68,6 +68,10 @@ describe("标签页图标", () => {
     expect(presetIconSvg("shuzi")).not.toContain(COMB_PATH);
   });
 
+  it("静态图标 app/icon.svg 和 comb 预设一致（没取到品牌设置前浏览器显示的就是它）", () => {
+    expect(read("../app/icon.svg").trim()).toBe(presetIconSvg("comb"));
+  });
+
   it("预设用 data URL，自定义图片用带版本号的接口地址", () => {
     const href = faviconHref({ logo: "seal", custom_version: null });
     expect(href.startsWith("data:image/svg+xml,")).toBe(true);

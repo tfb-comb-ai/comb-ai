@@ -49,7 +49,10 @@ try {
     const teams = spaces.filter((s) => s.kind === "team");
     assert.equal(teams.length, 1);
     const space = teams[0];
-    await page.evaluate((id) => localStorage.setItem("shuzi.space", id), space.id);
+    await page.evaluate(
+      (id) => [localStorage, sessionStorage].forEach((s) => s.setItem("shuzi.space", id)),
+      space.id,
+    );
     const models = await get("/semantic-models/published");
     assert.equal(models.length, scene === "sales" ? 1 : 3);
     let views = 0;

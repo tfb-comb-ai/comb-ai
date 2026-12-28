@@ -26,6 +26,7 @@ import { useDock } from "@/lib/assistant/dock-store";
 import { useArtifacts } from "@/lib/assistant/hooks";
 import { copyOf, requestChange } from "@/lib/assistant/page-copy";
 import { errorsOf, useCodeRepo, useCodeResource, useLiveResource } from "@/lib/code-change";
+import { useUnsavedGuard } from "@/components/use-unsaved-guard";
 import { useRequestedDocument } from "@/components/code/request-notice";
 import { readAppFile } from "@/lib/data-app-bundle";
 import { ApplyCancelled } from "@/lib/apply-flow";
@@ -92,6 +93,7 @@ export function DataAppEditor({
   const [draft, setDraft] = useState<string | null>(null);
 
   const [editedFrom, setEditedFrom] = useState("");
+  useUnsavedGuard(draft !== null && draft !== html);
   const [saving, setSaving] = useState(false);
   const [history, setHistory] = useState(false);
 

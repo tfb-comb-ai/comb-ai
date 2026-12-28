@@ -301,6 +301,8 @@ def _code_save(
         new = {k: v for k, v in new.items() if k not in (TABLE_OWNER, TABLE_OWNER_NAME)}
         if current is not None and current.get(TABLE_OWNER) is not None:
             new[TABLE_OWNER] = current[TABLE_OWNER]
+    if kind in ("model", "dataset", "table"):
+        new = {**new, "id": code}
     if _has_mask(new):
         raise InvalidRequestError(
             f"The definition still contains the mask {MASK}; writing it back would break the "

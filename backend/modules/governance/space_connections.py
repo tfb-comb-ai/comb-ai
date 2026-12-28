@@ -26,7 +26,8 @@ from contracts.space_connection import (
     WarehouseColumns,
     WarehouseSqlRun,
 )
-from core.logging import request_id_var
+from core.error_text import error_reason
+from core.logging import get_logger, request_id_var
 from core.settings import get_settings
 from db.models import DataConnection
 from db.space_connection_models import SpaceConnection, SpaceConnectionGrant
@@ -38,6 +39,8 @@ from modules.governance import spaces
 from modules.governance.audit import record
 from modules.governance.authorization import require_controlled_space
 from modules.governance.tokens import Principal
+
+logger = get_logger(__name__)
 
 
 def _require_catalog(
@@ -449,8 +452,8 @@ def preview(
         )
     except ForbiddenError:
         raise ForbiddenError("该连接的凭证使用授权已撤销或未获授权") from None
-    except Exception:
-        raise UpstreamError("连接预览失败，请联系连接维护者并提供请求编号") from None
+    except Exception as exc:
+        raise _upstream("连接预览", exc, connection=source.id, schema=schema, table=table) from None
 
     session.expire_all()
     _require_preview_spaces(session, execution_spaces)
@@ -551,8 +554,10 @@ def columns(
         found, skipped = warehouse.table_columns(session, source.id, schema, table)
     except ForbiddenError:
         raise ForbiddenError("该连接已停用、没有打开直连，或凭证的使用授权已撤销") from None
-    except Exception:
-        raise UpstreamError("读取数仓表结构失败，请联系连接维护者并提供请求编号") from None
+    except Exception as exc:
+        raise _upstream(
+            "读取数仓表结构", exc, connection=source.id, schema=schema, table=table
+        ) from None
     return WarehouseColumns(columns=found, skipped=skipped)
 
 
@@ -586,8 +591,8 @@ def sql_run(
         raise
     except ForbiddenError:
         raise ForbiddenError("该连接已停用、没有打开直连，或凭证的使用授权已撤销") from None
-    except Exception:
-        raise UpstreamError("在数仓上运行 SQL 失败，请联系连接维护者并提供请求编号") from None
+    except Exception as exc:
+        raise _upstream("在数仓上运行 SQL ", exc, connection=source.id) from None
     return WarehouseSqlRun(
         columns=found, skipped=skipped, result=None if hidden else result, hidden=hidden
     )
@@ -607,8 +612,15 @@ def _catalog(
     return source, scope, ready, dsn
 
 
-def _upstream(what: str) -> UpstreamError:
+def _upstream(what: str, exc: Exception, **where: str) -> UpstreamError:
 
+    logger.warning(
+        "space_connection_upstream_failed",
+        what=what,
+        error_type=type(exc).__name__,
+        error=error_reason(exc, limit=500),
+        **where,
+    )
     return UpstreamError(f"{what}失败，请联系连接维护者并提供请求编号")
 
 
@@ -632,8 +644,8 @@ def catalog_schemas(
     _source_row, scope, ready, dsn = _catalog(session, principal, space_id, registration_id)
     try:
         found = engine.list_schemas(ready, dsn, data_root=get_settings().data_root)
-    except Exception:
-        raise _upstream("读取数仓的库列表") from None
+    except Exception as exc:
+        raise _upstream("读取数仓的库列表", exc, registration=registration_id) from None
     if scope.all_tables:
         return found
     listed = {t.schema_name.casefold() for t in scope.tables}
@@ -648,8 +660,10 @@ def catalog_tables(
     name = schema or ready.default_schema
     try:
         found = engine.list_tables(ready, dsn, schema=schema, data_root=get_settings().data_root)
-    except Exception:
-        raise _upstream("读取数仓的表列表") from None
+    except Exception as exc:
+        raise _upstream(
+            "读取数仓的表列表", exc, registration=registration_id, schema=name
+        ) from None
     return [t for t in found if scope.allows(name, t.name)]
 
 
@@ -678,8 +692,10 @@ def catalog_table(
                 sample=sample,
             )
         )
-    except Exception:
-        raise _upstream("读取数仓表结构") from None
+    except Exception as exc:
+        raise _upstream(
+            "读取数仓表结构", exc, registration=registration_id, schema=schema, table=table
+        ) from None
 
 
 def require_live_grant(

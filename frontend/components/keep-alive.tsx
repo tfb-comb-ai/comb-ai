@@ -1,21 +1,24 @@
 "use client";
 import {
-  Activity,
   Component,
   createContext,
   useContext,
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 
 import { translate } from "@/i18n/runtime";
+import { KeptActivity } from "@/components/kept-activity";
 import { reportClientError } from "@/lib/client-errors";
 import { createKeepStore } from "@/lib/keep-alive";
 import { tabIdentity } from "@/lib/page-tabs";
+import { markScroll, resumeScroll, type ScrollMark } from "@/lib/scroll-marks";
+import { dropTabState, readTabState, writeTabState } from "@/lib/tab-state";
 
 
 
@@ -49,8 +52,43 @@ const kept = createKeepStore<HTMLDivElement, ReactNode>({
     node.remove();
     droppedListeners.get(id)?.forEach((callback) => callback());
     droppedListeners.delete(id);
+    busyProbes.delete(id);
   },
 });
+
+
+
+
+
+export const MAX_KEPT = 6;
+
+const NEVER_RELEASED = ["/", "/ai", "/sql"];
+
+const busyProbes = new Map<string, Set<() => boolean>>();
+
+
+
+
+export function useKeptBusy(busy: () => boolean): void {
+  const id = useKeptTabKey();
+  const [probe] = useState(() => busy);
+  useEffect(() => {
+
+    if (id) busyProbes.set(id, (busyProbes.get(id) ?? new Set<() => boolean>()).add(probe));
+  }, [id, probe]);
+}
+
+function releaseExcess() {
+  const exempt = kept.getSnapshot().filter((entry) => NEVER_RELEASED.includes(entry.id)).length;
+  kept.trim(
+    MAX_KEPT + exempt,
+    (id) =>
+      NEVER_RELEASED.includes(id) ||
+      readTabState(id, "page.unsaved") === true ||
+      [...(busyProbes.get(id) ?? [])].some((busy) => busy()),
+    ({ id, node }) => writeTabState(id, "kept.scroll", markScroll(node, scrolled.get(node) ?? [])),
+  );
+}
 
 
 
@@ -156,11 +194,19 @@ export function KeepAlive({
     discarding.delete(id);
     const node = kept.show(id, children);
     if (holder.current) place(holder.current, node);
+
+    const marks = readTabState(id, "kept.scroll") as ScrollMark[] | undefined;
+    if (marks) writeTabState(id, "kept.scroll", undefined);
+    const stopResuming = marks ? resumeScroll(node, marks) : undefined;
+    releaseExcess();
     return () => {
+      stopResuming?.();
 
       park(node);
-      if (discarding.delete(id)) kept.drop(id);
-      else kept.hide(id);
+      if (discarding.delete(id)) {
+        kept.drop(id);
+        dropTabState(id);
+      } else kept.hide(id);
     };
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -213,7 +259,7 @@ function KeptItem({
   return (
     <KeepAliveIdContext.Provider value={id}>
       <KeptBoundary>
-        <Activity mode={visible ? "visible" : "hidden"}>{children}</Activity>
+        <KeptActivity visible={visible}>{children}</KeptActivity>
       </KeptBoundary>
     </KeepAliveIdContext.Provider>
   );

@@ -768,6 +768,8 @@ export type PolicyId1 = string;
 export type Rules = RowPolicyRule[];
 export type Unrestricted = boolean;
 export type ViewAccess = boolean;
+export type RowPolicyIneffective = string[] | null;
+export type RowPolicyProduction = string[] | null;
 export type SeparateAuthor = boolean;
 export type Approvers1 = string[] | null;
 export type AutoDeploy1 = boolean;
@@ -1172,6 +1174,8 @@ export type Inherit1 = boolean;
 export type Name40 = string;
 export type RefreshCron2 = string | null;
 export type Revision1 = number;
+export type RowPolicyIneffective1 = string[] | null;
+export type RowPolicyProduction1 = string[] | null;
 export type SeparateAuthor2 = boolean;
 export type Line = number;
 export type Path7 = string;
@@ -6673,6 +6677,8 @@ export interface CodeEnvironmentOut {
   refresh_cron: RefreshCron;
   revision: Revision;
   row_policies: RowPolicies;
+  row_policy_ineffective?: RowPolicyIneffective;
+  row_policy_production?: RowPolicyProduction;
   separate_author?: SeparateAuthor;
   uploads: Uploads;
 }
@@ -7369,6 +7375,8 @@ export interface CodeRowPolicySaved {
   refresh_cron: RefreshCron2;
   revision: Revision1;
   row_policies: RowPolicies3;
+  row_policy_ineffective?: RowPolicyIneffective1;
+  row_policy_production?: RowPolicyProduction1;
   separate_author?: SeparateAuthor2;
   uploads: Uploads2;
 }

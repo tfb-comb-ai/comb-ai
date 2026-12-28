@@ -452,6 +452,23 @@ const LOADED_DRIVERS = encodeURIComponent(JDBC_JARS.map((file) => path.basename(
 
 
 
+const JDBC_KINDS = { hive: "Hive", spark: "Spark", impala: "Impala" };
+const HAS_JVM =
+  Boolean(process.env.JAVA_HOME) || fs.existsSync(process.env.SHUZI_JVM_DIR || "/usr/lib/jvm");
+function noJvm(kind) {
+  const version = /^\d+\.\d+\.\d+$/.test(process.env.SHUZI_CUBE_VERSION || "")
+    ? process.env.SHUZI_CUBE_VERSION
+    : "<版本>";
+  return (
+    `这台 Cube 的镜像没有 Java，${JDBC_KINDS[kind]} 实时直查用不了：` +
+    `请设 CUBE_IMAGE=cubejs/cube:v${version}-jdk 换成带 JDK 的镜像后重新启动（这个镜像只有 x86 / amd64），` +
+    "或者把这个连接改成抽数"
+  );
+}
+
+
+
+
 
 
 
@@ -653,7 +670,7 @@ const MARKED_TIME = new RegExp(
 
 
 
-const CUBE_TIME_LITERAL = String.raw`(?:parseDateTime(?:64)?BestEffort\('\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?'(?:,[^)]*)?\)|parseDateTime64BestEffort\('(?:[^'\\]|\\.)*', 6, 'UTC'\))`;
+const CUBE_TIME_LITERAL = String.raw`(?:parseDateTime(?:64)?BestEffort\('\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?'(?:,[^)]*)?\)|parseDateTime64BestEffort\('(?:[^'\\]|\\.)*', 6, '[A-Za-z_][\w+\-/]*'\))`;
 const UNMARKED_TIME = new RegExp(
   String.raw`(?:(?:>=|<=|<>|!=|>|<|=|\bBETWEEN|\bAND|\bIN\s*\((?:[^()']|'[^']*')*?,?)\s*${CUBE_TIME_LITERAL}|${CUBE_TIME_LITERAL}\s*(?:>=|<=|<>|!=|>|<|=|\bBETWEEN\b))`,
   "i",
@@ -720,7 +737,7 @@ function sourceOf(sql, alias) {
 
 const TIME_TEXT = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z?)$/;
 
-function localTime(text, zone) {
+function zoneParts(ms, zone) {
   const format = new Intl.DateTimeFormat("en-CA", {
     timeZone: zone,
     year: "numeric",
@@ -730,9 +747,31 @@ function localTime(text, zone) {
     minute: "2-digit",
     second: "2-digit",
     hourCycle: "h23",
+    era: "short",
   });
-  const p = Object.fromEntries(format.formatToParts(new Date(text)).map((part) => [part.type, part.value]));
-  return [`${p.year}-${p.month}-${p.day}`, `${p.hour}:${p.minute}:${p.second}`];
+  const p = Object.fromEntries(format.formatToParts(new Date(ms)).map((part) => [part.type, part.value]));
+  const year = p.era === "BC" ? 1 - Number(p.year) : Number(p.year);
+  return [year, Number(p.month), Number(p.day), Number(p.hour), Number(p.minute), Number(p.second)];
+}
+
+function wallMs(year, month, day, hour, minute, second) {
+  const t = new Date(0);
+  t.setUTCFullYear(year, month - 1, day);
+  t.setUTCHours(hour, minute, second, 0);
+  return t.getTime();
+}
+
+function localTime(text, zone) {
+  const [y, mo, d, h, mi, s] = zoneParts(Date.parse(text), zone).map((v) => String(v).padStart(2, "0"));
+  return [`${y.padStart(4, "0")}-${mo}-${d}`, `${h}:${mi}:${s}`];
+}
+
+
+function zonedMs(day, clock, zone) {
+  const want = wallMs(...day.split("-").map(Number), ...clock.split(":").map(Number));
+  let ms = want;
+  for (let i = 0; i < 2; i++) ms += want - wallMs(...zoneParts(ms, zone));
+  return ms;
 }
 function sameTypeTime(column, op, text, tz = "", type) {
   const exact = `(toDateTime64(${column}, 6, 'UTC') ${op} toDateTime64(parseDateTime64BestEffort('${text}', 6${tz}), 6, 'UTC'))`;
@@ -753,12 +792,11 @@ function sameTypeTime(column, op, text, tz = "", type) {
     const before = parts[1] < "1970-01-01";
     const always = () => ((before ? [">", ">=", "<>"] : ["<", "<=", "<>"]).includes(op) ? `(${column} IS NOT NULL)` : "0");
     const unit = scale && { 3: "Milli", 6: "Micro", 9: "Nano" }[scale[1]];
-    if (unit && (parts[4] === "Z" || tz === ", 'UTC'") && !finer(Number(scale[1]))) {
-      const [y, m, d] = parts[1].split("-").map(Number);
-      const [h, mi, sec] = parts[2].split(":").map(Number);
+    if (unit && (parts[4] === "Z" || tz) && !finer(Number(scale[1]))) {
       const digits = Number(scale[1]);
+      const ms = zonedMs(parts[1], parts[2], parts[4] ? "UTC" : tz.slice(3, -1));
       const ticks =
-        BigInt(Date.UTC(y, m - 1, d, h, mi, sec) / 1000) * 10n ** BigInt(digits) +
+        BigInt(ms / 1000) * 10n ** BigInt(digits) +
         BigInt((parts[3] || "").padEnd(digits, "0").slice(0, digits) || "0");
 
       if (ticks > 2n ** 63n - 1n || ticks < -(2n ** 63n)) return always();
@@ -1253,6 +1291,7 @@ async function driverFactory({ dataSource } = {}) {
   }
   const kind = warehouseKind(dataSource);
   if (!kind) throw new Error(`Unknown data source: ${dataSource}`);
+  if (JDBC_KINDS[kind] && !HAS_JVM) throw new Error(noJvm(kind));
   guardDriver(kind);
 
 
@@ -1462,6 +1501,10 @@ const CLICKHOUSE_DATE_BUCKETS = {
   quarter: "toStartOfQuarter",
   year: "toStartOfYear",
 };
+
+const UTC_TIME_PARAM = "parseDateTime64BestEffort(?, 6, 'UTC')";
+const UTC_TIME_PARAM_TEMPLATE = "parseDateTime64BestEffort({{ expr }}, 6, 'UTC')";
+let warnedTimeParam = false;
 let clickhouseDialect;
 function clickhouseQuery() {
   if (clickhouseDialect) return clickhouseDialect;
@@ -1481,7 +1524,29 @@ function clickhouseQuery() {
 
       templates.expressions.is_not_distinct_from =
         "(assumeNotNull({{ left }}) = assumeNotNull({{ right }}) AND isNull({{ left }}) = isNull({{ right }}))";
+
+
+
+
+      const cast = templates.tesseract && templates.tesseract.time_param_cast;
+      if (cast !== UTC_TIME_PARAM_TEMPLATE && !warnedTimeParam) {
+        warnedTimeParam = true;
+        console.warn(
+          `ClickHouse 的 time_param_cast 不是 ${UTC_TIME_PARAM_TEMPLATE}（现在是 ${cast}）：非 UTC 查询时区的时间等于筛选没有改成按查询时区读，升级 Cube 后要核对 clickhouseQuery.buildSqlAndParams`,
+        );
+      }
       return templates;
+    }
+
+
+
+
+
+    buildSqlAndParams(...args) {
+      const built = super.buildSqlAndParams(...args);
+      if (this.timezone === "UTC" || !Array.isArray(built) || typeof built[0] !== "string") return built;
+      const [sql, ...rest] = built;
+      return [sql.replaceAll(UTC_TIME_PARAM, `parseDateTime64BestEffort(?, 6, '${this.timezone}')`), ...rest];
     }
 
 

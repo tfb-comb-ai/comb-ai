@@ -176,7 +176,10 @@ await context.addInitScript((id) => {
 
   }
 }, space.id);
-await page.evaluate((id) => localStorage.setItem("shuzi.space", id), space.id);
+await page.evaluate(
+  (id) => [localStorage, sessionStorage].forEach((s) => s.setItem("shuzi.space", id)),
+  space.id,
+);
 
 const environment = async (rowPolicies = {}) => {
   const env = (await call("GET", `${code}/environments`))[0];

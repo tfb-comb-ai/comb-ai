@@ -84,7 +84,10 @@ try {
   );
   assert.equal((await get("/users/me/preferences")).page_open_mode, "browser_tabs");
 
-  await page.evaluate((id) => localStorage.setItem("shuzi.space", id), space.id);
+  await page.evaluate(
+    (id) => [localStorage, sessionStorage].forEach((s) => s.setItem("shuzi.space", id)),
+    space.id,
+  );
   const catalog = `/reports${report.parent_id ? `?folder=${report.parent_id}` : ""}`;
   await page.goto(`${base}${catalog}`);
   await page.getByTestId("page-breadcrumbs").waitFor();

@@ -12,6 +12,10 @@ export interface ExplorerControls {
   save: () => Promise<unknown>;
   restore: (config: unknown) => Promise<void>;
   reset: () => Promise<void>;
+
+  resumed?: boolean;
+
+  settled?: () => void;
 }
 export function ConfigToolbar({
   identity,

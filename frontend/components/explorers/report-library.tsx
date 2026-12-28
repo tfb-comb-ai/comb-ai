@@ -71,7 +71,7 @@ import {
   type ReportResource,
   restoreReport,
 } from "@/lib/report-code";
-import { useSpace } from "@/components/space-provider";
+import { SpaceOverride, useSpace } from "@/components/space-provider";
 import { SpaceSwitchPrompt } from "@/components/space-link-gate";
 import { findFileSpace } from "@/lib/space-link";
 import { usePageOpeningNavigation } from "@/components/page-opening-provider";
@@ -665,19 +665,23 @@ function SpaceLibrary({ space, embed }: { space: SpaceSummary; embed?: EmbeddedR
     const kind = file.data?.kind ?? owned!.kind;
     const back = embed ? embed.onBack : () => goFolder(file.data?.parent_id ?? null);
 
-    if (kind === "dataapp")
-      return (
-        <KeepAlive id={tabKey}>
-          <DataAppEditor
-            space={space}
-            resource={owned}
-            projection={file.data}
-            ownerId={ownerId ?? undefined}
-            onBack={back}
+    const kept = (content: ReactNode) => (
+      <KeepAlive id={tabKey}>
+        <SpaceOverride spaceId={space.id}>{content}</SpaceOverride>
+      </KeepAlive>
+    );
 
-            readOnly={!!embed}
-          />
-        </KeepAlive>
+    if (kind === "dataapp")
+      return kept(
+        <DataAppEditor
+          space={space}
+          resource={owned}
+          projection={file.data}
+          ownerId={ownerId ?? undefined}
+          onBack={() => guardLeave(back)}
+
+          readOnly={!!embed}
+        />,
       );
 
 
@@ -704,28 +708,28 @@ function SpaceLibrary({ space, embed }: { space: SpaceSummary; embed?: EmbeddedR
                 <AlertDescription> {translate("host:m_8bdd219356c6")} </AlertDescription>
               </Alert>
             ) : kind === "chart" || fileId !== ownerId ? (
-              <KeepAlive id={tabKey}>
-                {withHeader(
+              kept(
+                withHeader(
                   <LightdashSavedChart space={space} fileId={fileId} onDirtyChange={markDirty} />,
-                )}
-              </KeepAlive>
+                ),
+              )
             ) : (
 
 
 
 
-              <KeepAlive id={tabKey}>
+              kept(
                 <div className="min-h-0 flex-1 overflow-y-auto [&>.lightdash-root]:min-h-full">
                   {withHeader(
                     <LightdashDashboard space={space} fileId={fileId} onDirtyChange={markDirty} />,
                   )}
-                </div>
-              </KeepAlive>
+                </div>,
+              )
             )
           }
         />
       );
-    return (
+    return kept(
       <ReportEditor
         key={fileId + published + (file.data?.source_file_id ? file.data.published_version : "")}
         space={space}
@@ -742,7 +746,7 @@ function SpaceLibrary({ space, embed }: { space: SpaceSummary; embed?: EmbeddedR
             else goFolder(file.data?.parent_id ?? null);
           })
         }
-      />
+      />,
     );
   }
   if (trash) return <RecycleWorkspace spaceId={space.id} />;

@@ -56,6 +56,10 @@ export default function PerspectiveEditor({
   const { t, locale } = useLocale();
   const host = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<HTMLPerspectiveViewerElement | null>(null);
+
+  const left = useRef<{ result: QueryResult; config: Promise<Record<string, unknown>> } | null>(
+    null,
+  );
   const [available, setAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [config, setConfig] = useState<{
@@ -88,6 +92,7 @@ export default function PerspectiveEditor({
   ));
   useEffect(() => {
     let cancelled = false;
+    let settled = false;
     let viewer: HTMLPerspectiveViewerElement | undefined,
       table: Table | undefined,
       client: Client | undefined;
@@ -153,6 +158,9 @@ export default function PerspectiveEditor({
         await viewer.load(table);
 
         await viewer.restore({ plugin: "Datagrid", settings: false, theme: "Pro Light" });
+        const resume =
+          left.current?.result === result ? await left.current.config.catch(() => null) : null;
+        if (resume) await viewer.restore(resume);
         if (cancelled) {
           await dispose();
           return;
@@ -160,6 +168,10 @@ export default function PerspectiveEditor({
         await syncConfig();
         setAvailable(true);
         onReady({
+          resumed: !!resume,
+          settled: () => {
+            settled = true;
+          },
           save: async () => {
             const { table: _table, ...config } = await viewer!.save();
             return config;
@@ -188,7 +200,15 @@ export default function PerspectiveEditor({
       cancelled = true;
       setAvailable(false);
       onReady(null);
-      void dispose().catch(() => {});
+      const config =
+        viewer && settled
+          ? viewer.save().then(({ table: _table, ...rest }) => rest as Record<string, unknown>)
+          : null;
+      if (config) left.current = { result, config };
+      void Promise.resolve(config)
+        .catch(() => {})
+        .then(dispose)
+        .catch(() => {});
     };
   }, [result, onReady, onError]);
   return (

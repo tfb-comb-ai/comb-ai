@@ -566,6 +566,144 @@ def test_binding_candidates_do_not_scale_with_revision_history(builders):
     assert latest["table_asset_id"] == tid and latest["version"] == f"v{tag}"
 
 
+def test_binding_candidates_unavailable_tables_do_not_scale_with_revisions(builders):
+
+    from sqlalchemy import event
+
+    from db.models import CubeSnapshotPublication
+
+    client, auth, session, _role, sid, tag = builders
+    ready, waiting = f"cand_ready_{tag}", f"cand_waiting_{tag}"
+    for tid in (ready, waiting):
+        seed_table(session, tid, sid)
+        session.add(
+            DataVersion(
+                source_id=tid,
+                version_id=f"v_{tid}",
+                path="/unused",
+                status="ready",
+                is_current=True,
+            )
+        )
+    session.add(CubeSnapshotPublication(source_id=ready, version_id=f"v_{ready}"))
+    cid = f"cand_collection_{tag}"
+
+    def body(n: int) -> dict:
+        def table(key: str, name: str, source: str) -> dict:
+            return {
+                "id": key,
+                "name": f"{name}{n}",
+                "source": {"kind": "table_asset", "table_asset_id": source},
+            }
+
+        return {
+            "id": cid,
+            "name": f"候选{n}",
+            "space_id": sid,
+            "tables": [
+                table("moved", "改过来源", ready if n == 1 else waiting),
+                table("stuck", "一直等", waiting),
+            ],
+        }
+
+    seed_collection(session, cid, sid, body(1)["tables"])
+
+    def measure(revisions: int) -> tuple[int, list[dict]]:
+        for n in range(1, revisions + 1):
+            if session.get(CollectionRevision, (cid, n)) is None:
+                session.add(CollectionRevision(collection_id=cid, revision=n, definition=body(n)))
+        session.flush()
+        statements: list[str] = []
+
+        def capture(conn, cursor, statement, *args):
+            statements.append(statement)
+
+        event.listen(session.connection(), "before_cursor_execute", capture)
+        try:
+            response = client.get(
+                "/api/v1/dataset-collections/binding-candidates",
+                headers=auth(),
+                params={"space_id": sid},
+            )
+        finally:
+            event.remove(session.connection(), "before_cursor_execute", capture)
+        assert response.status_code == 200, response.text
+        return len(statements), [r for r in response.json() if r["collection_id"] == cid]
+
+    few, _rows = measure(2)
+    many, rows = measure(30)
+    assert many <= few, (few, many)
+    by = {(r["table_id"], r["definition_revision"]): r for r in rows}
+    assert len(rows) == 60, "两张表都一直有一版用不了，每一版都要列出"
+    for n in range(1, 31):
+        stuck = by["stuck", n]
+        assert stuck["name"] == f"一直等{n}" and not stuck["available"], stuck
+        assert stuck["reason"] == "数据已准备，等待查询副本发布", stuck
+        assert stuck["table_asset_id"] == waiting and stuck["version"] == f"v_{waiting}"
+    assert not by["moved", 30]["available"]
+    oldest = by["moved", 1]
+    assert oldest["available"] and oldest["table_asset_id"] == ready, oldest
+    assert oldest["name"] == "改过来源1"
+
+
+def test_binding_candidates_source_without_use_permission(builders):
+
+    from db.models import CubeSnapshotPublication
+
+    client, auth, session, _role, sid, tag = builders
+    allowed, denied = f"use_ok_{tag}", f"use_denied_{tag}"
+    for tid in (allowed, denied):
+        seed_table(session, tid, sid)
+        session.add(
+            DataVersion(
+                source_id=tid,
+                version_id=f"v_{tid}",
+                path="/unused",
+                status="ready",
+                is_current=True,
+            )
+        )
+        session.add(CubeSnapshotPublication(source_id=tid, version_id=f"v_{tid}"))
+
+    session.add(ResourcePolicy(space_id=sid, kind="table", resource_id=denied, inherit=False))
+    cid = f"use_collection_{tag}"
+
+    def body(n: int) -> dict:
+        return {
+            "id": cid,
+            "name": f"权限{n}",
+            "space_id": sid,
+            "tables": [
+                {
+                    "id": key,
+                    "name": f"{key}{n}",
+                    "source": {"kind": "table_asset", "table_asset_id": source},
+                }
+                for key, source in (("ok", allowed), ("denied", denied))
+            ],
+        }
+
+    seed_collection(session, cid, sid, body(1)["tables"])
+    for n in range(1, 11):
+        session.add(CollectionRevision(collection_id=cid, revision=n, definition=body(n)))
+    session.flush()
+    response = client.get(
+        "/api/v1/dataset-collections/binding-candidates",
+        headers=auth(),
+        params={"space_id": sid},
+    )
+    assert response.status_code == 200, response.text
+    rows = [r for r in response.json() if r["collection_id"] == cid]
+    no = [r for r in rows if r["table_id"] == "denied"]
+    assert [r["definition_revision"] for r in no] == list(range(10, 0, -1)), "每一版都列出"
+    assert not any(r["available"] for r in no)
+    assert len({r["reason"] for r in no}) == 1 and no[0]["reason"], no[0]
+    assert all(r["table_asset_id"] is None and r["version"] is None for r in no)
+    [ok] = [r for r in rows if r["table_id"] == "ok"]
+    assert ok["available"] and ok["definition_revision"] == 10, ok
+    assert ok["table_asset_id"] == allowed
+
+
 def test_dataset_connections_must_live_in_the_datasets_space(builders):
 
     _client, _auth, session, _role, sid, tag = builders

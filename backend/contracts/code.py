@@ -1173,6 +1173,10 @@ class CodeEnvironmentOut(BaseModel):
 
     inherit: bool = True
 
+    row_policy_production: list[str] | None = None
+
+    row_policy_ineffective: list[str] | None = None
+
 
 class CodeEnvironmentCreate(CodeInput):
     """按需加的命名环境（"测试"等，多租户方案 §4.4）：部署到它不碰生产的任何一行投影。"""

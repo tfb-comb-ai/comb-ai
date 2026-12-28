@@ -134,15 +134,20 @@ def _dataset_target(
     )
     if not entry.columns:
         raise InvalidRequestError(f"Table {entry.id} declares no columns")
+    key = list(entry.grain)
+    binding = CubeBinding(
+        collection_id=row.id, definition_revision=row.published_revision, table_id=entry.id
+    )
+    if entry.direct and not key:
+        key = [entry.columns[0].column]
+        binding = models._direct_binding(session, entry.model_copy(update={"grain": key}), space_id)
     return Target(
         space_id=space_id,
         label=f"{code}.{entry.id}",
-        binding=CubeBinding(
-            collection_id=row.id, definition_revision=row.published_revision, table_id=entry.id
-        ),
+        binding=binding,
         columns=list(entry.columns),
         audit={"kind": "dataset", "dataset": row.id, "table": entry.id},
-        key=list(entry.grain),
+        key=key,
     )
 
 
@@ -221,7 +226,8 @@ def target(
 
 
 def _native(columns: list[DatasetColumn], key: list[str]) -> dict[str, Any]:
-    dimensions, measures = [], [{"name": "rows", "type": "count"}]
+
+    dimensions, measures = [], [{"name": "rows", "type": "count", "sql": "1"}]
     for i, column in enumerate(columns):
         ref = f'{{CUBE}}."{column.column}"'
         dimensions.append(

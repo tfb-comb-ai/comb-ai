@@ -45,6 +45,8 @@ def draft(sql, **member):
         "SUM(CASE WHEN {CUBE}.amount > 0 AND {CUBE}.status = 'paid' THEN {CUBE}.amount END)",
         "COUNT(CASE WHEN {CUBE}.a = 1 OR NOT {CUBE}.b IS NULL THEN 1 END)",
         "{CUBE}.region IN ('东', '西') AND {CUBE}.amount BETWEEN 1 AND 10",
+        "{CUBE}.status IS DISTINCT FROM 'x'",
+        "SUM(CASE WHEN {CUBE}.a IS NOT DISTINCT FROM {CUBE}.b THEN {CUBE}.amount END)",
     ],
 )
 def test_safe_scalar_expressions_remain_delegable(sql):
@@ -74,6 +76,8 @@ def test_safe_scalar_expressions_remain_delegable(sql):
         "'{Orders.value}' || __delegated_reference_0__",
         "{CUBE}.amount > 0 AND EXISTS(SELECT 1 FROM unauthorized_table)",
         "{CUBE}.amount > 0 OR pg_sleep(10) IS NULL",
+        "{CUBE}.status IS DISTINCT FROM (SELECT secret FROM unauthorized_table LIMIT 1)",
+        "(SELECT secret FROM unauthorized_table LIMIT 1) IS NOT DISTINCT FROM {CUBE}.status",
     ],
 )
 def test_unbounded_sql_requires_platform_admin(sql):

@@ -51,6 +51,8 @@ _NODES = {
     "LT",
     "LTE",
     "Is",
+    "NullSafeEQ",
+    "NullSafeNEQ",
     "In",
     "Between",
     "Like",

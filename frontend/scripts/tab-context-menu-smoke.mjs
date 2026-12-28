@@ -95,7 +95,10 @@ try {
       (entry) => entry.kind === "dashboard" && entry.name === "售后退款分析",
     );
     assert.ok(report?.published_version, "需要已发布的售后退款分析报表");
-    await page.evaluate((id) => localStorage.setItem("shuzi.space", id), space.id);
+    await page.evaluate(
+      (id) => [localStorage, sessionStorage].forEach((s) => s.setItem("shuzi.space", id)),
+      space.id,
+    );
     await page.goto(`${base}/reports?file=${report.id}&published=1`);
     const tab = page
       .locator("header")

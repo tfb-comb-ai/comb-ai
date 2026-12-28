@@ -729,3 +729,75 @@ def test_model_binding_missing_table_lists_available_tables(live: Env) -> None:
     assert any(
         "没有表 sql_table_pa" in err and "orders（订单）" in err for err in validated["errors"]
     )
+
+
+def _direct_entry(**over: Any) -> DatasetTableEntry:
+    return DatasetTableEntry.model_validate(
+        {
+            "id": "orders",
+            "name": "订单",
+            "source": {
+                "kind": "sql",
+                "sql": "select id, amount from dw.orders",
+                "query_context": {"connection_id": "c1", "schema_name": "dw"},
+            },
+            "columns": [
+                {"column": "id", "type": "integer"},
+                {"column": "amount", "type": "string"},
+            ],
+            "storage_mode": "query_ref",
+            **over,
+        }
+    )
+
+
+def test_profile_of_a_direct_table_without_grain_takes_the_first_column(monkeypatch) -> None:
+
+    from types import SimpleNamespace
+
+    from modules.codebase import mcp_tools
+
+    row = SimpleNamespace(id="dc1", space_id="s1", published_revision=3)
+    monkeypatch.setattr(mcp_tools, "_instance", lambda *_a: row)
+    monkeypatch.setattr(profiling.collection_execution, "require_dataset_action", lambda *_a: None)
+    monkeypatch.setattr(profiling, "reachable_ids", lambda *_a: {"s1"})
+    monkeypatch.setattr(profiling, "revision_entry", lambda *_a, **_k: _direct_entry())
+    seen: list[list[str]] = []
+
+    def direct(_session: Any, entry: DatasetTableEntry, space_id: str) -> CubeBinding:
+        seen.append(list(entry.grain))
+        return CubeBinding(
+            registration_id="r1", sql="select 1", primary_key=entry.grain, columns=entry.columns
+        )
+
+    monkeypatch.setattr(models, "_direct_binding", direct)
+    found = profiling._dataset_target(None, None, "s1", "ds", "orders")  # type: ignore[arg-type]
+    assert seen == [["id"]]
+    assert found.key == ["id"] and found.binding.registration_id == "r1"
+
+
+def test_formal_model_binding_of_a_direct_table_still_needs_grain(monkeypatch) -> None:
+
+    from types import SimpleNamespace
+
+    from contracts.errors import InvalidQueryError
+
+    record = SimpleNamespace(id="c1", name="数仓", enabled=True, direct_query=True, kind="mysql")
+    session = SimpleNamespace(get=lambda *_a: record)
+    monkeypatch.setattr(models.warehouse, "require_direct_kind", lambda _k: None)
+    monkeypatch.setattr(models, "_registration", lambda *_a: "r1")
+    with pytest.raises(InvalidQueryError, match="没有选结果唯一键"):
+        models._direct_binding(session, _direct_entry(), "s1")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("key", [["id"], []], ids=["顶上的第一列当主键", "数仓表不给主键"])
+def test_row_count_is_count_1_not_count_of_the_stand_in_primary_key(key: list[str]) -> None:
+
+    columns = [
+        DatasetColumn(column="id", type="integer"),
+        DatasetColumn(column="b", type="integer"),
+    ]
+    native = profiling._native(columns, key or [columns[0].column])
+    measures = {m["name"]: m for m in native["cubes"][0]["measures"]}
+    assert measures["rows"] == {"name": "rows", "type": "count", "sql": "1"}
+    assert [d["primary_key"] for d in native["cubes"][0]["dimensions"]] == [True, False]

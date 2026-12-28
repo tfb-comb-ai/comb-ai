@@ -103,7 +103,15 @@ def reachable_for_job(session: Session, job: CollectionJob) -> set[str]:
     if job.trigger == "schedule":
         from db.models import DatasetCollection
 
-        collection = session.get(DatasetCollection, job.collection_id)
+        previous = session.info.get("tenant_id")
+        session.info["tenant_id"] = job.tenant_id
+        try:
+            collection = session.get(DatasetCollection, job.collection_id)
+        finally:
+            if previous is None:
+                session.info.pop("tenant_id", None)
+            else:
+                session.info["tenant_id"] = previous
         if collection is not None and collection.space_id:
             reachable.add(collection.space_id)
     return reachable

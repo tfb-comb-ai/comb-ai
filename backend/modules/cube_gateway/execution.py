@@ -55,7 +55,7 @@ from modules.cube_gateway.client import (
     CubeTimeoutError,
 )
 from modules.cube_gateway.query import closest, validated_query
-from modules.cube_gateway.time_values import normalize_plain_times
+from modules.cube_gateway.time_values import normalize_plain_times, shifted_by_cube
 from modules.cube_gateway.timing import stage
 from modules.data_platform import version_references, warehouse
 
@@ -750,7 +750,7 @@ def _run(
     ]
 
     timezone = effective_timezone(request, timezone)
-    if plain_times and timezone != "UTC":
+    if plain_times and timezone != "UTC" and shifted_by_cube(payload):
         normalize_plain_times(
             data,
             dimensions=plain_times,

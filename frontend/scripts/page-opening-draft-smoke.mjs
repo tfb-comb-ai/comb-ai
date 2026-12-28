@@ -80,7 +80,10 @@ async function setup(initialMode) {
   const models = await get("/semantic-models");
   const model = models.find((item) => item.draft.space_id === space.id);
   assert.ok(model, "Demo team model must exist");
-  await page.evaluate((id) => localStorage.setItem("shuzi.space", id), space.id);
+  await page.evaluate(
+    (id) => [localStorage, sessionStorage].forEach((s) => s.setItem("shuzi.space", id)),
+    space.id,
+  );
   return { context, page, get, space, model, errors, rejectedWrites, preferenceWrites };
 }
 

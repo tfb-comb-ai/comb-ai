@@ -61,6 +61,7 @@ export interface SavedForPreview {
 
 export function PreparationPreview({
   spaceId,
+  datasetCode,
   autoRun,
   entry,
   dirty,
@@ -79,6 +80,11 @@ export function PreparationPreview({
   ref,
 }: {
   spaceId: string;
+
+
+
+
+  datasetCode: string;
 
 
 
@@ -278,7 +284,7 @@ export function PreparationPreview({
       const queued = await previewTable(
         spaceId,
         saved.changeId,
-        saved.draft.id,
+        datasetCode,
         entry.id,
         withFilters?.length ? { filters: withFilters, types: columnTypes() } : undefined,
       );
@@ -286,7 +292,7 @@ export function PreparationPreview({
         jobId: queued.job_id,
         definition: previewDefinitionKey(saved.draft),
         changeId: saved.changeId,
-        code: saved.draft.id,
+        code: datasetCode,
         ...(withFilters?.length ? { filters: JSON.stringify(withFilters) } : {}),
       };
       setRequest(next);

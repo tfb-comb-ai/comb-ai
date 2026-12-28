@@ -32,6 +32,7 @@ import { buildReportDocument } from "@/lib/report-document";
 import { ReportFileBar } from "./report-file-bar";
 import { AccessLogButton } from "./report-access-dialogs";
 import { recordView } from "@/lib/report-access";
+import { useDirtyWatch } from "./dirty-watch";
 import { ModelExplorer } from "./explorer-page";
 import { SourceSwitcher } from "./source-picker";
 import type { ExplorerControls } from "./config-toolbar";
@@ -112,7 +113,6 @@ export function ReportEditor({
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [dirty, setDirty] = useState(false);
   const [generation, setGeneration] = useState(0);
 
   const [base, setBase] = useState<Record<string, string> | null>(null);
@@ -145,21 +145,14 @@ export function ReportEditor({
     return { ...definition, config };
   }, [definition]);
 
-
-  useEffect(() => {
-    if (!editable) return;
-    const timer = setInterval(() => {
-      void current()
-        .then((next) => {
-          if (next)
-            setDirty(reportFingerprint(next.config) !== reportFingerprint(definition?.config));
-        })
-        .catch(() => {});
-    }, 1500);
-    return () => clearInterval(timer);
-  }, [editable, current, definition]);
-  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
-  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
+  const isDirty = useCallback(
+    async () =>
+      current().then((next) =>
+        next ? reportFingerprint(next.config) !== reportFingerprint(definition?.config) : null,
+      ),
+    [current, definition],
+  );
+  const [dirty, setDirty] = useDirtyWatch(editable, isDirty, onDirtyChange);
 
   async function act(fn: () => Promise<void>) {
     setBusy(true);

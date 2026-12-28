@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import copy
 import hashlib
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import replace
 from datetime import datetime, timezone
-from typing import Any
+from functools import lru_cache
+from typing import Any, cast
 
 import pyarrow.parquet as pq
 from pydantic import ValidationError
@@ -408,10 +411,62 @@ def direct_precheck(
     return spec, [missing] if missing else [], None
 
 
+_LOOKUPS: ContextVar[tuple[Session, dict[Any, Any]] | None] = ContextVar(
+    "direct_lookups", default=None
+)
+
+
+@contextmanager
+def direct_lookups(session: Session) -> Iterator[None]:
+    if _LOOKUPS.get() is not None:
+        yield
+        return
+    token = _LOOKUPS.set((session, {}))
+    try:
+        yield
+    finally:
+        _LOOKUPS.reset(token)
+
+
+def _lookup(session: Session, key: tuple[Any, ...], compute: Callable[[], Any]) -> Any:
+    scope = _LOOKUPS.get()
+    if scope is None or scope[0] is not session:
+        return compute()
+    memo = scope[1]
+    if key not in memo:
+        memo[key] = compute()
+    return memo[key]
+
+
+def _connection(session: Session, connection_id: str) -> DataConnection | None:
+    found = _lookup(
+        session, ("connection", connection_id), lambda: session.get(DataConnection, connection_id)
+    )
+    return cast(DataConnection | None, found)
+
+
+def _space_connection(session: Session, registration_id: str | None) -> SpaceConnection | None:
+    found = _lookup(
+        session,
+        ("registration", registration_id),
+        lambda: session.get(SpaceConnection, registration_id),
+    )
+    return cast(SpaceConnection | None, found)
+
+
 def _registration(session: Session, space_id: str | None, connection_id: str) -> str | None:
 
     if not space_id:
         return None
+    found = _lookup(
+        session,
+        ("granted", space_id, connection_id),
+        lambda: _find_registration(session, space_id, connection_id),
+    )
+    return cast(str | None, found)
+
+
+def _find_registration(session: Session, space_id: str, connection_id: str) -> str | None:
     own = session.scalar(
         select(SpaceConnection.id).where(
             SpaceConnection.space_id == space_id, SpaceConnection.connection_id == connection_id
@@ -438,7 +493,7 @@ def _direct_binding(
     assert isinstance(entry.source, SqlSource) and entry.source.query_context is not None
     context = entry.source.query_context
     label = f"数仓直连的表「{entry.name}」"
-    record = session.get(DataConnection, context.connection_id)
+    record = _connection(session, context.connection_id)
     if record is None:
         raise _invalid(
             f"{label}用的连接「{context.connection_id}」在这个环境里没有：请仓库管理员在"
@@ -458,11 +513,11 @@ def _direct_binding(
         )
     if not entry.grain:
         raise _invalid(f"{label}没有选结果唯一键：模型要拿它当主键，请在数据集里给这张表选上")
-    try:
-        sql = warehouse.clean_sql(entry.source.sql, record.kind)
-        sql = qualify_select(sql, record.kind, context.schema_name or record.default_schema or "")
-    except AppError as exc:
-        raise _invalid(f"{label}的 SQL：{exc.message}") from None
+    sql, problem = _qualified(
+        entry.source.sql, record.kind, context.schema_name or record.default_schema or ""
+    )
+    if problem is not None:
+        raise _invalid(f"{label}的 SQL：{problem}")
     try:
         return CubeBinding(
             registration_id=registration, sql=sql, primary_key=entry.grain, columns=entry.columns
@@ -470,6 +525,23 @@ def _direct_binding(
     except ValidationError as exc:
         reason = "；".join(str(error["msg"]) for error in exc.errors())
         raise _invalid(f"{label}：{reason}") from None
+
+
+def _qualified(sql: str, kind: str, schema: str) -> tuple[str, str | None]:
+
+    if len(sql) > member_sql.CACHED_TEXT:
+        return _qualify(sql, kind, schema)
+    return _qualified_cached(sql, kind, schema)
+
+
+def _qualify(sql: str, kind: str, schema: str) -> tuple[str, str | None]:
+    try:
+        return qualify_select(warehouse.clean_sql(sql, kind), kind, schema), None
+    except AppError as exc:
+        return "", exc.message
+
+
+_qualified_cached = lru_cache(maxsize=4096)(_qualify)
 
 
 def _one_source(session: Session, bindings: dict[str, CubeBinding]) -> None:
@@ -559,8 +631,8 @@ def _quote_problem(
         ),
         None,
     )
-    registration = session.get(SpaceConnection, binding.registration_id)
-    record = session.get(DataConnection, registration.connection_id) if registration else None
+    registration = _space_connection(session, binding.registration_id)
+    record = _connection(session, registration.connection_id) if registration else None
     if definition is None or record is None or not warehouse.uses_backticks(record.kind):
         return None
     leftovers = warehouse.rewrite_identifiers(copy.deepcopy(definition))
@@ -572,8 +644,8 @@ def _member_problem(
 ) -> str | None:
 
     used = [binding.registration_id for binding in bindings.values() if binding.registration_id]
-    registration = session.get(SpaceConnection, used[0]) if used else None
-    record = session.get(DataConnection, registration.connection_id) if registration else None
+    registration = _space_connection(session, used[0]) if used else None
+    record = _connection(session, registration.connection_id) if registration else None
     if record is None or not native:
         return None
     model = copy.deepcopy(native)

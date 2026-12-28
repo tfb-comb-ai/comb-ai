@@ -100,6 +100,16 @@ def validated_query(request: NativeQueryRequest, metadata: dict[str, Any]) -> di
                 params={"candidates": candidates} if candidates else None,
             )
 
+    if not (
+        query.measures
+        or query.dimensions
+        or any(item.granularity for item in query.time_dimensions)
+    ):
+        raise InvalidQueryError(
+            "查询里至少要有一个度量或维度，或给时间维度设上粒度（granularity）："
+            "只带不设粒度的时间维度只是日期范围筛选，查不出结果列"
+        )
+
     filter_members = {member for item in query.filters for member in _filter_members(item)}
     if not filter_members <= measures | dimensions:
         invalid = sorted(filter_members - measures - dimensions)

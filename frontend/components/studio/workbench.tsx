@@ -33,8 +33,9 @@ import {
   Table2,
 } from "lucide-react";
 import Link from "next/link";
-import { Activity, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { KeptActivity } from "@/components/kept-activity";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -241,11 +242,11 @@ export function Workbench({
           <div className="@container absolute inset-0 overflow-y-auto">{templates}</div>
         ) : null}
         {tabs.open.map((open) => (
-          <Activity key={open.key} mode={tabs.active === open.key ? "visible" : "hidden"}>
+          <KeptActivity key={open.key} visible={tabs.active === open.key}>
             <div className="absolute inset-0 flex flex-col" data-asset-tab={open.key}>
               {renderAsset(open)}
             </div>
-          </Activity>
+          </KeptActivity>
         ))}
       </div>
     </section>

@@ -157,6 +157,8 @@ async function fixture(
     }
 
     if (method === "POST" && path === "/sql/validate") return reply({ ok: true, error: null });
+
+    if (method === "POST" && path === "/users/lookup") return reply([]);
     if (!["GET", "HEAD"].includes(method)) {
       state.unexpectedWrites.push({ path, method, body });
       return route.fulfill({
@@ -402,11 +404,21 @@ async function enterSettings(page, id) {
   await page.locator(`[data-space-delete="${id}"]`).waitFor();
 }
 async function tabsSnapshot(page) {
-  return page.evaluate(() => ({
-    tabs: JSON.parse(sessionStorage.getItem("shuzi.page-tabs") ?? "[]"),
-    workspace: sessionStorage.getItem("shuzi.workspace-path"),
-    space: localStorage.getItem("shuzi.space"),
-  }));
+  return page.evaluate(() => {
+
+    const space = sessionStorage.getItem("shuzi.space");
+    const read = (name) => {
+      const key = Object.keys(sessionStorage).find(
+        (k) => k.startsWith(`${name}:`) && k.endsWith(`/${encodeURIComponent(space)}`),
+      );
+      return key ? sessionStorage.getItem(key) : null;
+    };
+    return {
+      tabs: JSON.parse(read("shuzi.page-tabs") ?? "[]"),
+      workspace: read("shuzi.workspace-path"),
+      space,
+    };
+  });
 }
 async function returnSql(page, text) {
   await page.getByTestId("settings-return").click();

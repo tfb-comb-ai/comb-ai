@@ -1389,7 +1389,8 @@ def test_check_decodes_each_tree_a_bounded_number_of_times(env: Env, monkeypatch
 
     live_ready(env)
     sales, _ = codes(env)
-    real = resources._decode_all
+
+    real = resources._decode_tree
     calls: list[int] = []
 
     def counted(session, repo, files):  # type: ignore[no-untyped-def]
@@ -1410,11 +1411,11 @@ def test_check_decodes_each_tree_a_bounded_number_of_times(env: Env, monkeypatch
             }
         item = model_item(env, definition)
         calls.clear()
-        monkeypatch.setattr(resources, "_decode_all", counted)
+        monkeypatch.setattr(resources, "_decode_tree", counted)
         try:
             response = check(env, item)
         finally:
-            monkeypatch.setattr(resources, "_decode_all", real)
+            monkeypatch.setattr(resources, "_decode_tree", real)
         assert response.status_code == 200, response.text
         return len(calls)
 

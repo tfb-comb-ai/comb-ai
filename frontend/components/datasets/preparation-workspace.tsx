@@ -660,6 +660,7 @@ function Workspace({
         key={entry.id}
         ref={previewRef}
         spaceId={change.spaceId}
+        datasetCode={id}
 
         autoRun={(!!change.current || stashing) && (!stashing || stash.loaded) && decided}
         entry={entry}

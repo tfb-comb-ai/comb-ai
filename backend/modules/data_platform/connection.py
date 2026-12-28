@@ -16,6 +16,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, Any
 
+from clickhouse_sqlalchemy.exceptions import DatabaseException as ClickHouseHttpError
+from requests import ConnectTimeout, RequestException, Timeout
 from sqlalchemy import (
     Column,
     Engine,
@@ -85,6 +87,27 @@ def _wipe_temp_keys() -> None:
 
 
 logger = get_logger(__name__)
+
+
+DRIVER_ERRORS: tuple[type[Exception], ...] = (
+    SQLAlchemyError,
+    ClickHouseHttpError,
+    RequestException,
+)
+
+
+def _driver_reason(exc: Exception) -> str:
+
+    if not isinstance(exc, RequestException):
+        return error_reason(exc)
+    logger.warning(
+        "warehouse_transport_failed", error_type=type(exc).__name__, error=error_reason(exc)
+    )
+    if isinstance(exc, ConnectTimeout):
+        return "连接数仓超时"
+
+    return "数仓超时没有回应" if isinstance(exc, Timeout) else "连不上数仓"
+
 
 SAMPLE_ROWS = 20
 
@@ -813,7 +836,7 @@ def _list_databases(conn: Any, kind: str) -> tuple[list[str], str]:
         return [], ""
     try:
         return sorted(str(row[0]) for row in conn.exec_driver_sql(query)), ""
-    except SQLAlchemyError as exc:
+    except DRIVER_ERRORS as exc:
         reason = error_reason(exc)
         logger.info("databases_unavailable", kind=kind, error=reason[:120])
 
@@ -847,9 +870,9 @@ def _list_schemas(engine: Engine, spec: ConnectionSpec) -> list[SchemaRef]:
         default = spec.default_schema or inspector.default_schema_name or ""
         if spec.kind == "oracle":
             default = default.upper()
-    except SQLAlchemyError as exc:
+    except DRIVER_ERRORS as exc:
         raise InvalidRequestError(
-            f"列库失败：{error_reason(exc)}", code=ErrorCode.UPSTREAM_ERROR
+            f"列库失败：{_driver_reason(exc)}", code=ErrorCode.UPSTREAM_ERROR
         ) from exc
     shown = {name for name in names if name.lower() not in _SYSTEM_SCHEMAS}
     ordered = sorted(shown, key=lambda name: (name != default, name.lower()))
@@ -875,9 +898,9 @@ def _list_tables(engine: Engine, spec: ConnectionSpec, schema: str) -> list[Tabl
             TableRef(schema_name=target or "", name=name, kind="view")
             for name in inspector.get_view_names(schema=target)
         ]
-    except SQLAlchemyError as exc:
+    except DRIVER_ERRORS as exc:
         raise InvalidRequestError(
-            f"列库表失败：{error_reason(exc)}", code=ErrorCode.UPSTREAM_ERROR
+            f"列库表失败：{_driver_reason(exc)}", code=ErrorCode.UPSTREAM_ERROR
         ) from exc
     _attach_sizes(engine, spec, target, refs)
     return sorted(refs, key=lambda r: (r.kind, r.name))
@@ -908,7 +931,7 @@ def _attach_sizes(
             else row["name"]: row
             for row in rows
         }
-    except SQLAlchemyError as exc:
+    except DRIVER_ERRORS as exc:
         logger.info("table_sizes_unavailable", kind=spec.kind, error=str(exc)[:120])
         return
     for ref in refs:
@@ -959,9 +982,9 @@ def _describe(
         if spec.kind == "starrocks" and columns:
             decimals = _starrocks_decimals(engine, target, table)
             columns = [c.model_copy(update=decimals.get(c.name, {})) for c in columns]
-    except SQLAlchemyError as exc:
+    except DRIVER_ERRORS as exc:
         raise InvalidRequestError(
-            f"读表结构失败：{error_reason(exc)}", code=ErrorCode.UPSTREAM_ERROR
+            f"读表结构失败：{_driver_reason(exc)}", code=ErrorCode.UPSTREAM_ERROR
         ) from exc
     if sample and columns:
         names = [c.name for c in columns]
@@ -983,8 +1006,8 @@ def _describe(
                     close = getattr(cursor, "close", None)
                     if callable(close):
                         close()
-        except SQLAlchemyError as exc:
-            sample_error = error_reason(exc)
+        except DRIVER_ERRORS as exc:
+            sample_error = _driver_reason(exc)
             logger.warning(
                 "table_sample_unavailable",
                 kind=spec.kind,
@@ -1383,9 +1406,9 @@ def column_names(engine: Engine, spec: ConnectionSpec, *, table: str, schema: st
     target = schema or spec.default_schema or None
     try:
         return [str(col["name"]) for col in inspect(engine).get_columns(table, schema=target)]
-    except SQLAlchemyError as exc:
+    except DRIVER_ERRORS as exc:
         raise InvalidRequestError(
-            f"读表结构失败：{error_reason(exc)}", code=ErrorCode.UPSTREAM_ERROR
+            f"读表结构失败：{_driver_reason(exc)}", code=ErrorCode.UPSTREAM_ERROR
         ) from exc
 
 
@@ -2079,9 +2102,9 @@ def _read_rows(engine: Engine, sql: str, *, max_rows: int) -> tuple[list[str], l
             names = list(cursor.keys())
             fetched = cursor.fetchmany(max_rows)
             overflow = cursor.fetchone() is not None
-    except SQLAlchemyError as exc:
+    except DRIVER_ERRORS as exc:
         raise InvalidRequestError(
-            f"查询失败：{error_reason(exc)}", code=ErrorCode.UPSTREAM_ERROR
+            f"查询失败：{_driver_reason(exc)}", code=ErrorCode.UPSTREAM_ERROR
         ) from exc
     if overflow:
         raise InvalidRequestError(_OVERFLOW.format(max_rows=max_rows), code=ErrorCode.INVALID_QUERY)

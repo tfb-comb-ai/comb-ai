@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from functools import lru_cache
 from typing import Any, NamedTuple
 
 from sqlglot import exp
@@ -154,6 +155,42 @@ def _expression(text: str, kind: str) -> exp.Expression:
 
 
 def _check(text: str, kind: str, *, query: bool = False, negated: bool = False) -> None:
+    reason = _check_cached if len(text) <= CACHED_TEXT else _check_reason
+    _raise(reason(text, kind, query, negated))
+
+
+def _literal(text: str, kind: str) -> None:
+    reason = _literal_cached if len(text) <= CACHED_TEXT else _literal_reason
+    _raise(reason(text, kind))
+
+
+def _raise(reason: str | None) -> None:
+    if reason is not None:
+        raise _BrokenError(reason)
+
+
+def _check_reason(text: str, kind: str, query: bool, negated: bool) -> str | None:
+    try:
+        _check_once(text, kind, query=query, negated=negated)
+    except _BrokenError as error:
+        return str(error)
+    return None
+
+
+def _literal_reason(text: str, kind: str) -> str | None:
+    try:
+        _literal_once(text, kind)
+    except _BrokenError as error:
+        return str(error)
+    return None
+
+
+CACHED_TEXT = 10_000
+_check_cached = lru_cache(maxsize=8192)(_check_reason)
+_literal_cached = lru_cache(maxsize=8192)(_literal_reason)
+
+
+def _check_once(text: str, kind: str, *, query: bool = False, negated: bool = False) -> None:
     sent, count = sent_text(text)
     root = _parse(sent, kind) if query else _expression(sent, kind)
     used = {
@@ -167,7 +204,7 @@ def _check(text: str, kind: str, *, query: bool = False, negated: bool = False) 
         _expression(f"0 -{sent}\n", kind)
 
 
-def _literal(text: str, kind: str) -> None:
+def _literal_once(text: str, kind: str) -> None:
 
     sent, _ = sent_text(text)
     value = _expression(f"'{sent}'", kind).expressions[0].this.this

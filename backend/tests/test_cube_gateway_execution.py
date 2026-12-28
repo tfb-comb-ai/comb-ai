@@ -1621,6 +1621,7 @@ def _plain_time_run(
     *,
     zone: str = "Asia/Shanghai",
     returned: str = "2026-01-01T16:00:00.000",
+    engine: dict | None = None,
 ) -> str:
 
     artifact = _artifact()
@@ -1647,6 +1648,7 @@ def _plain_time_run(
             return {
                 "data": [{"report.day": returned}],
                 "annotation": {"dimensions": {"report.day": {"type": "time"}}},
+                **(engine or {}),
             }
 
     monkeypatch.setattr(execution, "CubeClient", Client)
@@ -1655,6 +1657,38 @@ def _plain_time_run(
     )
     request = _request(query={"dimensions": ["report.day"], "limit": 5})
     return execution.run(service, _trusted_session(), request).data[0]["report.day"]
+
+
+@pytest.mark.parametrize(
+    ("zone", "returned"),
+    [
+        ("Asia/Shanghai", "2026-12-25T00:00:00.000"),
+        ("America/New_York", "2026-12-25T00:00:00.000"),
+        ("Asia/Shanghai", "2026-12-25T02:00:00.000"),
+    ],
+)
+def test_ClickHouse出的普通时间维度原样返回_不再撤时区(monkeypatch, zone, returned):
+
+    monkeypatch.setattr(execution.cluster, "instance_version", lambda s, url: "1.8.31")
+    clickhouse = {"dbType": "clickhouse", "external": False}
+    assert (
+        _plain_time_run(
+            monkeypatch, "http://x:4000", zone=zone, returned=returned, engine=clickhouse
+        )
+        == returned
+    )
+
+    for engine in ({"dbType": "postgres"}, {"dbType": "clickhouse", "external": True}):
+        assert (
+            _plain_time_run(
+                monkeypatch,
+                "http://x:4000",
+                zone="Asia/Shanghai",
+                returned="2026-12-25T08:00:00.000",
+                engine=engine,
+            )
+            == "2026-12-25T00:00:00.000"
+        )
 
 
 def test_时区修正按处理查询的实例版本生效(monkeypatch):

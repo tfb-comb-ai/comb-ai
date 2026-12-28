@@ -302,6 +302,16 @@ def test_columns_endpoint_masks_driver_errors(connection_api, monkeypatch, error
     def boom(*_a: object, **_k: object) -> None:
         raise raised
 
+    from types import SimpleNamespace
+
+    from modules.governance import space_connections
+
+    logs: list[dict] = []
+    monkeypatch.setattr(
+        space_connections,
+        "logger",
+        SimpleNamespace(warning=lambda event, **kw: logs.append({"event": event, **kw})),
+    )
     monkeypatch.setattr(warehouse, "table_columns", boom)
     r = client.get(
         f"/api/v1/spaces/{space}/connections/{reg}/tables/fact/columns",
@@ -313,3 +323,17 @@ def test_columns_endpoint_masks_driver_errors(connection_api, monkeypatch, error
     assert "21050" not in r.text
     if status == 502:
         assert r.json()["error"]["message"] == "读取数仓表结构失败，请联系连接维护者并提供请求编号"
+
+        [log] = logs
+        assert log["error_type"] == error and log["table"] == "fact"
+        assert "secret-host" in log["error"]
+
+
+def test_space_connections_的上游错误都经_upstream_记日志() -> None:
+
+    import inspect
+
+    from modules.governance import space_connections
+
+    source = inspect.getsource(space_connections)
+    assert source.count("UpstreamError(") == 1

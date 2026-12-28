@@ -4,13 +4,15 @@ import { useLocale } from "@/i18n/provider";
 
 import { useQuery } from "@tanstack/react-query";
 import { connect, WindowMessenger, type Connection } from "penpal";
-import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
+import { useKeptBusy } from "@/components/keep-alive";
 import { api } from "@/lib/api";
 import type { NativeQueryRequest, NativeQueryResult } from "@/lib/contracts.gen";
 import { perfHeaders } from "@/lib/perf/monitor-api";
 import {
   buildSrcdoc,
+  createQueryHold,
   createThrottle,
   DOWNLOADS_PER_MINUTE,
   isPickEndMessage,
@@ -97,6 +99,7 @@ type FrameMethods = {
 };
 
 const TEXT_LIMIT = 2000;
+type PageQuery = NonNullable<ReturnType<typeof parseQueryMessage>>;
 
 
 async function safely<T>(call: () => Promise<T> | T | undefined, fallback: T): Promise<T> {
@@ -207,6 +210,17 @@ export function DataAppViewer({
 
 
   const generation = useRef(0);
+
+  const [hold] = useState(() =>
+    createQueryHold<PageQuery>(({ id }) =>
+      frame.current?.contentWindow?.postMessage(
+        { type: "shuzi:result", id, error: translate("host:m_16bcfe196119") },
+        "*",
+      ),
+    ),
+  );
+  const inFlight = useRef(0);
+  useKeptBusy(() => inFlight.current > 0);
   useEffect(() => {
     pickingRef.current = picking;
     onPickedRef.current = onPicked;
@@ -285,7 +299,10 @@ export function DataAppViewer({
     const sendLocale = () =>
       frame.current?.contentWindow?.postMessage({ type: "shuzi:locale", locale: getLocale() }, "*");
     const unsubscribe = subscribeLocale(sendLocale);
-    const setBusy = (delta: 1 | -1) => onQueryBusyRef.current?.(delta);
+    const setBusy = (delta: 1 | -1) => {
+      inFlight.current += delta;
+      onQueryBusyRef.current?.(delta);
+    };
 
     const shots = new Map<string, (image: string | null) => void>();
     if (pickBridgeRef.current)
@@ -326,6 +343,7 @@ export function DataAppViewer({
       }
       if (event.data?.type === "shuzi:ready") {
         generation.current += 1;
+        hold.reset();
 
         if (frame.current) frame.current.dataset.generation = String(generation.current);
         shown.current = frame.current;
@@ -403,18 +421,21 @@ export function DataAppViewer({
         return answer({ result: { name } });
       }
       const message = parseQueryMessage(event.data);
-      if (!message) return;
+      if (message && !hold.take(message)) await answer([message]);
+    }
+
+    async function answer(messages: PageQuery[]) {
+      const request = messages[0].request;
       const reply = (body: object) =>
-        frame.current?.contentWindow?.postMessage(
-          { type: "shuzi:result", id: message.id, ...body },
-          "*",
+        messages.forEach(({ id }) =>
+          frame.current?.contentWindow?.postMessage({ type: "shuzi:result", id, ...body }, "*"),
         );
       const inThisPage = generation.current;
       const report = (body: { result?: NativeQueryResult; error?: string; gone?: boolean }) => {
         if (generation.current !== inThisPage) return;
 
-        for (const card of message.cards ?? [message.card])
-          onQueryRef.current?.({ request: message.request, card, ...body });
+        for (const card of new Set(messages.flatMap((m) => m.cards ?? [m.card])))
+          onQueryRef.current?.({ request, card, ...body });
       };
       if (!allow()) {
         const error = translate("host:m_16bcfe196119");
@@ -424,10 +445,10 @@ export function DataAppViewer({
       setBusy(1);
       try {
         const result = runQuery
-          ? await runQuery(message.request)
+          ? await runQuery(request)
           : await api.request<NativeQueryResult>("/query", {
               method: "POST",
-              body: message.request,
+              body: request,
 
               headers: perfHeaders("dataapp", reportId),
             });
@@ -518,15 +539,17 @@ export function DataAppViewer({
       window.removeEventListener("message", onMessage);
     }
     stopListening.current = stop;
+    hold.show().forEach((messages) => void answer(messages));
 
 
     return () => {
       shownInPage(false);
+      hold.hide();
       setTimeout(() => {
         if (!frame.current?.isConnected) stop();
       }, 0);
     };
-  }, [reportId, runQuery, canExport]);
+  }, [reportId, runQuery, canExport, hold]);
 
   const missing = canEdit
     ? missingStyle(

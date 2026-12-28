@@ -6,7 +6,7 @@ import {
   shareLinkUrl,
   withoutSpaceParam,
 } from "./space-link";
-import { planLinkSwitch } from "./space-switch";
+import { planLinkSwitch, planSpaceSwitch } from "./space-switch";
 import { HOME_PATH } from "./page-tabs";
 
 const spaces = [
@@ -96,8 +96,11 @@ describe("切到链接所在空间后落在哪", () => {
     { path: "/reports?file=old", label: "报表 · 旧的" },
   ];
 
-  it("页签仍按切换空间的规则退回列表页，再加上链接要打开的那个页签，并落在它上面", () => {
-    const plan = planLinkSwitch(tabs, "/reports?file=old", homeLabel, "/reports?file=f1");
+  it("在切换空间的那组页签上，再加上链接要打开的那个页签，并落在它上面", () => {
+    const plan = planLinkSwitch(
+      planSpaceSwitch(tabs, "/reports?file=old", homeLabel),
+      "/reports?file=f1",
+    );
     expect(plan.target).toBe("/reports?file=f1");
     expect(plan.tabs.map((t) => t.path)).toEqual([
       HOME_PATH,
@@ -108,9 +111,7 @@ describe("切到链接所在空间后落在哪", () => {
 
   it("目标已经在页签里就不重复加", () => {
     const plan = planLinkSwitch(
-      [...tabs, { path: "/reports?file=f1", label: "x" }],
-      "/",
-      homeLabel,
+      { tabs: [...tabs, { path: "/reports/library?file=f1", label: "x" }], target: "/" },
       "/reports?file=f1",
     );
     expect(plan.tabs.filter((t) => t.path === "/reports/library?file=f1")).toHaveLength(1);

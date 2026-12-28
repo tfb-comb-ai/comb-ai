@@ -2,11 +2,15 @@ import {
   HOME_PATH,
   canonicalTabPath,
   labelFor,
+  loadTabs,
+  loadWorkspacePath,
   openTab,
   saveTabs,
+  tabIdentity,
   type PageTab,
 } from "@/lib/page-tabs";
-import { SPACE_STORAGE_KEY } from "@/lib/space-selection";
+import { isSettingsPath } from "@/lib/settings-route";
+import { chooseSpace } from "@/lib/space-selection";
 
 
 
@@ -26,7 +30,10 @@ export function spaceNeutralPath(path: string): string {
   const canonical = canonicalTabPath(path);
   const [pathname, query = ""] = canonical.split("?");
   const params = new URLSearchParams(query);
+  if (isSettingsPath(pathname)) return canonical;
   switch (pathname) {
+    case "/docs":
+    case "/ai/share":
     case "/reports":
     case "/reports/view":
 
@@ -38,6 +45,8 @@ export function spaceNeutralPath(path: string): string {
       const kind = params.get("kind");
       return kind ? `/data-factory?kind=${encodeURIComponent(kind)}` : "/data-factory";
     }
+    case "/metrics/view":
+      return "/metrics";
     case "/workflows/edit":
       return "/workflows";
     case "/admin/collections/edit":
@@ -49,7 +58,7 @@ export function spaceNeutralPath(path: string): string {
     case "/explore":
       return "/explore";
     default:
-      return canonical;
+      return pathname;
   }
 }
 
@@ -79,13 +88,31 @@ export function planSpaceSwitch(
 
 
 
-export function planLinkSwitch(
+export function planScopeSwitch(
+  scope: string,
   tabs: PageTab[],
   activePath: string,
   homeLabel: string,
-  linkPath: string,
 ): SpaceSwitchPlan {
-  const plan = planSpaceSwitch(tabs, activePath, homeLabel);
+  const last = loadWorkspacePath(scope);
+  const active = tabIdentity(activePath);
+  if (last === null)
+    return planSpaceSwitch(
+      tabs.filter((tab) => tabIdentity(tab.path) === active),
+      activePath,
+      homeLabel,
+    );
+  return {
+    tabs: loadTabs(homeLabel, scope),
+    target: isSettingsPath(activePath.split("?")[0]) ? activePath : last,
+  };
+}
+
+
+
+
+
+export function planLinkSwitch(plan: SpaceSwitchPlan, linkPath: string): SpaceSwitchPlan {
   const [pathname, search = ""] = linkPath.split("?");
   return {
     tabs: openTab(plan.tabs, { path: linkPath, label: labelFor(pathname, search) }),
@@ -94,12 +121,8 @@ export function planLinkSwitch(
 }
 
 
-export function performSpaceSwitch(spaceId: string, plan: SpaceSwitchPlan): void {
-  saveTabs(plan.tabs);
-  try {
-    localStorage.setItem(SPACE_STORAGE_KEY, spaceId);
-  } catch {
-
-  }
+export function performSpaceSwitch(spaceId: string, scope: string, plan: SpaceSwitchPlan): void {
+  saveTabs(plan.tabs, scope);
+  chooseSpace(spaceId);
   window.location.assign(plan.target);
 }

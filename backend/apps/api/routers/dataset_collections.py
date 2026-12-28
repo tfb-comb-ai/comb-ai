@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from contextlib import suppress
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
@@ -36,6 +37,7 @@ from contracts.dataset_collection import (
     CollectionTableCandidate,
     DatasetCollectionDraft,
     DatasetCollectionRecord,
+    DatasetTableEntry,
 )
 from contracts.errors import AppError, ConflictError, ErrorCode, not_found
 from contracts.task import DataFreshness
@@ -53,7 +55,7 @@ from modules.data_platform import (
     collections,
     repository,
 )
-from modules.data_platform.collection_revisions import resolve_entry
+from modules.data_platform.collection_revisions import calculation, resolve_entry
 from modules.data_platform.preparation_sql import authorized_paths, input_entries
 from modules.data_platform.preview_store import (
     MAX_PAGE_SIZE,
@@ -105,6 +107,51 @@ def binding_candidates(
     }
 
     settled: set[tuple[str, str]] = set()
+
+    sources: dict[str, DatasetSpec | str] = {}
+
+    def usable(source: str) -> DatasetSpec | str:
+
+        if source not in sources:
+            try:
+                asset = repository.get_dataset(session, source)
+                check_dataset_space_access(session, admin, asset.space_id)
+                require_resource(session, admin, "table", source, "use")
+                sources[source] = asset
+            except AppError as exc:
+                sources[source] = str(exc)
+        return sources[source]
+
+    references: dict[str, tuple[str, str] | str] = {}
+    published: dict[tuple[str, str], bool] = {}
+
+    def resolve(
+        collection_id: str, revision: int, entry: DatasetTableEntry
+    ) -> tuple[DatasetTableEntry, str, str] | str:
+
+        key = (
+            json.dumps(
+                [collection_id, calculation(entry), entry.availability, entry.unavailable_reason],
+                sort_keys=True,
+            )
+            if entry.storage_mode != "materialized"
+            else None
+        )
+        if key is not None and key in references:
+            found = references[key]
+            return found if isinstance(found, str) else (entry, *found)
+        try:
+            prepared, source, version = resolve_entry(
+                session, collection_id, revision, entry.id, reachable=reachable
+            )
+        except AppError as exc:
+            if key is not None:
+                references[key] = str(exc)
+            return str(exc)
+        if key is not None:
+            references[key] = (source, version)
+        return prepared, source, version
+
     revisions = session.scalars(
         select(CollectionRevision)
         .where(CollectionRevision.collection_id.in_(list(collections)))
@@ -156,12 +203,17 @@ def binding_candidates(
                 result.append(candidate)
                 continue
             try:
-                prepared, source, version = resolve_entry(
-                    session, collection.id, revision.revision, entry.id, reachable=reachable
-                )
-                asset = repository.get_dataset(session, source)
-                check_dataset_space_access(session, admin, asset.space_id)
-                require_resource(session, admin, "table", source, "use")
+                resolved = resolve(collection.id, revision.revision, entry)
+                if isinstance(resolved, str):
+                    candidate.reason = resolved
+                    result.append(candidate)
+                    continue
+                prepared, source, version = resolved
+                asset = usable(source)
+                if isinstance(asset, str):
+                    candidate.reason = asset
+                    result.append(candidate)
+                    continue
                 candidate.dataset = asset.model_copy(
                     update={
                         "name": entry.name,
@@ -173,7 +225,11 @@ def binding_candidates(
                 candidate.version = version
                 candidate.columns = candidate.dataset.columns
                 candidate.grain = list(candidate.dataset.primary_key)
-                if session.get(CubeSnapshotPublication, (source, version)) is None:
+                if (source, version) not in published:
+                    published[source, version] = (
+                        session.get(CubeSnapshotPublication, (source, version)) is not None
+                    )
+                if not published[source, version]:
                     candidate.reason = "数据已准备，等待查询副本发布"
                 else:
                     candidate.available = True

@@ -20,7 +20,7 @@ import { useSpace } from "@/components/space-provider";
 import { spaceListKey, useSpaceIdentity } from "@/lib/space-hooks";
 import { spaceQueryKey } from "@/lib/space-selection";
 import type { SpaceSummary } from "@/lib/contracts.gen";
-import { performSpaceSwitch, planLinkSwitch, planSpaceSwitch } from "@/lib/space-switch";
+import { performSpaceSwitch, planLinkSwitch, planScopeSwitch } from "@/lib/space-switch";
 import { confirmDialog } from "@/lib/confirm";
 import { dropTabState, keepOnlyTabs, readTabState } from "@/lib/tab-state";
 import { isSettingsPath, settingsHref, workspacePathFor } from "@/lib/settings-route";
@@ -33,11 +33,15 @@ import {
   closeTab,
   closeTabsToTheLeft,
   closeTabsToTheRight,
+  forgetTabs,
   labelFor,
   loadTabs,
+  loadWorkspacePath,
   openTab,
   reorderTabs,
   saveTabs,
+  saveWorkspacePath,
+  tabScope,
   type PageTab,
 } from "@/lib/page-tabs";
 
@@ -126,6 +130,9 @@ function unlessUnsaved(
   });
 }
 
+
+let contentScope: string | null = null;
+
 function PageTabsProviderInner({ children }: { children: React.ReactNode }) {
   const { locale: uiLocale } = useLocale();
 
@@ -144,29 +151,30 @@ function PageTabsProviderInner({ children }: { children: React.ReactNode }) {
 
 
 
-  const [stored] = useState(() => (typeof window === "undefined" ? null : loadTabs(homeLabel)));
+  const scope = tabScope(tenant, actor, current?.id);
+  const scopeRef = useRef(scope);
+  const persist = useCallback((next: PageTab[]) => saveTabs(next, scopeRef.current), []);
+  const [stored] = useState(() => {
+    if (typeof window === "undefined") return null;
+    if (contentScope !== null && contentScope !== scope) {
+
+      keepOnlyTabs([]);
+      keepOnlyKept([]);
+    }
+    contentScope = scope;
+    return loadTabs(homeLabel, scope);
+  });
 
 
   useEffect(() => {
     setTabs((previous) => {
       const next = previous
         .filter((tab) => tab.path !== HOME_PATH)
-        .reduce(openTab, stored ?? loadTabs(homeLabel));
-      saveTabs(next);
+        .reduce(openTab, stored ?? loadTabs(homeLabel, scope));
+      persist(next);
       return next;
     });
-    try {
-      const saved = sessionStorage.getItem("shuzi.workspace-path");
-      if (
-        saved &&
-        saved.startsWith("/") &&
-        !saved.startsWith("//") &&
-        !isSettingsPath(saved.split("?")[0])
-      )
-        setWorkspacePath(saved);
-    } catch {
-
-    }
+    setWorkspacePath((previous) => loadWorkspacePath(scope) ?? previous);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -183,19 +191,15 @@ function PageTabsProviderInner({ children }: { children: React.ReactNode }) {
     setTabs((previous) => {
       const existing = previous.find((t) => tabIdentity(t.path) === tabIdentity(tab.path));
       const next = openTab(previous, existing ? { ...existing, path: fullPath } : tab);
-      if (next !== previous) saveTabs(next);
+      if (next !== previous) persist(next);
       return next;
     });
-  }, [fullPath, pathname, search]);
+  }, [fullPath, pathname, search, persist]);
 
   useEffect(() => {
     if (isSettingsPath(pathname)) return;
     setWorkspacePath((previous) => workspacePathFor(fullPath, previous));
-    try {
-      sessionStorage.setItem("shuzi.workspace-path", fullPath);
-    } catch {
-
-    }
+    saveWorkspacePath(fullPath, scopeRef.current);
   }, [fullPath, pathname]);
   const returnToWorkspace = useCallback(
     () => router.push(workspacePath, { scroll: false }),
@@ -227,7 +231,7 @@ function PageTabsProviderInner({ children }: { children: React.ReactNode }) {
 
         dropTabState(tabIdentity(path));
         dropKept(tabIdentity(path));
-        saveTabs(next);
+        persist(next);
         setTabs(next);
         if (path === fullPath) {
 
@@ -237,7 +241,7 @@ function PageTabsProviderInner({ children }: { children: React.ReactNode }) {
         }
       });
     },
-    [tabs, fullPath, router],
+    [tabs, fullPath, router, persist],
   );
 
 
@@ -252,13 +256,13 @@ function PageTabsProviderInner({ children }: { children: React.ReactNode }) {
         () => {
           keepOnlyTabs(next.map((t) => tabIdentity(t.path)));
           keepOnlyKept(next.map((t) => tabIdentity(t.path)));
-          saveTabs(next);
+          persist(next);
           setTabs(next);
           if (!next.some((t) => t.path === fullPath)) router.push(anchorPath);
         },
       );
     },
-    [tabs, fullPath, router],
+    [tabs, fullPath, router, persist],
   );
 
   const closeOthers = useCallback(
@@ -281,10 +285,10 @@ function PageTabsProviderInner({ children }: { children: React.ReactNode }) {
     (fromPath: string, toPath: string) => {
       const next = reorderTabs(tabs, fromPath, toPath);
       if (next === tabs) return;
-      saveTabs(next);
+      persist(next);
       setTabs(next);
     },
-    [tabs],
+    [tabs, persist],
   );
 
   const [refreshToken, setRefreshToken] = useState(0);
@@ -303,6 +307,41 @@ function PageTabsProviderInner({ children }: { children: React.ReactNode }) {
     [client, fullPath],
   );
 
+
+
+
+  useEffect(() => {
+    if (scopeRef.current === scope) return;
+    const owner = tabScope(tenant, actor);
+    const newOwner = !scopeRef.current.startsWith(owner);
+    scopeRef.current = scope;
+    contentScope = scope;
+    const here = tabIdentity(fullPath);
+    const editing = readTabState(here, "page.unsaved") === true;
+    keepOnlyTabs(editing ? [here] : []);
+    keepOnlyKept(editing ? [here] : []);
+    if (newOwner) {
+
+      client.removeQueries({ type: "inactive" });
+      if (!editing)
+        void client.resetQueries({
+          predicate: ({ queryKey: [name] }) => name !== "whoami" && name !== "spaces",
+        });
+    }
+    const next = openTab(loadTabs(homeLabel, scope), {
+      path: fullPath,
+      label: labelFor(pathname, search),
+      titleKind: "default",
+    });
+    persist(next);
+    setTabs(next);
+    if (isSettingsPath(pathname)) setWorkspacePath(loadWorkspacePath(scope) ?? HOME_PATH);
+    else saveWorkspacePath(fullPath, scope);
+    if (!editing) setRefreshToken((n) => n + 1);
+
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope]);
+
   const switchSpace = useCallback(
     (spaceId: string, linkPath?: string) => {
       if (spaceId === current?.id) return;
@@ -310,17 +349,16 @@ function PageTabsProviderInner({ children }: { children: React.ReactNode }) {
         tabs.map((tab) => tab.path),
         () => {
           switching.current = true;
-          performSpaceSwitch(
-            spaceId,
-            linkPath
-              ? planLinkSwitch(tabs, fullPath, homeLabel, linkPath)
-              : planSpaceSwitch(tabs, fullPath, homeLabel),
-          );
+
+          if (pathname === HOME_PATH && search) saveWorkspacePath(`/?${search}`, scopeRef.current);
+          const target = tabScope(tenant, actor, spaceId);
+          const plan = planScopeSwitch(target, tabs, fullPath, homeLabel);
+          performSpaceSwitch(spaceId, target, linkPath ? planLinkSwitch(plan, linkPath) : plan);
         },
         translate("host:m_fdc3bf0db6c9"),
       );
     },
-    [current?.id, tabs, fullPath, homeLabel],
+    [current?.id, tabs, fullPath, homeLabel, pathname, search, tenant, actor],
   );
 
   const deleteSpace = useCallback(
@@ -345,21 +383,19 @@ function PageTabsProviderInner({ children }: { children: React.ReactNode }) {
       )
         return false;
 
-
-      const plan = planSpaceSwitch(tabs, workspacePath, homeLabel);
       const overview = settingsHref({ scope: "spaces", section: "overview", targetSpace: null });
       await deleteRequest();
 
       if (deletingCurrent && fallback) {
         switching.current = true;
-        setWorkspacePath(plan.target);
-        try {
-          sessionStorage.setItem("shuzi.workspace-path", plan.target);
-        } catch {
+        const target = tabScope(tenant, actor, fallback.id);
+        const plan = planScopeSwitch(target, tabs, workspacePath, homeLabel);
+        saveWorkspacePath(plan.target, target);
 
-        }
-        performSpaceSwitch(fallback.id, { ...plan, target: overview });
+        forgetTabs(tabScope(tenant, actor, spaceId));
+        performSpaceSwitch(fallback.id, target, { ...plan, target: overview });
       } else {
+        forgetTabs(tabScope(tenant, actor, spaceId));
 
         client.removeQueries({ queryKey: spaceQueryKey(tenant, actor, spaceId) });
 
@@ -391,20 +427,23 @@ function PageTabsProviderInner({ children }: { children: React.ReactNode }) {
     (label: string, icon?: PageTabIcon) => {
       setTabs((previous) => {
         const next = openTab(previous, { path: fullPath, label, icon, titleKind: "custom" });
-        if (next !== previous) saveTabs(next);
+        if (next !== previous) persist(next);
         return next;
       });
     },
-    [fullPath],
+    [fullPath, persist],
   );
 
-  const setTabTitle = useCallback((path: string, label: string, icon?: PageTabIcon) => {
-    setTabs((previous) => {
-      const next = openTab(previous, { path, label, icon, titleKind: "custom" });
-      if (next !== previous) saveTabs(next);
-      return next;
-    });
-  }, []);
+  const setTabTitle = useCallback(
+    (path: string, label: string, icon?: PageTabIcon) => {
+      setTabs((previous) => {
+        const next = openTab(previous, { path, label, icon, titleKind: "custom" });
+        if (next !== previous) persist(next);
+        return next;
+      });
+    },
+    [persist],
+  );
 
   const value = useMemo(
     () => ({

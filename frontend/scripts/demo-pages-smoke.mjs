@@ -31,7 +31,10 @@ async function api(path) {
 
 async function useSpace(id) {
   await page.goto(base + "/reports");
-  await page.evaluate((id) => localStorage.setItem("shuzi.space", id), id);
+  await page.evaluate(
+    (id) => [localStorage, sessionStorage].forEach((s) => s.setItem("shuzi.space", id)),
+    id,
+  );
   await page.goto(base + "/reports");
 }
 

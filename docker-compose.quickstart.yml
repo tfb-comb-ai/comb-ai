@@ -1,7 +1,11 @@
 # 一键体验（Quickstart）：一条命令在本机起完整的一套，带演示数据，免登录。
 #
-#   docker compose -f docker-compose.quickstart.yml up -d --build
+#   docker compose -f docker-compose.quickstart.yml up -d
 #   然后打开 http://localhost:8080
+#
+# 直接拉发布好的镜像（GHCR，amd64 和 arm64 都有，Apple 芯片的 Mac 拿到的是原生镜像），不用本地构建。
+# 版本钉在下面的 COMB_VERSION 默认值上，跟着仓库的版本走，不用 latest。
+# 想从源码构建：再叠一个 docker-compose.quickstart.build.yml（见那个文件的开头）。
 #
 # 只给本机试用：
 #   - 免登录（DEV_SKIP_AUTH=true），打开页面就是管理员；所有端口只绑 127.0.0.1。
@@ -11,28 +15,23 @@
 # 正式部署用 docker-compose.prod.yml + production.env.example。
 #
 # 和根 docker-compose.yml 的区别：不需要 backend/.env；多一个 migrate 一次性任务先建表；
-# 不起 Office 执行器（craft-exec），助手里改 Office 文件的卡片会写明“执行器不可用”，别的不受影响。
+# 不起 Office 执行器（craft-exec），助手里改 Office 文件的卡片会写明“执行器不可用”，别的不受影响；
+# Cube 用官方不带 JDK 的多架构镜像，Hive / Spark 实时直查用不了（见下面 x-cube-image）。
 #
 # 停止：docker compose -f docker-compose.quickstart.yml down
 # 连数据一起删：docker compose -f docker-compose.quickstart.yml down -v
 
 name: comb-ai-quickstart
 
-# 构建参数：默认走官方源；国内网络可在命令前设 PIP_INDEX_URL / NPM_REGISTRY / *_IMAGE 换镜像站（见 docs/deployment.md）。
-# 体验用的镜像跳过“升级系统包”那一层（APT_MIRROR / APK_MIRROR=none），构建更快、少一处联网失败；正式部署别跳。
-x-build-args: &build-args
-  PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim}
-  PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
-  APT_MIRROR: ${APT_MIRROR:-none}
-
+# 镜像地址：COMB_IMAGE_PREFIX 换镜像站或自己的仓库，COMB_VERSION 换版本（发布新版时改这里的默认值，发布流程核对）
 x-backend-image: &backend-image
-  image: comb-ai-backend:quickstart
-  build:
-    context: ./backend
-    args: *build-args
+  image: ${COMB_IMAGE_PREFIX:-ghcr.io/tfb-comb-ai/comb-ai}-backend:${COMB_VERSION:-v0.1.1}
 
+# 官方不带 JDK 的镜像：amd64 和 arm64 都有。带 JDK 的那个只有 amd64，只有 Hive / Spark 实时直查要它
+# （没有 Java 时 cube.js 会说怎么换）。在 x86 机器上要用就换成：
+#   CUBE_IMAGE=cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380
 x-cube-image: &cube-image
-  image: ${CUBE_IMAGE:-cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380}
+  image: ${CUBE_IMAGE:-cubejs/cube:v1.8.31@sha256:62b3596bb6405b4663d18ca3215a2970b7fb0959f565f57078d8bd4a707c6f65}
 
 x-backend-env: &backend-env
   DATABASE_URL: postgresql+psycopg://shuzi:${POSTGRES_PASSWORD:-shuzi}@postgres:5432/shuzi
@@ -168,10 +167,7 @@ services:
 
   # AI 助手：大模型在页面上配置（设置 → AI 服务商），没配之前助手不能回答，别的功能照常
   assistant:
-    image: comb-ai-assistant:quickstart
-    build:
-      context: ./assistant
-      args: *build-args
+    image: ${COMB_IMAGE_PREFIX:-ghcr.io/tfb-comb-ai/comb-ai}-assistant:${COMB_VERSION:-v0.1.1}
     environment:
       ASSISTANT_PLATFORM_URL: http://api:8000
       ASSISTANT_DATABASE_URL: postgresql+psycopg://shuzi:${POSTGRES_PASSWORD:-shuzi}@postgres:5432/shuzi
@@ -184,16 +180,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: comb-ai-web:quickstart
-    build:
-      context: ./frontend
-      args:
-        NODE_IMAGE: ${NODE_IMAGE:-node:22-alpine}
-        NGINX_IMAGE: ${NGINX_IMAGE:-nginx:1.30-alpine}
-        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
-        APK_MIRROR: ${APK_MIRROR:-none}
-        # 下载 Craft 网页包要连 GitHub；连不上时设成国内代理前缀（如 https://ghfast.top/），照样核对 sha256
-        CRAFT_GITHUB_PROXY: ${CRAFT_GITHUB_PROXY:-}
+    image: ${COMB_IMAGE_PREFIX:-ghcr.io/tfb-comb-ai/comb-ai}-web:${COMB_VERSION:-v0.1.1}
     ports:
       - "${COMB_BIND:-127.0.0.1}:${COMB_PORT:-8080}:80"
     depends_on:
@@ -215,6 +202,9 @@ services:
 
   cube:
     <<: *cube-image
+    # 不带 JDK 的官方镜像默认以 root 跑、带 JDK 的以 1001 跑：统一成 1001，换 CUBE_IMAGE 前后共享卷里的文件归属一致，
+    # 也不让 Cube 以 root 跑。cube-runtime-init 每次启动会把运行目录交给 1001，从以 root 跑过的旧卷升级同样能起
+    user: "1001:1001"
     entrypoint: ["sh", "/shuzi-runtime/start.sh", "cube", "--", "docker-entrypoint.sh"]
     command: ["cubejs", "server"]
     environment:
@@ -255,6 +245,7 @@ services:
 
   cube-refresh-worker:
     <<: *cube-image
+    user: "1001:1001"
     entrypoint: ["sh", "/shuzi-runtime/start.sh", "cube-refresh-worker", "--", "docker-entrypoint.sh"]
     command: ["cubejs", "server"]
     environment:
@@ -266,7 +257,6 @@ services:
     restart: unless-stopped
 
   cubestore:
-    platform: linux/amd64
     image: ${CUBESTORE_IMAGE:-cubejs/cubestore:v1.8.31@sha256:50e91dc9fb75178424a0d116d47a40143d49bcf5ce1c10bc087389ec805a049e}
     entrypoint: ["sh", "/shuzi-runtime/start.sh", "cubestore", "--"]
     command: ["./cubestored"]
@@ -286,6 +276,7 @@ services:
   # 配置代理：页面上改语义服务器参数、重启 Cube、看运行状态靠它
   cube-agent:
     <<: *cube-image
+    user: "1001:1001"
     entrypoint: ["node", "/shuzi-runtime/agent.mjs"]
     environment:
       SHUZI_AGENT_SECRET: ""

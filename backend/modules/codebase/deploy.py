@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Literal
 
 import structlog
@@ -65,6 +66,7 @@ from db.models import (
     CollectionJob,
     CollectionRevision,
     CollectionSnapshot,
+    CubeModelArtifact,
     CubeSnapshotPublication,
     DataConnection,
     DatasetCollection,
@@ -280,8 +282,16 @@ def failures_of(state: dict[str, Any] | None) -> list[CodeFailureIssue]:
     return out
 
 
-def _environment_out(session: Session, env: CodeEnvironment, who: Viewer) -> CodeEnvironmentOut:
+def _environment_out(
+    session: Session, env: CodeEnvironment, who: Viewer, manage: bool = False
+) -> CodeEnvironmentOut:
+
     last = session.get(CodeDeployment, env.deployment_id) if env.deployment_id else None
+    following = (
+        sorted(code for kind, code in _inherited(last.state) if kind == "model")
+        if manage and last is not None and env.name != PRODUCTION
+        else None
+    )
     active = session.scalar(
         select(CodeDeployment).where(
             CodeDeployment.environment_id == env.id, CodeDeployment.status.in_(ACTIVE)
@@ -308,13 +318,62 @@ def _environment_out(session: Session, env: CodeEnvironment, who: Viewer) -> Cod
         pending=_summary(pending, who) if pending else None,
         revision=env.revision,
         inherit=env.inherit,
+        row_policy_production=following,
+        row_policy_ineffective=(
+            _ineffective(session, env, last.state) if following is not None and last else None
+        ),
     )
+
+
+def _ineffective(session: Session, env: CodeEnvironment, state: dict[str, Any]) -> list[str]:
+
+    table = _instance_table(state)
+    models = {
+        code: table[("model", code)]
+        for kind, code in _inherited(state)
+        if kind == "model" and ("model", code) in table
+    }
+    if not models:
+        return []
+
+    with every_environment(session):
+        published = {
+            model_id: (row_policy, bool(view_access))
+            for model_id, row_policy, view_access in session.execute(
+                select(
+                    SemanticModel.id,
+                    CubeModelArtifact.definition["row_policy"],
+                    CubeModelArtifact.definition.has_key("view_access"),
+                )
+                .join(
+                    CubeModelArtifact, CubeModelArtifact.id == SemanticModel.published_artifact_id
+                )
+                .where(SemanticModel.id.in_(list(models.values())))
+            ).tuples()
+        }
+
+    return sorted(
+        code
+        for code, model_id in models.items()
+        if code in env.row_policies and _effect(env.row_policies[code]) != published.get(model_id)
+    )
+
+
+def _effect(raw: object) -> tuple[object, bool] | None:
+
+    try:
+        choice = RowPolicyChoice.model_validate(raw)
+    except (ValueError, TypeError):
+        return None
+    draft = SimpleNamespace(row_policy=choice)
+    return models.semantic_extras(draft).get("row_policy"), choice.view_access  # type: ignore[arg-type]
 
 
 def environments(session: Session, principal: Principal, space_id: str) -> list[CodeEnvironmentOut]:
 
-    _space, repo, _level = service._access(session, principal, space_id, "view")
+    space, repo, level = service._access(session, principal, space_id, "view")
     production = ensure_environment(session, repo)
+    manage = can_bind_row_policies(session, principal, space, level)
     named = session.scalars(
         select(CodeEnvironment)
         .where(
@@ -325,7 +384,7 @@ def environments(session: Session, principal: Principal, space_id: str) -> list[
         .order_by(CodeEnvironment.name)
     )
     who = viewer(session, principal, space_id)
-    return [_environment_out(session, env, who) for env in (production, *named)]
+    return [_environment_out(session, env, who, manage) for env in (production, *named)]
 
 
 def create_environment(
@@ -486,7 +545,8 @@ def save_environment(
         },
     )
     session.flush()
-    return _environment_out(session, env, viewer(session, principal, space_id))
+
+    return _environment_out(session, env, viewer(session, principal, space_id), True)
 
 
 def _refresh_cron(session: Session, env: CodeEnvironment) -> str | None:
@@ -697,7 +757,7 @@ def save_row_policies(
     )
     session.flush()
     return CodeRowPolicySaved(
-        **_environment_out(session, env, viewer(session, principal, space_id)).model_dump(),
+        **_environment_out(session, env, viewer(session, principal, space_id), True).model_dump(),
         deployment_id=queued.id if queued else None,
         deploy_skipped=skipped,
     )
@@ -1346,6 +1406,14 @@ def _compile(
     resources, issues = _discover(env, files)
     found_issues = failures.file_issues(resources, issues)
     row.state = {**row.state, **_instances(session, repo, env, resources, files)}
+    if env.name != PRODUCTION:
+        ignored = _ineffective(session, env, row.state)
+        if ignored:
+            _log(
+                row,
+                "这些模型继承生产，按生产的数据权限执行，本环境给它们选的不会生效"
+                "（先改模型、让它在本环境有自己的实例才会按本环境走）：" + "、".join(ignored),
+            )
     table, inherited = _instance_table(row.state), _inherited(row.state)
     ctx = _context(session, env, space.id, resources, row.state)
     ctx.script = script_codec.lookup(resources, files)

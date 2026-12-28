@@ -8,13 +8,17 @@ import {
   closeTabsToTheLeft,
   canonicalTabPath,
   closeTabsToTheRight,
+  forgetTabs,
   labelFor,
   loadTabs,
+  loadWorkspacePath,
   openTab,
   reorderTabs,
   saveTabs,
+  saveWorkspacePath,
   tabIdentity,
   tabKeyFor,
+  tabScope,
   type PageTab,
 } from "./page-tabs";
 
@@ -181,12 +185,15 @@ describe("loadTabs / saveTabs", () => {
   });
 
   it("合并旧报表入口且保留文件与发布参数", () => {
-    saveTabs([
-      { path: "/graphic-walker", label: "报表开发" },
-      { path: "/perspective", label: "表格开发" },
-      { path: "/perspective?file=saved&published=1", label: "旧文件" },
-    ]);
-    expect(loadTabs("取数")).toEqual([
+    saveTabs(
+      [
+        { path: "/graphic-walker", label: "报表开发" },
+        { path: "/perspective", label: "表格开发" },
+        { path: "/perspective?file=saved&published=1", label: "旧文件" },
+      ],
+      "t/u/a",
+    );
+    expect(loadTabs("取数", "t/u/a")).toEqual([
       { path: HOME_PATH, label: "取数" },
       { path: "/reports/library", label: "报表&图表开发" },
       { path: "/reports/library?file=saved&published=1", label: "报表&图表开发" },
@@ -194,14 +201,17 @@ describe("loadTabs / saveTabs", () => {
   });
 
   it("恢复旧会话时合并目录页签，保留文件图标", () => {
-    saveTabs([
-      { path: "/reports", label: "目录" },
-      { path: "/reports?folder=a", label: "文件夹 A", icon: "folder" },
-      { path: "/reports?file=x", label: "文件 X", icon: "graphic" },
-      { path: "/reports?inbox=1", label: "共享给我", icon: "folder" },
-    ]);
+    saveTabs(
+      [
+        { path: "/reports", label: "目录" },
+        { path: "/reports?folder=a", label: "文件夹 A", icon: "folder" },
+        { path: "/reports?file=x", label: "文件 X", icon: "graphic" },
+        { path: "/reports?inbox=1", label: "共享给我", icon: "folder" },
+      ],
+      "t/u/a",
+    );
 
-    expect(loadTabs("取数")).toEqual([
+    expect(loadTabs("取数", "t/u/a")).toEqual([
       { path: HOME_PATH, label: "取数" },
       { path: "/reports", label: "目录" },
       { path: "/reports/library?inbox=1", label: "共享给我", icon: "folder" },
@@ -210,12 +220,12 @@ describe("loadTabs / saveTabs", () => {
   });
 
   it("存储是空的，回退到只有首页", () => {
-    expect(loadTabs("取数")).toEqual([{ path: HOME_PATH, label: "取数" }]);
+    expect(loadTabs("取数", "t/u/a")).toEqual([{ path: HOME_PATH, label: "取数" }]);
   });
 
   it("存储里坏了个格式，回退到只有首页，不炸整个页签栏", () => {
-    sessionStorage.setItem("shuzi.page-tabs", "not json");
-    expect(loadTabs("取数")).toEqual([{ path: HOME_PATH, label: "取数" }]);
+    sessionStorage.setItem("shuzi.page-tabs:t/u/a", "not json");
+    expect(loadTabs("取数", "t/u/a")).toEqual([{ path: HOME_PATH, label: "取数" }]);
   });
 
   it("保存之后能读回来，首页总在第一位", () => {
@@ -223,8 +233,38 @@ describe("loadTabs / saveTabs", () => {
       { path: HOME_PATH, label: "取数" },
       { path: "/metrics", label: "指标" },
     ];
-    saveTabs(tabs);
-    expect(loadTabs("取数")).toEqual(tabs);
+    saveTabs(tabs, "t/u/a");
+    expect(loadTabs("取数", "t/u/a")).toEqual(tabs);
+  });
+
+  it("每个人在每个空间各有一组，互不影响；删掉一组不动别的", () => {
+    const [a, b, bob] = [
+      tabScope("t", "user:u", "a"),
+      tabScope("t", "user:u", "b"),
+      tabScope("t", "user:bob", "a"),
+    ];
+    const tabs = [
+      { path: HOME_PATH, label: "取数" },
+      { path: "/reports/library?file=x", label: "只在 A" },
+    ];
+    saveTabs(tabs, a);
+    saveWorkspacePath("/reports/library?file=x", a);
+    for (const other of [b, bob]) {
+      expect(loadTabs("取数", other)).toEqual([tabs[0]]);
+      expect(loadWorkspacePath(other)).toBeNull();
+    }
+    saveWorkspacePath("/sql", b);
+    forgetTabs(b);
+    expect(loadWorkspacePath(b)).toBeNull();
+    expect(loadTabs("取数", a)).toEqual(tabs);
+    expect(loadWorkspacePath(a)).toBe("/reports/library?file=x");
+  });
+
+  it("存着的地址不是站内业务地址就当没有", () => {
+    for (const bad of ["//evil.example", "https://evil.example", "/settings?scope=spaces"]) {
+      saveWorkspacePath(bad, "t/u/a");
+      expect(loadWorkspacePath("t/u/a")).toBeNull();
+    }
   });
 
   it("浏览器会话恢复时保留超过十个已打开页面", () => {
@@ -232,8 +272,8 @@ describe("loadTabs / saveTabs", () => {
       path: `/page-${index}`,
       label: `页面 ${index}`,
     }));
-    saveTabs(tabs);
-    expect(loadTabs("工作台")).toHaveLength(16);
+    saveTabs(tabs, "t/u/a");
+    expect(loadTabs("工作台", "t/u/a")).toHaveLength(16);
   });
 });
 

@@ -173,3 +173,62 @@ def test_disabled_setter_scheduled_refresh_reads_only_its_own_space(session):
     )
     assert reachable_for_job(session, job) == {own.id}
     assert other.id not in reachable_for_job(session, job)
+
+
+def test_scheduled_refresh_in_another_tenant_reaches_its_space_without_leaking_tenant(session):
+
+    from db.models import DatasetCollection
+
+    tenant = "t_reach_" + uuid4().hex[:8]
+    session.info["tenant_id"] = tenant
+    outsider = AppUser(code=f"reach-out-{uuid4().hex[:10]}", tenant_id=tenant, role="viewer")
+    session.add(outsider)
+    session.flush()
+    own = Space(id=str(uuid4()), tenant_id=tenant, kind="team", name="别的租户", owner_id="x")
+    session.add(own)
+    session.flush()
+    collection = DatasetCollection(
+        id="reach_dc_" + uuid4().hex[:12], tenant_id=tenant, space_id=own.id, draft={"name": "定时"}
+    )
+    session.add(collection)
+    session.flush()
+    session.info.pop("tenant_id")
+    session.expunge_all()
+    job = CollectionJob(
+        collection_id=collection.id,
+        kind="refresh",
+        tenant_id=tenant,
+        actor_id=outsider.id,
+        trigger="schedule",
+    )
+    assert "tenant_id" not in session.info
+    assert own.id in reachable_for_job(session, job)
+    assert "tenant_id" not in session.info
+
+
+def test_reading_the_scheduled_dataset_restores_the_tenant_even_when_it_raises(
+    session, monkeypatch
+):
+
+    job = CollectionJob(
+        collection_id="reach_dc_x",
+        kind="refresh",
+        tenant_id="t_reach_raise",
+        actor_id="nobody",
+        trigger="schedule",
+    )
+
+    def boom(*_a, **_k):
+        assert session.info["tenant_id"] == "t_reach_raise"
+        raise RuntimeError("读库失败")
+
+    monkeypatch.setattr(session, "get", boom)
+    for before in (None, "t_before"):
+        if before is None:
+            session.info.pop("tenant_id", None)
+        else:
+            session.info["tenant_id"] = before
+        with pytest.raises(RuntimeError, match="读库失败"):
+            reachable_for_job(session, job)
+        assert session.info.get("tenant_id") == before
+    session.info.pop("tenant_id", None)

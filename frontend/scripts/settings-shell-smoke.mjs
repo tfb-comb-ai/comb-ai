@@ -35,6 +35,14 @@ const spaces = [
     resource_count: 0,
   },
 ];
+
+const savedTabs = (page) =>
+  page.evaluate(() => {
+    const key = Object.keys(sessionStorage).find(
+      (k) => k.startsWith("shuzi.page-tabs:") && k.endsWith("/workspace-a"),
+    );
+    return key ? sessionStorage.getItem(key) : null;
+  });
 try {
   for (const mobile of [false, true]) {
     const context = await browser.newContext({
@@ -80,12 +88,13 @@ try {
     }
     await page.goto(`${base}/sql`, { waitUntil: "domcontentloaded", timeout: 60_000 });
     await page.locator(".cm-content").fill("SELECT 9876543210.12 AS preserved_draft");
-    const tabs = await page.evaluate(() => sessionStorage.getItem("shuzi.page-tabs"));
+    const tabs = await savedTabs(page);
+    assert.ok(tabs, "当前空间的页签存下来了");
 
     if (mobile) await page.locator('[data-sidebar="trigger"]').first().click();
     await page.locator('a[href="/settings"]').first().click();
     await page.locator('[data-slot="settings-shell"]').waitFor();
-    assert.equal(await page.evaluate(() => sessionStorage.getItem("shuzi.page-tabs")), tabs);
+    assert.equal(await savedTabs(page), tabs);
     await page.locator('[data-testid="settings-scope"]:visible').first().click();
     await page.locator('[data-settings-scope="spaces"]').click();
     await page.locator('[data-testid="settings-space"]:visible').first().click();
@@ -112,7 +121,7 @@ try {
       await page.locator(".cm-content").innerText(),
       /9876543210\.12 AS preserved_draft/,
     );
-    assert.equal(await page.evaluate(() => sessionStorage.getItem("shuzi.page-tabs")), tabs);
+    assert.equal(await savedTabs(page), tabs);
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
       true,

@@ -1,3 +1,4 @@
+import { COMB_ICON_GLYPH, COMB_ICON_TILE } from "@/lib/brand-icon";
 import type { SystemBrandingOut } from "@/lib/contracts.gen";
 
 
@@ -47,7 +48,7 @@ export function presetIconSvg(logo: BrandPresetId): string {
       BRASS,
       '<text x="20" y="28" font-size="22" font-weight="600" text-anchor="middle" font-family="sans-serif" fill="#2a1f08">梳</text>',
     );
-  return tile("#EEF8F3", glyph("#1C6458"));
+  return tile(COMB_ICON_TILE, glyph(COMB_ICON_GLYPH));
 }
 
 export function faviconHref(brand: BrandState): string {

@@ -11,7 +11,9 @@ import { ModalsProvider } from "@mantine/modals";
 import { useTheme } from "next-themes";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useQueryClient } from "@tanstack/react-query-v4";
+import { QueryObserver, useQueryClient } from "@tanstack/react-query-v4";
+import { PinWhileHidden } from "@/components/kept-activity";
+import { pinActiveQueries } from "@/lib/pin-queries";
 import {
   createMemoryRouter,
   Outlet,
@@ -50,7 +52,7 @@ import TrackingProvider from "../../frontend/providers/Tracking/TrackingProvider
 import { hostBackend } from "../api/backend";
 import { captureWhenReady, registerScreenshotHost, useScreenshotJob } from "../export/screenshot";
 import { acquireHandlers, updateHandlerContext } from "../api/handlers";
-import { onKeptDropped, useKeptTabKey } from "@/components/keep-alive";
+import { onKeptDropped, useKeptBusy, useKeptTabKey } from "@/components/keep-alive";
 import { RouteBridge } from "./RouteBridge";
 import { hostHref, toHostUrl } from "./routing";
 import { useCurrentChange } from "./useCurrentChange";
@@ -208,6 +210,20 @@ function ExportGateRefresh() {
   const client = useQueryClient();
   useEffect(() => onReportExportChanged(() => void client.invalidateQueries(["user"])), [client]);
   return null;
+}
+
+
+function KeepWhileHidden() {
+  const client = useQueryClient();
+  useKeptBusy(() => client.isFetching() + client.isMutating() > 0);
+  const pin = useCallback(
+    () =>
+      pinActiveQueries(client, (options) => new QueryObserver(client, options).subscribe(() => {})),
+    [client],
+  );
+
+  const held = useRef<(() => void) | null>(null);
+  return <PinWhileHidden pin={pin} held={held} />;
 }
 
 function ScreenshotHost() {
@@ -437,6 +453,7 @@ export function LightdashShell({
             </PortalTargetContext.Provider>
           </div>
         </MantineProvider>
+        <KeepWhileHidden />
       </ReactQueryProvider>
     </>
   );

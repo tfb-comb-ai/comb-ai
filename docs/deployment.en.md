@@ -9,7 +9,7 @@ You need Docker with Docker Compose v2, and about 8 GB of free memory for the fi
 ```bash
 git clone https://github.com/tfb-comb-ai/comb-ai.git
 cd comb-ai
-docker compose -f docker-compose.quickstart.yml up -d --build
+docker compose -f docker-compose.quickstart.yml -f docker-compose.quickstart.build.yml up -d --build
 ```
 
 Then open <http://localhost:8080>. The first build takes about 5–10 minutes on a 4-core machine, depending on your network;
@@ -37,6 +37,14 @@ Useful settings, passed as environment variables in front of the command:
 | `PIP_INDEX_URL`, `NPM_REGISTRY` | official registries | Package mirrors, e.g. `https://pypi.tuna.tsinghua.edu.cn/simple` and `https://registry.npmmirror.com` in mainland China |
 | `PYTHON_IMAGE`, `NODE_IMAGE`, `NGINX_IMAGE` | Docker Hub images | Base images from a registry mirror |
 | `CRAFT_GITHUB_PROXY` | empty | Prefix for downloading the office suite's web bundle from GitHub when GitHub is unreachable |
+| `CUBE_IMAGE` | the official `cubejs/cube` image without a JDK | Switch to the JDK image to use Hive / Spark direct queries (see below) |
+
+Quickstart runs Cube from the official image without a JDK (it exists for both amd64 and arm64), so **Hive and Spark direct
+queries don't work there** (extracting data from them still does); a query tells you how to switch. The official JDK image is
+x86 (amd64) only. On an x86 machine, put
+`CUBE_IMAGE=cubejs/cube:v1.8.31-jdk@sha256:dc19265d9cc833350ecb0a5d606dab3327c272431be11db5290138f4b3f32380` in front of the
+command. Production deployments
+(`docker-compose.prod.yml`) always use the JDK image.
 
 Stop it with `docker compose -f docker-compose.quickstart.yml down`, and add `-v` to delete the data as well.
 

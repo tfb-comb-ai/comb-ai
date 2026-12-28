@@ -7445,5 +7445,8 @@
   "m_e901ac0968c5": "Sea Salt",
   "m_21d0aec354f1": "Dusk Cloud",
   "m_c4aa445b580a": "Back to today",
-  "m_8ff81d95dcc4": "Restore my colors"
+  "m_8ff81d95dcc4": "Restore my colors",
+  "m_f4ee02017ee2": "Follows production",
+  "m_de4b123cee64": "This model inherits production and follows production's data permissions. Change the model first so it gets its own version in this environment.",
+  "m_4197e7483d9c": "These models inherit production, so this environment's data permission choices won't take effect until the model is changed: {{v0}}"
 }

@@ -26,6 +26,8 @@ import { reportKindIcon, reportKindTone } from "@/components/explorers/report-ki
 import { HOME_PATH, tabIdentity, displayTabLabel, type PageTab } from "@/lib/page-tabs";
 import { cn } from "@/lib/utils";
 import { usePageOpening } from "@/components/page-opening-provider";
+import { useSpace } from "@/components/space-provider";
+import { withPageSpace } from "@/lib/page-opening";
 import { PageBreadcrumbs } from "@/components/page-breadcrumbs";
 
 
@@ -59,6 +61,7 @@ export const iconForTab = (tab: PageTab) =>
 export function PageTabs({ className }: { className?: string }) {
   const { locale: uiLocale } = useLocale();
   const { mode } = usePageOpening();
+  const { current } = useSpace();
 
   const {
     tabs,
@@ -325,7 +328,14 @@ export function PageTabs({ className }: { className?: string }) {
                   <RefreshCw /> {translate("host:m_aee887434131")}{" "}
                 </ContextMenuItem>
                 <ContextMenuItem
-                  onSelect={() => window.open(tab.path, "_blank", "noopener,noreferrer")}
+                  onSelect={() =>
+
+                    window.open(
+                      withPageSpace(tab.path, current?.id ?? null),
+                      "_blank",
+                      "noopener,noreferrer",
+                    )
+                  }
                 >
                   <ExternalLink /> {translate("host:m_79c5e0bab4eb")}{" "}
                 </ContextMenuItem>

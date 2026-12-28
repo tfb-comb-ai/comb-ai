@@ -55,7 +55,36 @@ export function selectedMemberActions(actions: readonly string[]): string[] {
 }
 
 
+
+
+
 export const SPACE_STORAGE_KEY = "shuzi.space";
+
+export function readSpaceChoice(): string | null {
+  try {
+    return sessionStorage.getItem(SPACE_STORAGE_KEY) ?? localStorage.getItem(SPACE_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+
+export function rememberSpaceHere(id: string) {
+  try {
+    sessionStorage.setItem(SPACE_STORAGE_KEY, id);
+  } catch {
+
+  }
+}
+
+export function chooseSpace(id: string) {
+  rememberSpaceHere(id);
+  try {
+    localStorage.setItem(SPACE_STORAGE_KEY, id);
+  } catch {
+
+  }
+}
 
 export function selectSpace<T extends { id: string; kind: string; owner_id?: string }>(
   spaces: T[],

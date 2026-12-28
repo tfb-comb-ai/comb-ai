@@ -95,6 +95,13 @@ export const tabKeyFor = (pathname: string, search: string): string =>
   tabIdentity(canonicalTabPath(search ? `${pathname}?${search}` : pathname));
 
 const STORAGE_KEY = "shuzi.page-tabs";
+const PATH_KEY = "shuzi.workspace-path";
+
+
+
+
+export const tabScope = (tenant?: string, actor?: string, space?: string) =>
+  [tenant, actor, space].map((part) => encodeURIComponent(part ?? "")).join("/");
 export const HOME_PATH = "/";
 
 const isTab = (value: unknown): value is PageTab =>
@@ -118,9 +125,9 @@ const normalize = (tabs: PageTab[], homeLabel: string): PageTab[] => {
   return result;
 };
 
-export function loadTabs(homeLabel: string): PageTab[] {
+export function loadTabs(homeLabel: string, scope: string): PageTab[] {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    const raw = sessionStorage.getItem(`${STORAGE_KEY}:${scope}`);
     const parsed: unknown = raw ? JSON.parse(raw) : null;
     if (Array.isArray(parsed) && parsed.every(isTab)) return normalize(parsed, homeLabel);
   } catch {
@@ -129,9 +136,38 @@ export function loadTabs(homeLabel: string): PageTab[] {
   return [{ path: HOME_PATH, label: homeLabel }];
 }
 
-export function saveTabs(tabs: PageTab[]) {
+export function saveTabs(tabs: PageTab[], scope: string) {
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(tabs));
+    sessionStorage.setItem(`${STORAGE_KEY}:${scope}`, JSON.stringify(tabs));
+  } catch {
+
+  }
+}
+
+
+export function loadWorkspacePath(scope: string): string | null {
+  try {
+    const saved = sessionStorage.getItem(`${PATH_KEY}:${scope}`);
+    const local = saved?.startsWith("/") && !saved.startsWith("//");
+    return saved && local && !isSettingsPath(saved.split("?")[0]) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveWorkspacePath(path: string, scope: string) {
+  try {
+    sessionStorage.setItem(`${PATH_KEY}:${scope}`, path);
+  } catch {
+
+  }
+}
+
+
+export function forgetTabs(scope: string) {
+  try {
+    sessionStorage.removeItem(`${STORAGE_KEY}:${scope}`);
+    sessionStorage.removeItem(`${PATH_KEY}:${scope}`);
   } catch {
 
   }

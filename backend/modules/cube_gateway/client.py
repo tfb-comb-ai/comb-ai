@@ -53,6 +53,9 @@ _OWN_REFUSAL = re.compile(
 
 
 _CLICKHOUSE_OLD = re.compile(r"这个 ClickHouse 版本.{0,400}?(?:不执行|可以重试|升级到 21\.3 以上)")
+
+
+_NO_JVM = re.compile(r"这台 Cube 的镜像没有 Java.{0,300}?改成抽数")
 _TIME_MARK = re.compile(r"/\*(?:sz[0-9a-f]{16}<|>sz[0-9a-f]{16})\*/")
 
 
@@ -142,6 +145,40 @@ _CLICKHOUSE_REASONS = {
 _CLICKHOUSE_CODE = re.compile(r"Code: (\d+)[.,](?: e\.displayText\(\) =)? DB::Exception: ")
 
 
+_CLICKHOUSE_MEMORY = 241
+_CLICKHOUSE_LIMITS = (_CLICKHOUSE_MEMORY, 159, 160)
+
+
+_CLICKHOUSE_LIMIT_TEXT = re.compile(
+    r"memory limit(?: \([^)]*\))? exceeded|Timeout exceeded: elapsed"
+    r"|Estimated query execution time \(",
+    re.I,
+)
+
+
+_QUERY_MEMORY = re.compile(r"Memory limit \(for query\) exceeded|Query memory limit exceeded")
+
+
+def _raise_clickhouse_limit(error: str) -> None:
+    match = _CLICKHOUSE_CODE.search(error)
+    code = int(match.group(1)) if match else None
+
+    wrapped = "Query failed: " in error and "; query id: " in error
+    text = None if match or not wrapped else _CLICKHOUSE_LIMIT_TEXT.search(error)
+    if code not in _CLICKHOUSE_LIMITS and text is None:
+        return
+    logger.warning("cube_clickhouse_limit", code=code, error=error[:_DETAIL_LIMIT])
+    memory = code == _CLICKHOUSE_MEMORY or (text is not None and "emory" in text.group(0))
+    if memory and not _QUERY_MEMORY.search(error):
+        raise UpstreamError("数仓服务器内存紧张，这条查询没算完：稍后再查")
+    if memory:
+        raise InvalidQueryError(
+            "这条查询超出了数仓单条查询的内存上限，原样再查还会失败："
+            "请加筛选、缩小时间范围，或减少度量和维度后再查"
+        )
+    raise CubeEngineTimeoutError("查询超时", params={"engine": True})
+
+
 def _clickhouse_refusal(error: str) -> str | None:
     match = _CLICKHOUSE_CODE.search(error)
     reason = _CLICKHOUSE_REASONS.get(int(match.group(1))) if match else None
@@ -165,9 +202,14 @@ def _raise_known_query_error(text: str, query: Any = None, *, status: int = 400)
     error = body.get("error") if isinstance(body, dict) else None
     if isinstance(error, str) and _ENGINE_TIMEOUT.search(error):
         raise CubeEngineTimeoutError("查询超时", params={"engine": True})
+    if isinstance(error, str):
+        _raise_clickhouse_limit(error)
     own = _OWN_REFUSAL.search(error) if isinstance(error, str) else None
     if own:
         raise InvalidQueryError(own.group(1))
+    no_jvm = _NO_JVM.search(error) if isinstance(error, str) else None
+    if no_jvm:
+        raise CubeTransportError(no_jvm.group(0))
     old_clickhouse = _CLICKHOUSE_OLD.search(error) if isinstance(error, str) else None
     if old_clickhouse:
         raise InvalidQueryError(_scrub(old_clickhouse.group(0)))
@@ -409,11 +451,7 @@ class CubeClient:
 
     def load(self, query: dict[str, Any], context: dict[str, Any]) -> list[dict[str, Any]]:
 
-        payload = self.load_response(query, context)
-        rows = self._rows(payload)
-        return [
-            {name.removeprefix("analysis."): value for name, value in row.items()} for row in rows
-        ]
+        return load_rows(self.load_response(query, context))
 
     def load_response(
         self, query: dict[str, Any], context: dict[str, Any], *, detail: bool = False
@@ -663,5 +701,14 @@ __all__ = [
     "CubeTimeoutError",
     "CubeTransportError",
     "CubeUnreachableError",
+    "load_rows",
     "rank",
 ]
+
+
+def load_rows(payload: dict[str, Any]) -> list[dict[str, Any]]:
+
+    return [
+        {name.removeprefix("analysis."): value for name, value in row.items()}
+        for row in CubeClient._rows(payload)
+    ]
