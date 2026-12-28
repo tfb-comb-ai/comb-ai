@@ -38,7 +38,7 @@ cd assistant && .venv/bin/python scripts/fake_llm.py     # 监听 127.0.0.1:1808
 
 ## 生产部署
 
-助手随仓库根目录的 `scripts/deploy.sh` 一起构建和启动（见根目录 README 的「部署」），`docker-compose.prod.yml` 默认带着它。
+助手随仓库根目录的 `scripts/deploy.sh` 一起构建和启动（见 [部署文档](../docs/deployment.md)「正式部署」），`docker-compose.prod.yml` 默认带着它。
 
 ### 数据库账号
 

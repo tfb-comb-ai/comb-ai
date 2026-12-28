@@ -18,7 +18,7 @@
 
 name: comb-ai-quickstart
 
-# 构建参数：默认走官方源；国内网络可在命令前设 PIP_INDEX_URL / NPM_REGISTRY / *_IMAGE 换镜像站（见 README）。
+# 构建参数：默认走官方源；国内网络可在命令前设 PIP_INDEX_URL / NPM_REGISTRY / *_IMAGE 换镜像站（见 docs/deployment.md）。
 # 体验用的镜像跳过“升级系统包”那一层（APT_MIRROR / APK_MIRROR=none），构建更快、少一处联网失败；正式部署别跳。
 x-build-args: &build-args
   PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim}

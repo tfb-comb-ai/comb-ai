@@ -36,4 +36,4 @@
 - 定义即代码：内置 Git、草稿 / 应用 / 撤销、提交审批。
 - 公司账号登录（OIDC / OAuth2）。
 
-商业版独有的能力、已知缺口和未经实测的部分，见 [README](README.md) 和 [v0.1.0 发布说明](docs/releases/v0.1.0.md)。
+商业版独有的能力、已知缺口和未经实测的部分，见 [社区版与商业版](docs/editions.md)、[已知缺口与未经实测](docs/known-gaps.md) 和 [v0.1.0 发布说明](docs/releases/v0.1.0.md)。
