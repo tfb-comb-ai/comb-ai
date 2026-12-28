@@ -4,15 +4,15 @@
 
 ## 一键体验（本机试用）
 
-要有 Docker（带 Docker Compose v2）；第一次构建要约 8 GB 空闲内存（最重的是前端构建）。
+要有 Docker（带 Docker Compose v2）。x86 和 arm64（含 Apple 芯片的 Mac）都有预构建的镜像，直接拉，不用在本机构建。
 
 ```bash
 git clone https://github.com/tfb-comb-ai/comb-ai.git
 cd comb-ai
-docker compose -f docker-compose.quickstart.yml -f docker-compose.quickstart.build.yml up -d --build
+docker compose -f docker-compose.quickstart.yml up -d
 ```
 
-然后打开 <http://localhost:8080>。第一次构建在 4 核机器上约 5–10 分钟（看网络），之后启动不到一分钟，跑起来约占 2 GB 内存；
+然后打开 <http://localhost:8080>。第一次要下载镜像（看网络），之后启动不到一分钟，跑起来约占 2 GB 内存；
 起来后 scheduler 会自动建 10 个演示空间（数据集、语义模型、图表、看板），再等两分钟左右。
 
 一键体验里有：
@@ -32,9 +32,8 @@ docker compose -f docker-compose.quickstart.yml -f docker-compose.quickstart.bui
 | 变量 | 默认 | 用途 |
 | --- | --- | --- |
 | `COMB_PORT` | `8080` | 网页端口 |
-| `PIP_INDEX_URL`、`NPM_REGISTRY` | 官方源 | 换包镜像，国内可用 `https://pypi.tuna.tsinghua.edu.cn/simple`、`https://registry.npmmirror.com` |
-| `PYTHON_IMAGE`、`NODE_IMAGE`、`NGINX_IMAGE` | Docker Hub 的镜像 | 从镜像站拉基础镜像 |
-| `CRAFT_GITHUB_PROXY` | 空 | 连不上 GitHub 时，下载 Office 套件网页包用的代理前缀 |
+| `COMB_IMAGE_PREFIX` | `ghcr.io/tfb-comb-ai/comb-ai` | 三个镜像的前缀，从镜像站拉时换成镜像站的地址 |
+| `COMB_VERSION` | 这一版的版本号 | 换成别的版本号就拉那一版的镜像 |
 | `CUBE_IMAGE` | 官方 `cubejs/cube` 不带 JDK 的镜像 | 要用 Hive / Spark 实时直查时换成带 JDK 的镜像（见下） |
 
 一键体验的 Cube 用官方不带 JDK 的镜像（amd64、arm64 都有），所以 **Hive / Spark 实时直查用不了**（抽数不受影响），
@@ -43,6 +42,18 @@ docker compose -f docker-compose.quickstart.yml -f docker-compose.quickstart.bui
 正式部署（`docker-compose.prod.yml`）一直用带 JDK 的镜像。
 
 停止：`docker compose -f docker-compose.quickstart.yml down`；加 `-v` 连数据一起删。
+
+从源码构建（改了代码、或者拉不到镜像时）：多加一个文件，第一次要约 8 GB 空闲内存（最重的是前端构建），4 核机器上约 5–10 分钟：
+
+```bash
+docker compose -f docker-compose.quickstart.yml -f docker-compose.quickstart.build.yml up -d --build
+```
+
+| 变量 | 默认 | 用途 |
+| --- | --- | --- |
+| `PIP_INDEX_URL`、`NPM_REGISTRY` | 官方源 | 换包镜像，国内可用 `https://pypi.tuna.tsinghua.edu.cn/simple`、`https://registry.npmmirror.com` |
+| `PYTHON_IMAGE`、`NODE_IMAGE`、`NGINX_IMAGE` | Docker Hub 的镜像 | 从镜像站拉基础镜像 |
+| `CRAFT_GITHUB_PROXY` | 空 | 连不上 GitHub 时，下载 Office 套件网页包用的代理前缀 |
 
 ## 正式部署
 

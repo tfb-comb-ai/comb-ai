@@ -44,12 +44,12 @@ You need Docker with Docker Compose v2:
 ```bash
 git clone https://github.com/tfb-comb-ai/comb-ai.git
 cd comb-ai
-docker compose -f docker-compose.quickstart.yml -f docker-compose.quickstart.build.yml up -d --build
+docker compose -f docker-compose.quickstart.yml up -d
 ```
 
 Open <http://localhost:8080>. There is no login, and 10 demo spaces appear about two minutes after start-up.
 
-- The command above builds three images from source: the first build needs about 8 GB of free memory and takes 5–10 minutes on a 4-core machine. From v0.1.1 you can also pull prebuilt images; see the [v0.1.1 release notes](docs/releases/v0.1.1.md).
+- It pulls prebuilt images, available for x86 and arm64 (including Apple-silicon Macs); to build from source, see the deployment guide.
 - It's for trying Comb AI on your own machine: ports bind to `127.0.0.1`, and keys and passwords are fixed demo values.
 - The AI assistant answers only after you allow the provider's host and add a model in Settings.
 

@@ -4,15 +4,15 @@
 
 ## Quickstart (local trial)
 
-You need Docker with Docker Compose v2, and about 8 GB of free memory for the first build (the front-end build is the heavy step).
+You need Docker with Docker Compose v2. Prebuilt images exist for x86 and arm64 (including Apple-silicon Macs), so nothing is built locally.
 
 ```bash
 git clone https://github.com/tfb-comb-ai/comb-ai.git
 cd comb-ai
-docker compose -f docker-compose.quickstart.yml -f docker-compose.quickstart.build.yml up -d --build
+docker compose -f docker-compose.quickstart.yml up -d
 ```
 
-Then open <http://localhost:8080>. The first build takes about 5–10 minutes on a 4-core machine, depending on your network;
+Then open <http://localhost:8080>. The first start downloads the images, depending on your network;
 after that, start-up takes under a minute, and the running stack uses about 2 GB of memory. The scheduler then creates 10 demo
 spaces (datasets, semantic models, charts and dashboards), which takes another two minutes or so.
 
@@ -34,9 +34,8 @@ Useful settings, passed as environment variables in front of the command:
 | Variable | Default | Use |
 | --- | --- | --- |
 | `COMB_PORT` | `8080` | Port of the web page |
-| `PIP_INDEX_URL`, `NPM_REGISTRY` | official registries | Package mirrors, e.g. `https://pypi.tuna.tsinghua.edu.cn/simple` and `https://registry.npmmirror.com` in mainland China |
-| `PYTHON_IMAGE`, `NODE_IMAGE`, `NGINX_IMAGE` | Docker Hub images | Base images from a registry mirror |
-| `CRAFT_GITHUB_PROXY` | empty | Prefix for downloading the office suite's web bundle from GitHub when GitHub is unreachable |
+| `COMB_IMAGE_PREFIX` | `ghcr.io/tfb-comb-ai/comb-ai` | Prefix of the three images; point it at a registry mirror to pull from there |
+| `COMB_VERSION` | this release's version | Set another version to pull that release's images |
 | `CUBE_IMAGE` | the official `cubejs/cube` image without a JDK | Switch to the JDK image to use Hive / Spark direct queries (see below) |
 
 Quickstart runs Cube from the official image without a JDK (it exists for both amd64 and arm64), so **Hive and Spark direct
@@ -47,6 +46,19 @@ command. Production deployments
 (`docker-compose.prod.yml`) always use the JDK image.
 
 Stop it with `docker compose -f docker-compose.quickstart.yml down`, and add `-v` to delete the data as well.
+
+To build from source (after changing code, or when the images can't be pulled), add one more file. The first build needs about
+8 GB of free memory (the front-end build is the heavy step) and takes about 5–10 minutes on a 4-core machine:
+
+```bash
+docker compose -f docker-compose.quickstart.yml -f docker-compose.quickstart.build.yml up -d --build
+```
+
+| Variable | Default | Use |
+| --- | --- | --- |
+| `PIP_INDEX_URL`, `NPM_REGISTRY` | official registries | Package mirrors, e.g. `https://pypi.tuna.tsinghua.edu.cn/simple` and `https://registry.npmmirror.com` in mainland China |
+| `PYTHON_IMAGE`, `NODE_IMAGE`, `NGINX_IMAGE` | Docker Hub images | Base images from a registry mirror |
+| `CRAFT_GITHUB_PROXY` | empty | Prefix for downloading the office suite's web bundle from GitHub when GitHub is unreachable |
 
 ## Production deployment
 

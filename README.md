@@ -43,12 +43,12 @@
 ```bash
 git clone https://github.com/tfb-comb-ai/comb-ai.git
 cd comb-ai
-docker compose -f docker-compose.quickstart.yml -f docker-compose.quickstart.build.yml up -d --build
+docker compose -f docker-compose.quickstart.yml up -d
 ```
 
 打开 <http://localhost:8080>，免登录；启动后约两分钟会建好 10 个演示空间。
 
-- 上面这条从源码构建三个镜像：第一次要约 8 GB 空闲内存，4 核机器上约 5–10 分钟。从 v0.1.1 起也可以直接拉预构建的镜像，见 [v0.1.1 发布说明](docs/releases/v0.1.1.md)。
+- 直接拉预构建的镜像，x86 和 arm64（含 Apple 芯片的 Mac）都有；想从源码构建见部署文档。
 - 只给本机试用：端口只绑 `127.0.0.1`，密钥和口令都是写死的演示值。
 - AI 助手要先在设置里放行服务商地址、加一个大模型才能回答。
 
