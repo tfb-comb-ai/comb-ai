@@ -27,8 +27,8 @@ jobs:
       contents: read
       packages: write
     strategy:
-      # 一个架构失败另一个也不用跑完：反正不会发布
-      fail-fast: true
+      # 两个架构各自跑完，一次就看到两边的结果。发布不受影响：publish 要 needs image 整体成功，任一架构失败都不打版本号
+      fail-fast: false
       matrix:
         include:
           - arch: amd64

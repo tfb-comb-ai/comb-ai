@@ -49,7 +49,11 @@ function drawnTiles() {
 const failed = [];
 for (const [id, space, name] of boards) {
 
-  await page.evaluate((s) => localStorage.setItem("shuzi.space", s), space);
+
+  await page.evaluate((s) => {
+    sessionStorage.setItem("shuzi.space", s);
+    localStorage.setItem("shuzi.space", s);
+  }, space);
   await page.goto(`${base}/reports/library?file=${encodeURIComponent(id)}`, {
     waitUntil: "networkidle",
     timeout: 120000,
