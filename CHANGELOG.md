@@ -3,6 +3,26 @@
 本文件记录梳子 AI（Comb AI）社区版每个版本的变化。版本号按[语义化版本](https://semver.org/lang/zh-CN/)编排，
 `0.x` 阶段接口和配置可能在小版本之间调整，调整会写在这里。每个版本的完整说明在 `docs/releases/`。
 
+## v0.1.1 — 2026-12-29
+
+### 安装
+
+- 一键体验改成直接拉预构建的镜像（`ghcr.io/tfb-comb-ai/comb-ai-backend` / `-assistant` / `-web`），不再在本机构建；
+  想从源码构建加 `-f docker-compose.quickstart.build.yml`。
+- 每个版本同时发布 amd64 和 arm64，原生支持 Apple 芯片的 Mac 和 arm64 Linux。
+- 一键体验默认的 Cube 换成不带 JDK 的官方镜像，统一以非 root 用户运行；x86 上要用 Hive / Spark 实时直查时设 `CUBE_IMAGE` 换回带 JDK 的镜像。
+
+### 修复
+
+- ClickHouse 实时直查：时间改按查询时区算——直接选出的 DateTime 列以前显示 UTC 钟点、时间筛选值按 UTC 读，现在都按查询时区（以前按 UTC 填的筛选要重新选，手工补过偏差的报表要改回来）；不带粒度的 Date 在非 UTC 时区早一天；老版本 ClickHouse 上在界面和 `/query` 里按边界日期筛选报错。
+- 标签页：切换时丢掉已打开的页面；按空间分别保存。
+- 报错看不出原因、正常写法被误拦的一批问题（ClickHouse 超内存、缺时间粒度、浏览库表报 500、`IS DISTINCT FROM` 被误拦、
+  摸底直连表要求唯一键、预览地址里的 `undefined` 等）。
+- 代码仓库读接口、可绑定的表两个接口提速。
+- 命名环境继承生产时，部署页标出哪些模型按生产的数据权限执行（只多提示，执行不变）。
+
+没有数据库迁移。升级方法和已知缺口见 [v0.1.1 发布说明](docs/releases/v0.1.1.md)。
+
 ## v0.1.0 — 2026-12-27
 
 首次公开。这一版社区版带有：
